@@ -1,6 +1,5 @@
 using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
-using Microsoft.Reporting.Chart.WebForms.Rendering.Gdi;
 using Microsoft.Reporting.Chart.WebForms.Utilities;
 using Microsoft.Win32;
 using System;
@@ -100,59 +99,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		public void SaveIntoMetafile(Stream imageStream, EmfType emfType)
 		{
-			if (!OperatingSystem.IsWindows())
-			{
-				throw new PlatformNotSupportedException("EMF/metafile chart export requires Windows GDI+.");
-			}
-			Bitmap bitmap = new Bitmap(base.Width, base.Height);
-			Graphics graphics = Graphics.FromImage(bitmap);
-			IntPtr hdc = graphics.GetHdc();
-			Metafile metafile = new Metafile(imageStream, hdc, new Rectangle(0, 0, base.Width, base.Height), MetafileFrameUnit.Pixel, emfType);
-			Graphics graphics2 = Graphics.FromImage(metafile);
-			if (base.BorderSkinAttributes.SkinStyle != 0)
-			{
-				graphics2.Clip = new Region(new Rectangle(0, 0, base.Width, base.Height));
-			}
-			chartGraph.IsMetafile = true;
-			Paint(graphics2, paintTopLevelElementOnly: false);
-			chartGraph.IsMetafile = false;
-			byte[] data = new byte[12]
-			{
-				68,
-				117,
-				110,
-				100,
-				97,
-				115,
-				32,
-				67,
-				104,
-				97,
-				114,
-				116
-			};
-			graphics2.AddMetafileComment(data);
-			graphics2.Dispose();
-			metafile.Dispose();
-			graphics.ReleaseHdc(hdc);
-			graphics.Dispose();
-			bitmap.Dispose();
+			throw new PlatformNotSupportedException("EMF/metafile chart export was removed from this Skia-only package.");
 		}
 
 		public Bitmap GetImage(float resolution)
 		{
-			if (!OperatingSystem.IsWindows())
-			{
-				throw new PlatformNotSupportedException("ChartImage.GetImage(float): Bitmap requires Windows GDI+. Use Chart.Save or LocalReport.Render for cross-platform chart image output.");
-			}
-			IRenderSurface renderSurface = CreateBoundedRasterSurface(resolution);
-			GdiRenderSurface gdiRenderSurface = (GdiRenderSurface)renderSurface;
-			Bitmap bitmap = gdiRenderSurface.NativeBitmap;
-			Color color = (!(base.BackColor != Color.Empty)) ? Color.White : base.BackColor;
-			renderSurface.DrawBackgroundBorder(color);
-			Paint(renderSurface, paintTopLevelElementOnly: false);
-			gdiRenderSurface.NativeGraphics.Dispose();
-			return bitmap;
+			throw new PlatformNotSupportedException("ChartImage.GetImage(): Bitmap was removed from this Skia-only package. Use Chart.Save(Stream, ChartImageFormat) or LocalReport.Render instead.");
 		}
 
 		private IRenderSurface CreateBoundedRasterSurface(float resolution)
@@ -243,17 +195,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		public void GetSvgImage(XmlTextWriter svgTextWriter, string documentTitle, bool resizable, bool preserveAspectRatio)
 		{
-			if (!OperatingSystem.IsWindows())
-			{
-				throw new PlatformNotSupportedException("SVG chart export requires Windows GDI+.");
-			}
-			bool softShadows = base.SoftShadows;
-			base.SoftShadows = false;
-			using (IRenderSurface renderSurface = renderSurfaceFactory.CreateRasterSurface(base.Width, base.Height, 96f))
-			{
-				Paint(renderSurface, paintTopLevelElementOnly: false, RenderingType.Svg, svgTextWriter, null, documentTitle, resizable, preserveAspectRatio);
-			}
-			base.SoftShadows = softShadows;
+			throw new PlatformNotSupportedException("SVG chart export was removed from this Skia-only package.");
 		}
 
 		internal static bool IsValidDataSource(object dataSource)

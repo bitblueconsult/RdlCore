@@ -1,7 +1,6 @@
 using Microsoft.ReportingServices.Diagnostics;
 using Microsoft.ReportingServices.OnDemandReportRendering;
 using Microsoft.ReportingServices.Rendering.ExcelOpenXmlRenderer;
-using Microsoft.ReportingServices.Rendering.ExcelRenderer;
 using Microsoft.ReportingServices.Rendering.ImageRenderer;
 using Microsoft.ReportingServices.Rendering.RPLRendering;
 using Microsoft.ReportingServices.Rendering.WordRenderer;
@@ -44,16 +43,12 @@ namespace Microsoft.Reporting
 				List<LocalRenderingExtensionInfo> list = new List<LocalRenderingExtensionInfo>();
 				RPLRenderer rPLRenderer = new RPLRenderer();
 				list.Add(new LocalRenderingExtensionInfo("RPL", rPLRenderer.LocalizedName, isVisible: false, typeof(RPLRenderer), isExposedExternally: false));
-				ExcelRenderer excelRenderer = new ExcelRenderer();
-				list.Add(new LocalRenderingExtensionInfo("Excel", excelRenderer.LocalizedName, isVisible: false, typeof(ExcelRenderer), isExposedExternally: true));
 				ExcelOpenXmlRenderer excelOpenXmlRenderer = new ExcelOpenXmlRenderer();
 				list.Add(new LocalRenderingExtensionInfo("EXCELOPENXML", excelOpenXmlRenderer.LocalizedName, isVisible: true, typeof(ExcelOpenXmlRenderer), isExposedExternally: true));
 				ImageRenderer imageRenderer = new ImageRenderer();
 				list.Add(new LocalRenderingExtensionInfo("IMAGE", imageRenderer.LocalizedName, isVisible: false, typeof(ImageRenderer), isExposedExternally: true));
 				PDFRenderer pDFRenderer = new PDFRenderer();
 				list.Add(new LocalRenderingExtensionInfo("PDF", pDFRenderer.LocalizedName, isVisible: true, typeof(PDFRenderer), isExposedExternally: true));
-				WordDocumentRenderer wordDocumentRenderer = new WordDocumentRenderer();
-				list.Add(new LocalRenderingExtensionInfo("WORD", wordDocumentRenderer.LocalizedName, isVisible: false, typeof(WordDocumentRenderer), isExposedExternally: true));
 				WordOpenXmlDocumentRenderer wordOpenXmlDocumentRenderer = new WordOpenXmlDocumentRenderer();
 				list.Add(new LocalRenderingExtensionInfo("WORDOPENXML", wordOpenXmlDocumentRenderer.LocalizedName, isVisible: true, typeof(WordOpenXmlDocumentRenderer), isExposedExternally: true));
 

@@ -68,16 +68,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		protected override void GetImage(ImageType type, out ActionInfoWithDynamicImageMapCollection actionImageMaps, out Stream image)
 		{
-			using (IGaugeMapper gaugeMapper = GaugeMapperFactory.CreateGaugeMapperInstance((GaugePanel)m_reportElementDef, GetDefaultFontFamily()))
-			{
-				gaugeMapper.DpiX = m_dpiX;
-				gaugeMapper.DpiY = m_dpiY;
-				gaugeMapper.WidthOverride = m_widthOverride;
-				gaugeMapper.HeightOverride = m_heightOverride;
-				gaugeMapper.RenderGaugePanel();
-				image = gaugeMapper.GetImage(type);
-				actionImageMaps = gaugeMapper.GetImageMaps();
-			}
+			throw new System.PlatformNotSupportedException("Gauge rendering was removed from this Skia-only package.");
 		}
 
 		protected override void ResetInstanceCache()
@@ -91,15 +82,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		public Stream GetCoreXml()
 		{
-			using (IGaugeMapper gaugeMapper = GaugeMapperFactory.CreateGaugeMapperInstance((GaugePanel)m_reportElementDef, GetDefaultFontFamily()))
-			{
-				gaugeMapper.DpiX = m_dpiX;
-				gaugeMapper.DpiY = m_dpiY;
-				gaugeMapper.WidthOverride = m_widthOverride;
-				gaugeMapper.HeightOverride = m_heightOverride;
-				gaugeMapper.RenderGaugePanel();
-				return gaugeMapper.GetCoreXml();
-			}
+			throw new System.PlatformNotSupportedException("Gauge rendering was removed from this Skia-only package.");
 		}
 	}
 }

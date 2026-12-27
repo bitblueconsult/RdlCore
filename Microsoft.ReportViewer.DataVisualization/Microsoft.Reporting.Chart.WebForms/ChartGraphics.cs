@@ -1,7 +1,6 @@
 using Microsoft.Reporting.Chart.WebForms.Borders3D;
 using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
-using Microsoft.Reporting.Chart.WebForms.Rendering.Gdi;
 using Microsoft.Reporting.Chart.WebForms.Utilities;
 using System;
 using System.Drawing;
@@ -163,37 +162,14 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		internal ITextureBrush GetTextureBrushResource(string name, Color backImageTranspColor, ChartImageWrapMode mode, Color backColor)
 		{
-			if (!OperatingSystem.IsWindows())
-			{
-				IChartImage portableImage = LoadChartImageResource(name);
-				IImageDrawOptions portableAttributes = resourceFactory.CreateImageDrawOptions();
-				portableAttributes.SetWrapMode((WrapMode)((mode == ChartImageWrapMode.Unscaled) ? ChartImageWrapMode.Scaled : mode));
-				if (backImageTranspColor != Color.Empty)
-				{
-					portableAttributes.SetTransparentColor(backImageTranspColor);
-				}
-				return resourceFactory.CreateTextureBrush(portableImage, new RectangleF(0f, 0f, portableImage.Width, portableImage.Height), portableAttributes);
-			}
-			Image image = common.ImageLoader.LoadImage(name);
-			IImageDrawOptions imageAttributes = resourceFactory.CreateImageDrawOptions();
-			imageAttributes.SetWrapMode((WrapMode)((mode == ChartImageWrapMode.Unscaled) ? ChartImageWrapMode.Scaled : mode));
+			IChartImage portableImage = LoadChartImageResource(name);
+			IImageDrawOptions portableAttributes = resourceFactory.CreateImageDrawOptions();
+			portableAttributes.SetWrapMode((WrapMode)((mode == ChartImageWrapMode.Unscaled) ? ChartImageWrapMode.Scaled : mode));
 			if (backImageTranspColor != Color.Empty)
 			{
-				imageAttributes.SetTransparentColor(backImageTranspColor);
+				portableAttributes.SetTransparentColor(backImageTranspColor);
 			}
-			if (backImageTranspColor == Color.Empty && image is Metafile && backColor != Color.Transparent)
-			{
-				Bitmap compositedImage = new Bitmap(image.Width, image.Height);
-				using (Graphics graphics = Graphics.FromImage(compositedImage))
-				using (SolidBrush solidFill = new SolidBrush(backColor))
-				{
-					graphics.FillRectangle(solidFill, 0, 0, image.Width, image.Height);
-					graphics.DrawImageUnscaled(image, 0, 0);
-				}
-				return resourceFactory.CreateTextureBrush(resourceFactory.WrapImage(compositedImage), new RectangleF(0f, 0f, image.Width, image.Height), imageAttributes);
-			}
-			// Fixed 96 DPI baseline assumed (chart-gdi-type-abstraction.md Milestone B2) — no DPI-mismatch rescale.
-			return resourceFactory.CreateTextureBrush(resourceFactory.WrapImage(image), new RectangleF(0f, 0f, image.Width, image.Height), imageAttributes);
+			return resourceFactory.CreateTextureBrush(portableImage, new RectangleF(0f, 0f, portableImage.Width, portableImage.Height), portableAttributes);
 		}
 
 		/// <summary>Only remaining form of the original concrete <c>GetGradientBrush</c> — its one caller (the now-removed concrete <c>CreateBrush</c>) is gone (chart-gdi-type-abstraction.md's E1 residual pass).</summary>
@@ -312,7 +288,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 			if (markerImage.Length > 0)
 			{
-				if (!OperatingSystem.IsWindows())
+				if (true)
 				{
 					IChartImage portableImage = LoadChartImageResource(markerImage);
 					RectangleF portableRect = RectangleF.Empty;
@@ -2836,18 +2812,6 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 		}
 
-		/// <summary>
-		/// Concrete-<see cref="GraphicsPath"/> sibling of the <c>out IGraphicsPath</c> overload, kept for
-		/// <c>SunburstChart.RenderSlice</c>, which threads the returned path into <c>CanLabelFitInSlice</c>
-		/// and hit-testing — out of scope for this increment (E1). Bridges at the sink: only meaningful on
-		/// the Gdi backend (see chart-gdi-type-abstraction.md E1 open items).
-		/// </summary>
-		internal void DrawPieRel(RectangleF rect, float startAngle, float sweepAngle, Color backColor, ChartHatchStyle backHatchStyle, string backImage, ChartImageWrapMode backImageMode, Color backImageTranspColor, ChartImageAlign backImageAlign, GradientType backGradientType, Color backGradientEndColor, Color borderColor, int borderWidth, ChartDashStyle borderStyle, PenAlignment penAlignment, bool shadow, double shadowOffset, bool doughnut, float doughnutRadius, bool explodedShadow, PieDrawingStyle pieDrawingStyle, out GraphicsPath controlGraphicsPath)
-		{
-			DrawPieRel(rect, startAngle, sweepAngle, backColor, backHatchStyle, backImage, backImageMode, backImageTranspColor, backImageAlign, backGradientType, backGradientEndColor, borderColor, borderWidth, borderStyle, penAlignment, shadow, shadowOffset, doughnut, doughnutRadius, explodedShadow, pieDrawingStyle, out IGraphicsPath interfacePath);
-			controlGraphicsPath = (interfacePath as GdiGraphicsPath)?.NativePath;
-		}
-
 		private void DrawPieGradientEffects(PieDrawingStyle pieDrawingStyle, RectangleF position, float startAngle, float sweepAngle, float doughnutRadius, IGraphicsPath doughnutPath)
 		{
 			switch (pieDrawingStyle)
@@ -3233,7 +3197,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 		internal ChartGraphics(CommonElements common, IDrawingResourceFactory resourceFactory)
 		{
 			this.common = common;
-			this.resourceFactory = resourceFactory ?? new GdiResourceFactory();
+			this.resourceFactory = resourceFactory ?? new Microsoft.Reporting.Chart.WebForms.Rendering.Skia.SkiaResourceFactory();
 			pen = this.resourceFactory.CreatePen(Color.Black, 1f);
 		}
 

@@ -6,6 +6,15 @@
 This project is a **fork of RdlCore**, based on the work and modifications made by **ShadowedMists**, which itself is a fork of **lkosson/reportviewercore**.
 
 The goal of this fork is to provide a fully functional RDLC/RDL reporting engine for **.NET 10**, supporting both **Windows** and **Linux** environments, while removing legacy GDI+ dependencies and fixing multiple issues discovered during the migration to a true cross-platform architecture.
+## 2.0.0 (Skia-only stripped package)
+
+- Removed Gauge, Map, WinForms viewer, binary Excel/XLS, binary Word/DOC, EMF/metafile and SVG chart export from the Skia-only line.
+- `WORDOPENXML` (DOCX), `EXCELOPENXML` (XLSX), PDF, HTML, CSV, XML, and IMAGE PNG/JPEG remain supported.
+- Chart rendering now always uses Skia on all platforms; GDI+ backend selection and GDI image renderer branches are disabled at runtime.
+- RDL reports containing removed features (Gauge, Map, binary Excel/Word, EMF/metafile output, unsupported IMAGE formats) fail explicitly.
+- The `with-windows-gdi` branch preserves the previous full Windows/GDI-compatible implementation.
+- `System.Drawing.Common` remains a compile-time dependency because the legacy Chart model still exposes GDI-typed properties; no GDI+ native calls are made by the supported Skia rendering paths.
+
 ## 1.0.2 (Linux Chart/Sparkline package)
 
 Based on `6782cfec5d4f56208aa45870c91dc45faa9674d1` plus the Linux chart packaging/rendering fixes in the local `linux-chart-skia` branch.

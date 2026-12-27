@@ -34,9 +34,9 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				text = "EMF";
 			}
-			if (!OperatingSystem.IsWindows() && text == "EMF")
+			if (text != "PNG" && text != "JPEG")
 			{
-				throw new PlatformNotSupportedException("IMAGE output format EMF/EMFPLUS requires Windows GDI+ metafile support. Use PNG or JPEG on non-Windows platforms.");
+				throw new PlatformNotSupportedException($"IMAGE output format '{paginationSettings.OutputFormat}' was removed from this Skia-only package. Use PNG or JPEG.");
 			}
 			if (text == "EMF")
 			{

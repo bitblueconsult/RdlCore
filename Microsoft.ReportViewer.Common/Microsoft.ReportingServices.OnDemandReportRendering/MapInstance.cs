@@ -173,16 +173,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		private void GetImage(DynamicImageInstance.ImageType type, out ActionInfoWithDynamicImageMapCollection actionImageMaps, out Stream image)
 		{
-			using (IMapMapper mapMapper = MapMapperFactory.CreateMapMapperInstance((Map)m_reportElementDef, GetDefaultFontFamily()))
-			{
-				mapMapper.DpiX = m_dpiX;
-				mapMapper.DpiY = m_dpiY;
-				mapMapper.WidthOverride = m_widthOverride;
-				mapMapper.HeightOverride = m_heightOverride;
-				mapMapper.RenderMap();
-				image = mapMapper.GetImage(type);
-				actionImageMaps = mapMapper.GetImageMaps();
-			}
+			throw new PlatformNotSupportedException("Map rendering was removed from this Skia-only package.");
 		}
 
 		protected override void ResetInstanceCache()
@@ -199,15 +190,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		public Stream GetCoreXml()
 		{
-			using (IMapMapper mapMapper = MapMapperFactory.CreateMapMapperInstance((Map)m_reportElementDef, GetDefaultFontFamily()))
-			{
-				mapMapper.DpiX = m_dpiX;
-				mapMapper.DpiY = m_dpiY;
-				mapMapper.WidthOverride = m_widthOverride;
-				mapMapper.HeightOverride = m_heightOverride;
-				mapMapper.RenderMap();
-				return mapMapper.GetCoreXml();
-			}
+			throw new PlatformNotSupportedException("Map rendering was removed from this Skia-only package.");
 		}
 	}
 }

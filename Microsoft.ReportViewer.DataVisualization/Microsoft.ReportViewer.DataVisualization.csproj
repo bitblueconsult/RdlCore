@@ -12,10 +12,17 @@
     <AssemblyOriginatorKeyFile>..\RdlCore.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Microsoft.Reporting.Gauge.WebForms\**\*.cs" />
+    <Compile Remove="Microsoft.Reporting.Gauge.WinForms.DataEngine\**\*.cs" />
+    <Compile Remove="Microsoft.Reporting.Map.*\**\*.cs" />
+    <Compile Remove="Microsoft.Reporting.Chart.WebForms\Rendering\Gdi\**\*.cs" />
+    <Compile Remove="Microsoft.Reporting.Chart.WebForms\GdiGraphics.cs" />
+    <Compile Remove="Microsoft.Reporting.Chart.WebForms.Svg\SvgChartGraphics.cs" />
+    <Compile Remove="Microsoft.Reporting.Chart.WebForms.Svg\SvgRendering.cs" />
     <None Remove="**\*.xaml" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="**\*.xaml" />
+    <EmbeddedResource Include="**\*.xaml" Exclude="Microsoft.Reporting.Gauge.WebForms\**\*.xaml;Microsoft.Reporting.Map.*\**\*.xaml" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Drawing.Common" Version="10.0.14" />

@@ -28,7 +28,6 @@ public class FormatConfirmationTests
     [DataRow("MHTML", DisplayName = "MHTML")]
     [DataRow("EXCELOPENXML", DisplayName = "EXCELOPENXML")]
     [DataRow("WORDOPENXML", DisplayName = "WORDOPENXML")]
-    [DataRow("WORD", DisplayName = "WORD")]
     [DataRow("CSV", DisplayName = "CSV")]
     [DataRow("XML", DisplayName = "XML")]
     public void CrossPlatformFormat_RendersUsableOutput(string format)
@@ -54,9 +53,6 @@ public class FormatConfirmationTests
                 break;
             case "WORDOPENXML":
                 AssertZipContains(output, "word/document.xml");
-                break;
-            case "WORD":
-                AssertOleSignature(output, "WORD");
                 break;
             case "CSV":
                 string csv = Encoding.UTF8.GetString(output);
@@ -94,55 +90,31 @@ public class FormatConfirmationTests
     }
 
     [TestMethod]
-    [DataRow("Excel", "OLE", DisplayName = "Excel")]
+    [DataRow("WORD", "WORD", DisplayName = "WORD")]
+    [DataRow("Excel", "Excel", DisplayName = "Excel")]
     [DataRow("IMAGE", "BMP", DisplayName = "IMAGE:BMP")]
     [DataRow("IMAGE", "GIF", DisplayName = "IMAGE:GIF")]
     [DataRow("IMAGE", "TIFF", DisplayName = "IMAGE:TIFF")]
     [DataRow("IMAGE", "EMF", DisplayName = "IMAGE:EMF")]
     [DataRow("IMAGE", "EMFPLUS", DisplayName = "IMAGE:EMFPLUS")]
-    public void PlatformSpecificFormat_IsSupportedOnWindows_AndFailsClearlyOnLinux(string format, string expected)
+    public void RemovedFormat_FailsClearlyOnAllPlatforms(string format, string expected)
     {
         string deviceInfo = format == "IMAGE" ? $"<DeviceInfo><OutputFormat>{expected}</OutputFormat></DeviceInfo>" : null;
-        if (OperatingSystem.IsWindows())
-        {
-            byte[] output = RenderFormat(format, deviceInfo);
-            Assert.IsTrue(output.Length > 100, $"{format}/{expected} output unexpectedly small on Windows.");
-            if (expected == "OLE")
-            {
-                AssertOleSignature(output, format);
-            }
-            else if (expected == "BMP")
-            {
-                Assert.AreEqual((byte)'B', output[0]);
-                Assert.AreEqual((byte)'M', output[1]);
-            }
-            else if (expected == "GIF")
-            {
-                Assert.AreEqual("GIF8", Encoding.ASCII.GetString(output, 0, 4));
-            }
-            else if (expected == "TIFF")
-            {
-                Assert.AreEqual("II*", Encoding.ASCII.GetString(output, 0, 3));
-            }
-            else
-            {
-                Assert.AreEqual(1, output[0]);
-            }
-            return;
-        }
-        var exception = CaptureLocalProcessingException(() => RenderFormat(format, deviceInfo));
+        var exception = CaptureException(() => RenderFormat(format, deviceInfo));
         Exception inner = exception;
         while (inner.InnerException != null)
         {
             inner = inner.InnerException;
         }
-        Assert.IsTrue(inner is PlatformNotSupportedException || inner is NotSupportedException, $"{format}/{expected} should fail with a clear platform/not-supported exception, got {inner.GetType().FullName}: {inner.Message}");
+        Assert.IsTrue(
+            inner is PlatformNotSupportedException || inner is NotSupportedException || inner is ArgumentOutOfRangeException,
+            $"{format}/{expected} should fail as removed/unsupported with a clear exception, got {inner.GetType().FullName}: {inner.Message}");
     }
 
     [TestMethod]
     public void RplIsInternal_AndNotAvailableThroughPublicLocalReportRender()
     {
-        var exception = CaptureLocalProcessingException(() => RenderFormat("RPL"));
+        var exception = CaptureException(() => RenderFormat("RPL"));
         Exception inner = exception;
         while (inner.InnerException != null)
         {
@@ -151,17 +123,17 @@ public class FormatConfirmationTests
         Assert.IsInstanceOfType(inner, typeof(ArgumentOutOfRangeException));
     }
 
-    private static LocalProcessingException CaptureLocalProcessingException(Action action)
+    private static Exception CaptureException(Action action)
     {
         try
         {
             action();
         }
-        catch (LocalProcessingException ex)
+        catch (Exception ex)
         {
             return ex;
         }
-        Assert.Fail("Expected LocalProcessingException was not thrown.");
+        Assert.Fail("Expected exception was not thrown.");
         return null;
     }
 

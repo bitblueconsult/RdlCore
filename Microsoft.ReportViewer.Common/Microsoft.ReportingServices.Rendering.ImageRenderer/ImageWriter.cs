@@ -228,7 +228,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void DrawLine(Color color, float size, RPLFormat.BorderStyles style, float x1, float y1, float x2, float y2)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				m_graphics.DrawLine(GDIPen.GetPen(m_pens, color, ConvertToPixels(size), style), x1, y1, x2, y2);
 			}
@@ -264,7 +264,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				return;
 			}
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				// The "InvalidImage" placeholder is itself a GDI+ Bitmap resource
 				// (Renderer.ImageResources) - not yet ported to a portable equivalent.
@@ -333,7 +333,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void DrawRectangle(Color color, float size, RPLFormat.BorderStyles style, RectangleF rectangle)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				m_graphics.DrawRectangle(GDIPen.GetPen(m_pens, color, ConvertToPixels(size), style), rectangle);
 			}
@@ -535,7 +535,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void FillPolygon(Color color, PointF[] polygon)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				m_graphics.FillPolygon(GDIBrush.GetBrush(m_brushes, color), polygon);
 			}
@@ -547,7 +547,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void FillRectangle(Color color, RectangleF rectangle)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				m_graphics.FillRectangle(GDIBrush.GetBrush(m_brushes, color), rectangle);
 			}
@@ -722,7 +722,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			// 96 DPI on non-Windows - the same "no scaling needed" value DEFAULT_RESOLUTION_X/Y
 			// already uses, and exactly what this method returns on a standard-DPI Windows
 			// display anyway.
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				dpiX = 96;
 				dpiY = 96;

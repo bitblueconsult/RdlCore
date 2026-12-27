@@ -432,7 +432,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 				try
 				{
 					m_compilationState = CompilationState.Compiling;
-					GaugeMapperFactory.CreateGaugeMapperInstance(this, base.RenderingContext.OdpContext.ReportDefinition.DefaultFontFamily).RenderDataGaugePanel();
+					throw new System.PlatformNotSupportedException("Gauge rendering was removed from this Skia-only package.");
 					m_compilationState = CompilationState.Compiled;
 				}
 				catch (Exception innerException)

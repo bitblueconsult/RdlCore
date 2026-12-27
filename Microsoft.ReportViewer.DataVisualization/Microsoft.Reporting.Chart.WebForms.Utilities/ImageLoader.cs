@@ -72,10 +72,6 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 
 		internal IChartImage LoadPortableImage(string imageURL)
 		{
-			if (OperatingSystem.IsWindows())
-			{
-				return null;
-			}
 			if (portableImageResources == null)
 			{
 				portableImageResources = new Hashtable(StringComparer.OrdinalIgnoreCase);

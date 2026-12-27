@@ -5277,23 +5277,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			string text = "";
 			if (backgroundImage != null)
 			{
-				if (System.OperatingSystem.IsWindows())
+				byte[] imageData = backgroundImage.Instance.ImageData;
+				if (imageData != null && imageData.Length > 0)
 				{
-					System.Drawing.Image imageFromStream = GetImageFromStream(backgroundImage);
-					if (imageFromStream != null)
-					{
-						text = m_imagePrefix + m_coreChart.Images.Count;
-						m_coreChart.Images.Add(text, imageFromStream);
-					}
-				}
-				else
-				{
-					byte[] imageData = backgroundImage.Instance.ImageData;
-					if (imageData != null && imageData.Length > 0)
-					{
-						text = m_imagePrefix + m_coreChart.Images.Count;
-						m_coreChart.Images.Add(text, imageData);
-					}
+					text = m_imagePrefix + m_coreChart.Images.Count;
+					m_coreChart.Images.Add(text, imageData);
 				}
 			}
 			return text;

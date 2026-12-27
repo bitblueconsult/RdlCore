@@ -1,7 +1,6 @@
 using Microsoft.Reporting.Chart.WebForms.Borders3D;
 using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
-using Microsoft.Reporting.Chart.WebForms.Rendering.Gdi;
 using Microsoft.Reporting.Chart.WebForms.Svg;
 using Microsoft.Reporting.Chart.WebForms.Utilities;
 using System;
@@ -878,21 +877,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					if (borderSkin.SkinStyle != 0 && Width > 20 && Height > 20)
 					{
 						chartGraph.FillRectangleAbsResource(new RectangleF(0f, 0f, Width - 1, Height - 1), borderSkin.PageColor, ChartHatchStyle.None, "", ChartImageWrapMode.Tile, Color.Empty, ChartImageAlign.Center, GradientType.None, Color.Empty, borderSkin.PageColor, 1, ChartDashStyle.Solid, PenAlignment.Inset);
-						if (chartGraph.ActiveRenderingType == RenderingType.Svg)
-						{
-							using IRenderSurface renderSurface = renderSurfaceFactory.CreateRasterSurface(Width, Height, 96f);
-							GdiRenderSurface gdiRenderSurface = (GdiRenderSurface)renderSurface;
-							gdiRenderSurface.NativeGraphics.SmoothingMode = chartGraph.SmoothingMode;
-							ChartGraphics chartGraphics = new ChartGraphics(common);
-							chartGraphics.Graphics = gdiRenderSurface.NativeGraphics;
-							chartGraphics.Draw3DBorderAbs(borderSkin, chartBorderPosition, BackColor, BackHatchStyle, BackImage, BackImageMode, BackImageTransparentColor, BackImageAlign, BackGradientType, BackGradientEndColor, BorderColor, BorderWidth, BorderStyle);
-							chartGraph.DrawImage(gdiRenderSurface.NativeBitmap, new RectangleF(0f, 0f, Width - 1, Height - 1));
-							chartGraphics.Dispose();
-						}
-						else
-						{
-							chartGraph.Draw3DBorderAbs(borderSkin, chartBorderPosition, BackColor, BackHatchStyle, BackImage, BackImageMode, BackImageTransparentColor, BackImageAlign, BackGradientType, BackGradientEndColor, BorderColor, BorderWidth, BorderStyle);
-						}
+						chartGraph.Draw3DBorderAbs(borderSkin, chartBorderPosition, BackColor, BackHatchStyle, BackImage, BackImageMode, BackImageTransparentColor, BackImageAlign, BackGradientType, BackGradientEndColor, BorderColor, BorderWidth, BorderStyle);
 					}
 					else
 					{
@@ -967,11 +952,6 @@ namespace Microsoft.Reporting.Chart.WebForms
 					}
 				}
 				showWaterMark = !common.Chart.IsDesignMode();
-				if (renderingType == RenderingType.Svg)
-				{
-					chartGraph.Close();
-					chartGraph.ActiveRenderingType = RenderingType.Gdi;
-				}
 			}
 		}
 

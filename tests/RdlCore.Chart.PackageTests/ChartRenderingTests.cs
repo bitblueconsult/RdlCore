@@ -83,31 +83,29 @@ public class ChartRenderingTests
     }
 
     [TestMethod]
-    public void GaugeRemainsUnsupportedOnNonWindows_AndDoesNotRenderFakeGauge()
+    public void GaugeFormat_IsRemovedAndFailsExplicitly()
     {
-        byte[] pdf = RenderRdl(ReportFactory.BuildGaugeRdl(), new[] { new { Value = 42.0 } }, "PDF");
-        AssertPdfContainsNonBlankChartImage(pdf, minNonWhitePixels: 50, minDistinctColors: 1);
-        if (!OperatingSystem.IsWindows())
+        var exception = CaptureLocalProcessingException(() => RenderRdl(ReportFactory.BuildGaugeRdl(), new[] { new { Value = 42.0 } }, "PDF"));
+        Exception inner = exception;
+        while (inner.InnerException != null)
         {
-            byte[] png = RenderRdl(ReportFactory.BuildGaugeRdl(), new[] { new { Value = 42.0 } }, "IMAGE", PngDeviceInfo);
-            using SKBitmap bitmap = SKBitmap.Decode(png);
-            Assert.IsNotNull(bitmap);
-            int saturated = 0;
-            for (int y = 0; y < bitmap.Height; y += 2)
-            {
-                for (int x = 0; x < bitmap.Width; x += 2)
-                {
-                    SKColor pixel = bitmap.GetPixel(x, y);
-                    int max = Math.Max(pixel.Red, Math.Max(pixel.Green, pixel.Blue));
-                    int min = Math.Min(pixel.Red, Math.Min(pixel.Green, pixel.Blue));
-                    if (max - min > 40)
-                    {
-                        saturated++;
-                    }
-                }
-            }
-            Assert.AreEqual(0, saturated, "Linux Gauge output must be an explicit unsupported error image, not fake gauge drawing.");
+            inner = inner.InnerException;
         }
+        Assert.IsTrue(inner is PlatformNotSupportedException || inner is NotSupportedException || inner is ArgumentOutOfRangeException, $"Gauge should fail explicitly, got {inner.GetType().FullName}: {inner.Message}");
+    }
+
+    private static LocalProcessingException CaptureLocalProcessingException(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (LocalProcessingException ex)
+        {
+            return ex;
+        }
+        Assert.Fail("Expected LocalProcessingException was not thrown.");
+        return null;
     }
 
     [TestMethod]

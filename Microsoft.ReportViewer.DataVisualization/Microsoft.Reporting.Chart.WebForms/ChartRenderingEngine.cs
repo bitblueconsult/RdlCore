@@ -1,6 +1,7 @@
 using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using Microsoft.Reporting.Chart.WebForms.Svg;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -14,42 +15,18 @@ namespace Microsoft.Reporting.Chart.WebForms
 	{
 		internal bool shadowDrawingMode;
 
-		private RenderingType activeRenderingType;
-
-		private SvgChartGraphics svgGraphics;
-
-		private GdiGraphics gdiGraphics = new GdiGraphics();
+		private RenderingType activeRenderingType = RenderingType.Skia;
 
 		private readonly SkiaChartGraphics skiaGraphics = new SkiaChartGraphics();
 
 		private string documentTitle = string.Empty;
 
-		internal IChartRenderingEngine RenderingObject
-		{
-			get
-			{
-				if (activeRenderingType == RenderingType.Gdi)
-				{
-					return gdiGraphics;
-				}
-				if (activeRenderingType == RenderingType.Skia)
-				{
-					return skiaGraphics;
-				}
-				return svgGraphics;
-			}
-		}
+		internal IChartRenderingEngine RenderingObject => skiaGraphics;
 
 		internal RenderingType ActiveRenderingType
 		{
-			get
-			{
-				return activeRenderingType;
-			}
-			set
-			{
-				activeRenderingType = value;
-			}
+			get => RenderingType.Skia;
+			set => activeRenderingType = RenderingType.Skia;
 		}
 
 		public TextRenderingHint TextRenderingHint
@@ -308,28 +285,15 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		public void Open(XmlTextWriter svgWriter, Size pictureSize, SvgOpenParameters extraParameters)
 		{
-			if (activeRenderingType == RenderingType.Svg)
-			{
-				svgGraphics = new SvgChartGraphics(((ChartGraphics)this).common);
-				svgGraphics.SetTitle(documentTitle);
-				svgGraphics.Open(svgWriter, pictureSize, extraParameters);
-			}
+			throw new PlatformNotSupportedException("SVG chart export is not supported by the Skia-only renderer.");
 		}
 
 		public void SetGradient(Color firstColor, Color secondColor, GradientType gradientType)
 		{
-			if (activeRenderingType == RenderingType.Svg)
-			{
-				svgGraphics.SetGradient(firstColor, secondColor, gradientType);
-			}
 		}
 
 		public void Close()
 		{
-			if (activeRenderingType == RenderingType.Svg)
-			{
-				svgGraphics.Close();
-			}
 		}
 
 		internal void StartHotRegion(string href, string title)
@@ -395,10 +359,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		public void SetTitle(string title)
 		{
-			if (activeRenderingType == RenderingType.Svg)
-			{
-				documentTitle = title;
-			}
+			documentTitle = title;
 		}
 
 		public void SetClip(GraphicsPath path, CombineMode combineMode)

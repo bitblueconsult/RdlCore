@@ -1103,7 +1103,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			// writers that support it (PDFWriter.SupportsCrossPlatformRichTextPipeline)
 			// fall through below; other writers (ImageWriter's GDI+/EMF output) still fall
 			// back to DrawWrappedText, which bypasses this pipeline entirely.
-			if (!System.OperatingSystem.IsWindows() && !Writer.SupportsCrossPlatformRichTextPipeline)
+			if (!false && !Writer.SupportsCrossPlatformRichTextPipeline)
 			{
 				RPLFormat.TextAlignments alignment = ResolveTextAlignment(reportParagraph.Alignment, rptTextBox);
 				Writer.DrawWrappedText(textPosition, offset, value, reportTextRun, alignment);
@@ -1145,7 +1145,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				try
 				{
 					float dpiX;
-					if (System.OperatingSystem.IsWindows())
+					if (false)
 					{
 						Writer.GetHdc(m_beginPage, out hdc, out dpiX);
 						m_beginPage = false;
@@ -1192,7 +1192,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		protected virtual void ProcessRichTextBox(RectangleF textPosition, RPLTextBox textbox, ReportTextBox rptTextBox, PointF offset)
 		{
-			if (!System.OperatingSystem.IsWindows() && !Writer.SupportsCrossPlatformRichTextPipeline)
+			if (!false && !Writer.SupportsCrossPlatformRichTextPipeline)
 			{
 				var crossPlatformParagraphs = new List<(RPLFormat.TextAlignments Alignment, List<(string Text, Microsoft.ReportingServices.Rendering.RichText.ITextRunProps Style)> Runs)>();
 				RPLParagraph crossPlatformParagraph;
@@ -1285,7 +1285,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				try
 				{
 					float dpiX;
-					if (System.OperatingSystem.IsWindows())
+					if (false)
 					{
 						Writer.GetHdc(m_beginPage, out hdc, out dpiX);
 						m_beginPage = false;

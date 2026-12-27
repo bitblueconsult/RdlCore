@@ -72,6 +72,10 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			}
 			catch (Exception exception)
 			{
+				if (exception is PlatformNotSupportedException || exception is NotSupportedException)
+				{
+					throw;
+				}
 				actionImageMaps = null;
 				return CreateExceptionImage(exception);
 			}

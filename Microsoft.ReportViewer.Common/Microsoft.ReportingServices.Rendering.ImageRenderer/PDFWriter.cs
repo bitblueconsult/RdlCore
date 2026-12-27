@@ -426,7 +426,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void DrawTextRun(Win32DCSafeHandle hdc, FontCache fontCache, ReportTextBox textBox, Microsoft.ReportingServices.Rendering.RichText.TextRun run, TypeCode typeCode, RPLFormat.TextAlignments textAlign, RPLFormat.VerticalAlignments verticalAlign, RPLFormat.WritingModes writingMode, RPLFormat.Directions direction, Point position, System.Drawing.Rectangle layoutRectangle, int lHeight, int baselineY)
 		{
-			DrawTextRunCore(hdc, fontCache, textBox, run, typeCode, textAlign, verticalAlign, writingMode, direction, position, layoutRectangle, lHeight, baselineY, System.OperatingSystem.IsWindows());
+			DrawTextRunCore(hdc, fontCache, textBox, run, typeCode, textAlign, verticalAlign, writingMode, direction, position, layoutRectangle, lHeight, baselineY, false);
 		}
 
 		/// <summary>

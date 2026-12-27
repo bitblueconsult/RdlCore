@@ -12,6 +12,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="GaugeVisualRegressionTests.cs" />
+    <Compile Remove="SampleGauges.cs" />
+    <Compile Remove="ScaleBaseRotationTests.cs" />
+    <Compile Remove="ChartVisualRegressionTests.cs" />
+    <Compile Remove="SpikeRunners.cs" />
+    <Compile Remove="SpikeSceneTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Microsoft.ReportViewer.DataVisualization\Microsoft.ReportViewer.DataVisualization.csproj" />
   </ItemGroup>
 

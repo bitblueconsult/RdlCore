@@ -35,12 +35,12 @@ These tests consume the actual NuGet package from `artifacts/` rather than a pro
 From the repository root:
 
 ```powershell
-# 1. Build the local package (currently Cai.RdlCore 1.0.2)
+# 1. Build the local package (currently Cai.RdlCore 2.0.0)
 dotnet pack Microsoft.ReportViewer.NETCore/Microsoft.ReportViewer.NETCore.csproj -c Release -o artifacts
 
 # 2. If rebuilding the same version locally, clear the stale global-package copy
-if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\1.0.2") {
-    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\1.0.2"
+if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.0.0") {
+    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.0.0"
 }
 
 # 3. Build the no-libgdiplus test image and run package tests (includes memory loop)

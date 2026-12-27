@@ -43,6 +43,14 @@ There are **three separate, parallel GDI+-coupled rendering engines** in the sol
 
 **`ChartImage.GetImage(float) : Bitmap`'s declared return type is itself a hard, external, GDI+-typed public API contract, permanently unfixable** — even a complete Skia backend must still produce a `System.Drawing.Bitmap` to satisfy it, which GDI+'s Linux construction gap (above) makes impossible today. On non-Windows it now throws `PlatformNotSupportedException` before allocating GDI+ objects. This is a distinct, permanent wall, separate from `Chart.Save`'s path: `ChartMapper.GetImage` calls `Chart.Save(Stream, ChartImageFormat)`, which never returns a `Bitmap` and already routes through `IRenderSurface.Encode`/`DrawBackgroundBorder` — the *reachable* production path has no `Bitmap`-contract wall at all, and Milestone F wired its platform selection. Don't conflate the two: `GetImage`'s wall is permanent; `Chart.Save`'s path is fully cross-platform now.
 
+### Cai.RdlCore 2.0.0 stripped Skia-only branch
+
+Package `2.0.0` removes Gauge, Map, WinForms viewer, binary Excel (`Excel`/XLS), binary Word (`WORD`/DOC), EMF/EMFPLUS/metafile and SVG chart export. Remaining supported formats are `PDF`, `IMAGE` PNG/JPEG, `HTML5`, `HTML4.0`, `MHTML`, `EXCELOPENXML`, `WORDOPENXML`, `CSV`, and `XML`. Removed formats and removed report item types (Gauge/Map) fail explicitly instead of invoking GDI+.
+
+Chart, Sparkline, IMAGE PNG/JPEG, PDF, HTML, XLSX and DOCX paths run through Skia/portable image and text code on all platforms; Windows no longer selects the chart GDI backend. `Microsoft.ReportViewer.WinForms` is removed from the solution. The `with-windows-gdi` branch preserves the full Windows/GDI-compatible 1.0.2 implementation.
+
+`System.Drawing.Common` is still a package dependency because the legacy Chart model exposes GDI-typed properties (`Font`, `GraphicsPath`, `Pen`, `Image`, etc.) throughout its public/internal API. The supported rendering paths do not load GDI+ native libraries on Linux (validated without `libgdiplus`). A future complete removal requires replacing those model contracts with portable drawing descriptors; that is larger than the renderer/engine stripping done here.
+
 ### Linux packaged Chart/Sparkline verification (Cai.RdlCore 1.0.2 - 2026-12-27)
 
 Package `Cai.RdlCore` version `1.0.2` is built from base commit `6782cfec5d4f56208aa45870c91dc45faa9674d1` plus the local `linux-chart-skia` branch changes. It was validated by `tests/RdlCore.Chart.PackageTests` inside `mcr.microsoft.com/dotnet/sdk:10.0` (Ubuntu 24.04) with only `libfontconfig1` and `fonts-dejavu-core` installed — **no `libgdiplus`**.
@@ -55,16 +63,16 @@ Package `Cai.RdlCore` version `1.0.2` is built from base commit `6782cfec5d4f562
 | --- | --- | --- | --- |
 | `PDF` | Works | Works | Chart/Sparkline embedded image decoded and asserted non-blank by package tests |
 | `IMAGE` `PNG` / `JPEG` | Works | Works | Pixel/color assertions; Chart background/marker images verified |
-| `IMAGE` `BMP` / `GIF` / `TIFF` | Works | Guarded `NotSupportedException` | Not ported to Skia in this release |
-| `IMAGE` `EMF` / `EMFPLUS` | Works | Guarded `PlatformNotSupportedException` | No GDI+ `DllNotFoundException` fallback |
+| `IMAGE` `BMP` / `GIF` / `TIFF` | Removed in 2.0.0 | Removed in 2.0.0 | Use PNG/JPEG |
+| `IMAGE` `EMF` / `EMFPLUS` | Removed in 2.0.0 | Removed in 2.0.0 | Use PNG/JPEG |
 | `HTML5` / `HTML4.0` / `MHTML` | Works | Works | Chart image/resources included |
 | `EXCELOPENXML` (XLSX) | Works | Works | ZIP workbook verified |
-| `Excel` (binary XLS) | Works | Guarded `PlatformNotSupportedException` | Requires Windows COM/structured storage in this release |
+| `Excel` (binary XLS) | Removed in 2.0.0 | Removed in 2.0.0 | Use `EXCELOPENXML` |
 | `WORDOPENXML` (DOCX) | Works | Works | ZIP document verified |
-| `WORD` (binary DOC) | Works | Works | OLE container verified |
+| `WORD` (binary DOC) | Removed in 2.0.0 | Removed in 2.0.0 | Use `WORDOPENXML` |
 | `CSV` / `XML` | Works | Works | Chart data rows verified |
 | `RPL` | Internal only | Internal only | Not exposed through public `LocalReport.Render`; both platforms throw `ArgumentOutOfRangeException` for the format |
-| Gauge | Works | Unsupported | Clear `PlatformNotSupportedException`; no fake gauge rendering |
+| Gauge / Map | Removed in 2.0.0 | Removed in 2.0.0 | Explicit unsupported exception; preserved on `with-windows-gdi` |
 
 **Chart/Sparkline test coverage:** column, bar, line, pie, area, stacked column, range, scatter, 3D column, Sunburst; line Sparkline as a Chart item through `LocalReport.Render`; titles, legends, axis labels, data labels, long/wrapped labels; embedded/tiled background images and marker images; repeated PDF+PNG render loop with Linux RSS growth assertion. Charts are rendered on Linux with no GDI+ `PlatformNotSupportedException`/`DllNotFoundException` first-chance exceptions.
 

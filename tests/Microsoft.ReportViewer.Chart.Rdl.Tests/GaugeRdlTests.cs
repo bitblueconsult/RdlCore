@@ -35,29 +35,28 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
         [TestMethod]
         public void SimpleRadialGauge_RendersToImage()
         {
-            var report = LoadReportWithData(42);
-
-            const string deviceInfo = "<DeviceInfo><OutputFormat>PNG</OutputFormat></DeviceInfo>";
-            var actual = report.Render("IMAGE", deviceInfo);
-
-            Assert.IsTrue(actual.Length > 8, "IMAGE output should not be empty");
-            byte[] pngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
-            for (int i = 0; i < pngSignature.Length; i++)
-            {
-                Assert.AreEqual(pngSignature[i], actual[i], "Output should be a well-formed PNG image");
-            }
+            AssertGaugeUnsupported(() => LoadReportWithData(42).Render("IMAGE", "<DeviceInfo><OutputFormat>PNG</OutputFormat></DeviceInfo>"));
         }
 
         [TestMethod]
         public void SimpleRadialGauge_RendersToPdf()
         {
-            var report = LoadReportWithData(42);
+            AssertGaugeUnsupported(() => LoadReportWithData(42).Render("PDF"));
+        }
 
-            var actual = report.Render("PDF");
-
-            Assert.IsTrue(actual.Length > 0, "PDF output should not be empty");
-            string header = System.Text.Encoding.ASCII.GetString(actual, 0, Math.Min(5, actual.Length));
-            Assert.AreEqual("%PDF-", header, "Output should be a well-formed PDF document");
+        private static void AssertGaugeUnsupported(Func<byte[]> render)
+        {
+            try
+            {
+                render();
+                Assert.Fail("Gauge should be unsupported in the Skia-only 2.0.0 package.");
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex;
+                while (inner.InnerException != null) inner = inner.InnerException;
+                Assert.IsTrue(inner is PlatformNotSupportedException || inner is NotSupportedException || inner is ArgumentOutOfRangeException, $"Unexpected exception: {inner.GetType().FullName}: {inner.Message}");
+            }
         }
     }
 

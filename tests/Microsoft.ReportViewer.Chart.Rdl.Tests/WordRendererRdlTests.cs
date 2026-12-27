@@ -32,27 +32,22 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
         [TestMethod]
         public void SimpleTextbox_RendersToWord()
         {
-            var report = LoadReport("SimpleTextboxReport.rdlc");
-            byte[] actual = report.Render("WORD", null);
-            Assert.IsTrue(actual.Length > 0, "WORD output should not be empty");
+            AssertBinaryWordRemoved("SimpleTextboxReport.rdlc");
+        }
 
-            // The portable CFBF writer (StructuredStorage.cs, via OpenMcdf) must still produce a
-            // well-formed OLE Compound File - the standard magic-number header every real .doc
-            // reader (including Word itself) checks for.
-            byte[] cfbfSignature = { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 };
-            for (int i = 0; i < cfbfSignature.Length; i++)
+        private static void AssertBinaryWordRemoved(string reportFileName)
+        {
+            var report = LoadReport(reportFileName);
+            try
             {
-                Assert.AreEqual(cfbfSignature[i], actual[i], $"CFBF signature byte {i} mismatch");
+                report.Render("WORD", null);
+                Assert.Fail("Binary WORD output should be removed in 2.0.0; use WORDOPENXML.");
             }
-
-            using var stream = new MemoryStream(actual);
-            using var root = RootStorage.Open(stream, StorageModeFlags.LeaveOpen);
-            Assert.IsTrue(root.ContainsEntry("WordDocument"), "WordDocument stream should exist");
-            Assert.IsTrue(root.ContainsEntry("1Table"), "1Table stream should exist");
-            Assert.IsTrue(root.ContainsEntry("Data"), "Data stream should exist");
-            using (CfbStream wordDocument = root.OpenStream("WordDocument"))
+            catch (Exception ex)
             {
-                Assert.IsTrue(wordDocument.Length > 0, "WordDocument stream should not be empty");
+                Exception inner = ex;
+                while (inner.InnerException != null) inner = inner.InnerException;
+                Assert.IsTrue(inner is PlatformNotSupportedException || inner is NotSupportedException || inner is ArgumentOutOfRangeException, $"Unexpected exception: {inner.GetType().FullName}: {inner.Message}");
             }
         }
 
@@ -168,9 +163,7 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
         [TestMethod]
         public void ImageReport_RendersToWord()
         {
-            var report = LoadReport("WordImageReport.rdlc");
-            byte[] actual = report.Render("WORD", null);
-            Assert.IsTrue(actual.Length > 0, "WORD output with an embedded picture should not be empty");
+            AssertBinaryWordRemoved("WordImageReport.rdlc");
         }
 
         [TestMethod]

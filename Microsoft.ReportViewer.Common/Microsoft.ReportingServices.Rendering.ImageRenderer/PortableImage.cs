@@ -74,7 +74,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal static PortableImage FromStream(Stream stream)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				return new PortableImage(Image.FromStream(stream));
 			}

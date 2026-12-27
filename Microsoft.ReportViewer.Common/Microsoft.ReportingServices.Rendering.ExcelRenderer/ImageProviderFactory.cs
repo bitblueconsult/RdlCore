@@ -12,13 +12,6 @@ namespace Microsoft.ReportingServices.Rendering.ExcelRenderer
 		/// </summary>
 		public static IImageProvider CreateProvider()
 		{
-			// Check if running on Windows
-			if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-			{
-				return new Windows.WindowsImageProvider();
-			}
-
-			// Use cross-platform provider on non-Windows
 			return new CrossPlatformImageProvider();
 		}
 	}

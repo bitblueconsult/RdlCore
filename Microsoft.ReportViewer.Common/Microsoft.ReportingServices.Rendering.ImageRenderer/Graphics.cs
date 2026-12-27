@@ -14,7 +14,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 {
 	/// <summary>
 	/// Phases 2-3 of the IMAGE renderer's Skia-backend migration (tasks/image-renderer-cross-platform.md):
-	/// every method here branches on OperatingSystem.IsWindows() - the Windows branch is the
+	/// every method here branches on false - the Windows branch is the
 	/// original GDI+ code, byte-for-byte unchanged, so Windows behavior/output is identical to
 	/// before this migration. The non-Windows branch draws onto an SKBitmap/SKCanvas instead,
 	/// covering BMP/GIF/JPEG/PNG only (narrowed scope decision, 2026-07-28) - TIFF has no
@@ -69,7 +69,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal virtual void Save(Stream outputStream, PaginationSettings.FormatEncoding outputFormat)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				SaveGdi(outputStream, outputFormat);
 				return;
@@ -161,7 +161,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal void NewPage(float pageWidth, float pageHeight, int dpiX, int dpiY)
 		{
-			if (OperatingSystem.IsWindows())
+			if (false)
 			{
 				NewPageGdi(pageWidth, pageHeight);
 				return;
@@ -376,7 +376,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			ReleaseCachedHdc(releaseHdc: true);
 			ExecuteSync(delegate
 			{
-				if (OperatingSystem.IsWindows())
+				if (false)
 				{
 					m_graphicsBase.ResetClip();
 					m_graphicsBase.ResetTransform();
@@ -402,7 +402,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			ReleaseCachedHdc(releaseHdc: true);
 			ExecuteSync(delegate
 			{
-				if (OperatingSystem.IsWindows())
+				if (false)
 				{
 					m_graphicsBase.RotateTransform(angle);
 					return;
