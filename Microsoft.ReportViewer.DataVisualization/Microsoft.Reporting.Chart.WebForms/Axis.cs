@@ -25,6 +25,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		private Font titleFont;
 
+		private string titleFontDescriptorFamily;
+
+		private float titleFontDescriptorSize;
+
+		private FontStyle titleFontDescriptorStyle;
+
 		private Color titleColor = Color.Black;
 
 		private StringAlignment titleAlignment = StringAlignment.Center;
@@ -511,8 +517,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 			set
 			{
 				titleFont = value;
+				titleFontDescriptorFamily = null;
 				Invalidate();
 			}
+		}
+
+		internal void SetTitleFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			titleFont = null;
+			titleFontDescriptorFamily = familyName;
+			titleFontDescriptorSize = sizeInPoints;
+			titleFontDescriptorStyle = style;
+			Invalidate();
+		}
+
+		internal IChartFont GetTitleFontResource(ChartGraphics chartGraph)
+		{
+			if (titleFont != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(titleFont);
+			}
+			if (titleFontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(titleFontDescriptorFamily, titleFontDescriptorSize, titleFontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeAppearance")]
@@ -1112,7 +1141,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				}
 				stringFormat.LineAlignment = StringAlignment.Center;
 			}
-			IChartFont bridgedTitleFont = graph.ResourceFactory.CreateFont(TitleFont.FontFamily.Name, TitleFont.Size, TitleFont.Style, TitleFont.Unit);
+			IChartFont bridgedTitleFont = GetTitleFontResource(graph);
 			graph.DrawStringRel(text.Replace("\\n", "\n"), bridgedTitleFont, graph.ResourceFactory.CreateSolidBrush(TitleColor), titlePosition, stringFormat, GetTextOrientation());
 			if (base.Common.ProcessModeRegions)
 			{
@@ -1278,7 +1307,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			stringFormat.Alignment = TitleAlignment;
 			stringFormat.Trimming = StringTrimming.EllipsisCharacter;
 			stringFormat.FormatFlags |= StringFormatFlags.LineLimit;
-			IChartFont measureTitleFont = graph.ResourceFactory.WrapFont(TitleFont);
+			IChartFont measureTitleFont = GetTitleFontResource(graph);
 			SizeF sizeF = graph.MeasureString(text.Replace("\\n", "\n"), measureTitleFont, new SizeF(10000f, 10000f), stringFormat, GetTextOrientation());
 			SizeF sizeF2 = SizeF.Empty;
 			if (stringFormat.Alignment != StringAlignment.Center)
@@ -1438,7 +1467,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			stringFormat.Alignment = StringAlignment.Center;
 			if (!pointF.IsEmpty && !float.IsNaN(pointF.X) && !float.IsNaN(pointF.Y))
 			{
-				IChartFont bridgedTitleFont = graph.ResourceFactory.CreateFont(TitleFont.FontFamily.Name, TitleFont.Size, TitleFont.Style, TitleFont.Unit);
+				IChartFont bridgedTitleFont = GetTitleFontResource(graph);
 				graph.DrawStringRel(text.Replace("\\n", "\n"), bridgedTitleFont, graph.ResourceFactory.CreateSolidBrush(TitleColor), pointF, stringFormat, num, GetTextOrientation());
 				if (base.Common.ProcessModeRegions)
 				{
@@ -1890,11 +1919,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 		/// </summary>
 		internal IChartFont GetLabelStyleFontResource(ChartGraphics chartGraph)
 		{
-			if (base.LabelStyle.font != null)
-			{
-				return chartGraph.ResourceFactory.WrapFont(base.LabelStyle.font);
-			}
-			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
+			return base.LabelStyle.GetFontResource(chartGraph);
 		}
 
 		/// <summary>Resizes an IChartFont (from <see cref="GetLabelStyleFontResource"/> or another <c>autoLabelFont</c>) to a new point size, without ever constructing a System.Drawing.Font - see that method's remarks.</summary>
@@ -1910,7 +1935,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			titleSize = 0f;
 			if (Title.Length > 0)
 			{
-				SizeF sizeF = chartGraph.MeasureStringRel(Title.Replace("\\n", "\n"), chartGraph.ResourceFactory.WrapFont(TitleFont), new SizeF(10000f, 10000f), chartGraph.ResourceFactory.CreateTextFormat(), GetTextOrientation());
+				SizeF sizeF = chartGraph.MeasureStringRel(Title.Replace("\\n", "\n"), GetTitleFontResource(chartGraph), new SizeF(10000f, 10000f), chartGraph.ResourceFactory.CreateTextFormat(), GetTextOrientation());
 				float num = 0f;
 				if (AxisPosition == AxisPosition.Bottom || AxisPosition == AxisPosition.Top)
 				{

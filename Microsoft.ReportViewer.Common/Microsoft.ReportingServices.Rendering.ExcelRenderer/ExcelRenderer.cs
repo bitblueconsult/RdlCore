@@ -45,6 +45,8 @@ namespace Microsoft.ReportingServices.Rendering.ExcelRenderer
 
 		public virtual string LocalizedName => ExcelRenderRes.ExcelLocalizedName;
 
+		protected virtual bool RequiresWindowsCom => true;
+
 		private Stream CreateMemoryStream(string aName, string aExtension, Encoding aEncoding, string aMimeType, bool aWillSeek, StreamOper aOper)
 		{
 			return new MemoryStream();
@@ -66,6 +68,10 @@ namespace Microsoft.ReportingServices.Rendering.ExcelRenderer
 
 		public bool Render(Microsoft.ReportingServices.OnDemandReportRendering.Report report, NameValueCollection reportServerParameters, NameValueCollection deviceInfo, NameValueCollection clientCapabilities, ref Hashtable renderProperties, CreateAndRegisterStream createAndRegisterStream)
 		{
+			if (!OperatingSystem.IsWindows() && RequiresWindowsCom)
+			{
+				throw new PlatformNotSupportedException("Binary Excel (Excel/XLS) rendering requires Windows COM/structured-storage support. Use EXCELOPENXML (XLSX) on non-Windows platforms.");
+			}
 			try
 			{
 				ParseDeviceinfo(deviceInfo);

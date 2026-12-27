@@ -29,6 +29,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		internal Font font;
 
+		private string fontDescriptorFamily;
+
+		private float fontDescriptorSize;
+
+		private FontStyle fontDescriptorStyle;
+
 		private Color fontColor = Color.Black;
 
 		internal int fontAngle;
@@ -172,8 +178,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 					axis.LabelsAutoFit = false;
 				}
 				font = value;
+				fontDescriptorFamily = null;
 				Invalidate();
 			}
+		}
+
+		internal void SetFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			font = null;
+			fontDescriptorFamily = familyName;
+			fontDescriptorSize = sizeInPoints;
+			fontDescriptorStyle = style;
+			Invalidate();
+		}
+
+		internal IChartFont GetFontResource(ChartGraphics chartGraph)
+		{
+			if (font != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(font);
+			}
+			if (fontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeAppearance")]
@@ -411,7 +440,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					// axis.autoLabelFont is IChartFont-typed and never needs Font construction on
 					// Linux (tasks/chart-default-font-cross-platform.md); the Font fallback here
 					// is this Label's own concrete Font property, a separate, still-open gap.
-					IChartFont bridgedTitleFont = axis.autoLabelFont ?? graph.ResourceFactory.WrapFont(Font);
+					IChartFont bridgedTitleFont = axis.autoLabelFont ?? GetFontResource(graph);
 					graph.DrawString(item.Title.Replace("\\n", "\n"), bridgedTitleFont, graph.ResourceFactory.CreateSolidBrush(titleColor), array[0], stringFormat);
 					graph.StopAnimation();
 					if (axis.Common.ProcessModeRegions)
@@ -1334,7 +1363,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					}
 					InitAnimation(graph, this.axis.CustomLabels.Count, num3);
 					graph.StartAnimation();
-					IChartFont labelFont = this.axis.autoLabelFont ?? graph.ResourceFactory.WrapFont(Font);
+					IChartFont labelFont = this.axis.autoLabelFont ?? GetFontResource(graph);
 					graph.DrawLabelStringRel(axis, customLabel.RowIndex, customLabel.LabelMark, customLabel.MarkColor, customLabel.Text, customLabel.Image, customLabel.ImageTransparentColor, labelFont, graph.ResourceFactory.CreateSolidBrush(customLabel.TextColor.IsEmpty ? fontColor : customLabel.TextColor), position, stringFormat, num6, (!TruncatedLabels || customLabel.Row > LabelRow.First) ? RectangleF.Empty : rectangleF, customLabel, truncatedLeft, truncatedRight);
 					graph.StopAnimation();
 					if (stringFormat2 != null)

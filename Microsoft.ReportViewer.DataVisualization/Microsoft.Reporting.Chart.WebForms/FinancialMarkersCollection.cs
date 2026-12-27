@@ -195,7 +195,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 			foreach (FinancialMarker item in array)
 			{
-				markers.DrawMarkers(graph, chart, item.MarkerType, series, item.FirstPointIndex, item.FirstYIndex, item.SecondPointIndex, item.SecondYIndex, item.LineColor, item.LineWidth, item.LineStyle, item.TextColor, item.Font);
+				markers.DrawMarkers(graph, chart, item.MarkerType, series, item.FirstPointIndex, item.FirstYIndex, item.SecondPointIndex, item.SecondYIndex, item.LineColor, item.LineWidth, item.LineStyle, item.TextColor, item.GetFontResource(graph));
 			}
 		}
 

@@ -33,15 +33,42 @@ There are **three separate, parallel GDI+-coupled rendering engines** in the sol
 
 | Area | Windows | Linux/macOS | Notes |
 | --- | --- | --- | --- |
-| Chart rendering (2D) | Yes | Yes (2026-07-31) | `ChartRenderingBackendFactory` selects Skia by platform for the real `ChartMapper.GetImage`→`Chart.Save`→`ChartImage.SaveImage` path. The former default-`Font`-construction wall (any chart needing a real, never-explicitly-set default `Font` for measurement, e.g. `Legend.GetOptimalSize`) is fixed — a 6-fix chase (`tasks/chart-default-font-cross-platform.md`) resolved every construction-time crash on the path to a real chart (Legend, PieChart/Sunburst map areas, DataPointAttributes fonts) plus the IMAGE renderer's own `GetScreenDpi`, WSL-verified end to end with a rendered, visually-correct chart |
-| Chart rendering (3D) | Yes | Yes (2026-07-31) | Same fix set as 2D above applies — the `IGraphicsPath`/backend-selection work plus the default-Font chase cover 3D scenes with a Legend the same way |
-| Gauge rendering | Yes | No | GDI+→interface abstraction is complete; no Skia (or other second) backend exists yet — never started, low priority, not scheduled. Object construction no longer crashes either (2026-07-28 fix), but rendering itself is still 100% GDI+ regardless. See "Gauge Skia backend" gap below for the expected shape |
+| Chart rendering (2D) | Yes | Yes (2026-07-31; packaged verification 2026-12-27) | `ChartRenderingBackendFactory` selects Skia by platform for `ChartMapper.GetImage`→`Chart.Save`→`ChartImage.SaveImage`. Package 1.0.2 additionally fixes the ILRepack regression that merged the GDI+ shim into `Microsoft.ReportViewer.NETCore.dll`, completes RDL font descriptors/measurement/wrapping, portable background/marker image decoding, bounded raster-surface retries, and Skia resource disposal. Package-level Linux Docker tests verify column/bar/line/pie/area/stacked/range/scatter and legends/titles/axis/data-label wrapping |
+| Chart rendering (3D) | Yes | Yes (2026-07-31; packaged verification 2026-12-27) | Same Skia backend; 3D column verified in the packaged Linux Docker suite. 3D grid/line hit-region construction no longer allocates a GDI+ `GraphicsPath` |
+| Gauge rendering | Yes | No | GDI+→interface abstraction is complete; no Skia backend exists. On non-Windows `GaugeMapper.GetImage` now throws a clear `PlatformNotSupportedException` instead of attempting GDI+; the report pipeline's existing dynamic-image error path may display that message as an error image, which is not a gauge. Gauge remains explicitly unsupported on Linux |
 | Map rendering | Yes* | No | Deferred, LOW priority (after PDF Phase 1) — see `docs/decisions.md`; Bing Maps tile integration is end-of-lifed regardless, a Google Maps/OpenStreetMap adapter would be a prerequisite decision. *A functional bug independent of platform was found 2026-07-31: RDL-defined Map layers (data-bound or static) never actually populate any spatial elements (`SpatialDataSetMapper.ProcessRow`/`EmbeddedSpatialDataMapper.AddSpatialElement`/`VectorLayerMapper.CreateSpatialElementFromDataRegion` are all empty/dead-code stubs) — a Map with only borders/titles/legends renders, but one with actual point/polygon/line data does not. See `tasks/map-spatial-data-population-gap.md` |
 | Chart Skia backend | N/A | Wired into production | `ChartRenderingBackendFactory` selects it by platform for both `ChartPicture.renderSurfaceFactory` and `chartGraph`; `IRenderSurface.DrawBackgroundBorder` removed the last hard `GdiRenderSurface` downcast from `ChartImage.SaveImage`. |
 
 **Fundamental blocker (confirmed by a Phase 0 spike, 2026-07-18):** GDI+ cannot construct *any* `System.Drawing` object at all on Linux under .NET 10 — not even a bare `Font`/`Pen`/`Bitmap` — even with `libgdiplus` installed. This no longer blocks Chart rendering itself (Milestone F routes the real production path through Skia on non-Windows instead), but still applies to anything that hasn't been ported behind the Skia backend (Gauge, Map, `ChartImage.GetImage`'s `Bitmap` contract below) — **and, discovered 2026-07-28, still applies to the Chart/Gauge model classes' own default `Font` values**, wherever real (never explicitly overridden) font metrics are actually needed for measurement rather than just storage. See `docs/decisions.md`'s "Chart/Gauge model classes could not even be constructed" entry and `tasks/chart-default-font-cross-platform.md`.
 
-**`ChartImage.GetImage(float) : Bitmap`'s declared return type is itself a hard, external, GDI+-typed public API contract, permanently unfixable** — even a complete Skia backend must still produce a `System.Drawing.Bitmap` to satisfy it, which GDI+'s Linux construction gap (above) makes impossible today. This is a distinct, permanent wall, separate from `Chart.Save`'s path: `ChartMapper.GetImage` calls `Chart.Save(Stream, ChartImageFormat)`, which never returns a `Bitmap` and already routes through `IRenderSurface.Encode`/`DrawBackgroundBorder` — the *reachable* production path has no `Bitmap`-contract wall at all, and Milestone F wired its platform selection. Don't conflate the two: `GetImage`'s wall is permanent; `Chart.Save`'s path is fully cross-platform now.
+**`ChartImage.GetImage(float) : Bitmap`'s declared return type is itself a hard, external, GDI+-typed public API contract, permanently unfixable** — even a complete Skia backend must still produce a `System.Drawing.Bitmap` to satisfy it, which GDI+'s Linux construction gap (above) makes impossible today. On non-Windows it now throws `PlatformNotSupportedException` before allocating GDI+ objects. This is a distinct, permanent wall, separate from `Chart.Save`'s path: `ChartMapper.GetImage` calls `Chart.Save(Stream, ChartImageFormat)`, which never returns a `Bitmap` and already routes through `IRenderSurface.Encode`/`DrawBackgroundBorder` — the *reachable* production path has no `Bitmap`-contract wall at all, and Milestone F wired its platform selection. Don't conflate the two: `GetImage`'s wall is permanent; `Chart.Save`'s path is fully cross-platform now.
+
+### Linux packaged Chart/Sparkline verification (Cai.RdlCore 1.0.2 - 2026-12-27)
+
+Package `Cai.RdlCore` version `1.0.2` is built from base commit `6782cfec5d4f56208aa45870c91dc45faa9674d1` plus the local `linux-chart-skia` branch changes. It was validated by `tests/RdlCore.Chart.PackageTests` inside `mcr.microsoft.com/dotnet/sdk:10.0` (Ubuntu 24.04) with only `libfontconfig1` and `fonts-dejavu-core` installed — **no `libgdiplus`**.
+
+**Packaging / ILRepack:** `ILRepack.targets` excludes `System.Drawing.Common`, `System.Private.Windows.GdiPlus`, `System.Private.Windows.Core`, `SkiaSharp`, `SkiaSharp.HarfBuzz`, and `HarfBuzzSharp` from the merged assembly. They are ordinary standalone NuGet dependencies copied to the app output, and native Linux Skia/HarfBuzz `.so` files resolve through the normal runtime asset graph. No custom `DllImportResolver` is installed by this package. The NuGet package itself contains only the merged `Microsoft.ReportViewer.NETCore.dll`; standalone assemblies come from its declared dependencies.
+
+**Validated render behavior (Windows and Linux):**
+
+| Format / feature | Windows | Linux Docker | Notes |
+| --- | --- | --- | --- |
+| `PDF` | Works | Works | Chart/Sparkline embedded image decoded and asserted non-blank by package tests |
+| `IMAGE` `PNG` / `JPEG` | Works | Works | Pixel/color assertions; Chart background/marker images verified |
+| `IMAGE` `BMP` / `GIF` / `TIFF` | Works | Guarded `NotSupportedException` | Not ported to Skia in this release |
+| `IMAGE` `EMF` / `EMFPLUS` | Works | Guarded `PlatformNotSupportedException` | No GDI+ `DllNotFoundException` fallback |
+| `HTML5` / `HTML4.0` / `MHTML` | Works | Works | Chart image/resources included |
+| `EXCELOPENXML` (XLSX) | Works | Works | ZIP workbook verified |
+| `Excel` (binary XLS) | Works | Guarded `PlatformNotSupportedException` | Requires Windows COM/structured storage in this release |
+| `WORDOPENXML` (DOCX) | Works | Works | ZIP document verified |
+| `WORD` (binary DOC) | Works | Works | OLE container verified |
+| `CSV` / `XML` | Works | Works | Chart data rows verified |
+| `RPL` | Internal only | Internal only | Not exposed through public `LocalReport.Render`; both platforms throw `ArgumentOutOfRangeException` for the format |
+| Gauge | Works | Unsupported | Clear `PlatformNotSupportedException`; no fake gauge rendering |
+
+**Chart/Sparkline test coverage:** column, bar, line, pie, area, stacked column, range, scatter, 3D column, Sunburst; line Sparkline as a Chart item through `LocalReport.Render`; titles, legends, axis labels, data labels, long/wrapped labels; embedded/tiled background images and marker images; repeated PDF+PNG render loop with Linux RSS growth assertion. Charts are rendered on Linux with no GDI+ `PlatformNotSupportedException`/`DllNotFoundException` first-chance exceptions.
+
+**Remaining Linux limitations:** Gauge; Map (deferred); EMF/metafile/SVG chart export; `ChartImage.GetImage(): Bitmap`; WinForms viewer; binary Excel; BMP/GIF/TIFF/EMF/EMFPLUS IMAGE output; custom arrow line caps in SmartLabels. PDF/HTML/Excel/Word output outside these paths continues to use the existing cross-platform renderers.
 
 ### Known permanent/architectural gaps (no cross-platform equivalent attempted)
 

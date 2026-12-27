@@ -95,7 +95,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			matrix.TransformPoints(array);
 			if (common.ProcessModeRegions)
 			{
-				GraphicsPath graphicsPath = new GraphicsPath();
+				using IGraphicsPath graphicsPath = ((ChartGraphics)this).ResourceFactory.CreatePath();
 				if (Math.Abs(array[0].X - array[1].X) > Math.Abs(array[0].Y - array[1].Y))
 				{
 					graphicsPath.AddLine(array[0].X, array[0].Y - 1f, array[1].X, array[1].Y - 1f);

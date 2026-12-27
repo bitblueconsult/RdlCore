@@ -1,3 +1,6 @@
+using Microsoft.Reporting.Chart.WebForms.Rendering.Skia;
+using Microsoft.Reporting.Rendering;
+using SkiaSharp;
 using System;
 using System.Collections;
 using System.ComponentModel;
@@ -16,6 +19,8 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 		private static readonly HttpClient httpClient = new HttpClient();
 
 		private Hashtable imageData;
+
+		private Hashtable portableImageResources;
 
 		private IServiceContainer serviceContainer;
 
@@ -44,8 +49,17 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 
 		public void Dispose()
 		{
+			if (portableImageResources != null)
+			{
+				foreach (DictionaryEntry resource in portableImageResources)
+				{
+					((IDisposable)resource.Value).Dispose();
+				}
+				portableImageResources = null;
+			}
 			if (imageData == null)
 			{
+				GC.SuppressFinalize(this);
 				return;
 			}
 			foreach (DictionaryEntry imageDatum in imageData)
@@ -56,6 +70,44 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 			GC.SuppressFinalize(this);
 		}
 
+		internal IChartImage LoadPortableImage(string imageURL)
+		{
+			if (OperatingSystem.IsWindows())
+			{
+				return null;
+			}
+			if (portableImageResources == null)
+			{
+				portableImageResources = new Hashtable(StringComparer.OrdinalIgnoreCase);
+			}
+			if (portableImageResources.Contains(imageURL))
+			{
+				return (IChartImage)portableImageResources[imageURL];
+			}
+			if (serviceContainer != null)
+			{
+				Chart chart = serviceContainer.GetService(typeof(Chart)) as Chart;
+				if (chart != null)
+				{
+					foreach (NamedImage namedImage in chart.Images)
+					{
+						if (namedImage.Name == imageURL && namedImage.PortableImageData != null)
+						{
+							using MemoryStream stream = new MemoryStream(namedImage.PortableImageData, writable: false);
+							SKBitmap bitmap = SKBitmap.Decode(stream);
+							if (bitmap != null)
+							{
+								IChartImage resource = new SkiaChartImage(bitmap);
+								portableImageResources[imageURL] = resource;
+								return resource;
+							}
+						}
+					}
+				}
+			}
+			return null;
+		}
+
 		public Image LoadImage(string imageURL)
 		{
 			return LoadImage(imageURL, saveImage: true);
@@ -63,6 +115,10 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 
 		public Image LoadImage(string imageURL, bool saveImage)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("GDI+ chart images are only supported on Windows. Embedded chart images are decoded through the portable Skia image path on this platform.");
+			}
 			Image image = null;
 			if (serviceContainer != null)
 			{
@@ -159,6 +215,12 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 
 		internal bool GetAdjustedImageSize(string name, ref SizeF size)
 		{
+			IChartImage portableImage = LoadPortableImage(name);
+			if (portableImage != null)
+			{
+				GetAdjustedImageSize(portableImage, ref size);
+				return true;
+			}
 			Image image = LoadImage(name);
 			if (image == null)
 			{
@@ -177,6 +239,12 @@ namespace Microsoft.Reporting.Chart.WebForms.Utilities
 		/// supply an argument nothing in this method reads.
 		/// </summary>
 		internal static void GetAdjustedImageSize(Image image, ref SizeF size)
+		{
+			size.Width = image.Width;
+			size.Height = image.Height;
+		}
+
+		internal static void GetAdjustedImageSize(IChartImage image, ref SizeF size)
 		{
 			size.Width = image.Width;
 			size.Height = image.Height;

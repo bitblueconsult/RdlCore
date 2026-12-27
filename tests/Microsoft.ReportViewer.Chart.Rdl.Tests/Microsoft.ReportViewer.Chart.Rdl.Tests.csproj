@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Microsoft.ReportViewer.NETCore\Microsoft.ReportViewer.NETCore.csproj" />
+    <ProjectReference Include="..\..\Microsoft.ReportViewer.Common\Microsoft.ReportViewer.Common.csproj" />
   </ItemGroup>
 
   <ItemGroup>

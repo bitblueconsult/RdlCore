@@ -53,7 +53,13 @@ namespace Microsoft.ReportingServices.Rendering.ExcelRenderer.Windows
 				return null;
 
 			imageStream.Position = 0;
-			return Image.FromStream(imageStream);
+			// Image.FromStream keeps a reference to the source stream for the image's lifetime.
+			// Callers dispose the stream immediately after this method returns, so detach the
+			// decoded pixels into an owned Bitmap copy.
+			using (Image decoded = Image.FromStream(imageStream))
+			{
+				return new Bitmap(decoded);
+			}
 		}
 
 		/// <summary>

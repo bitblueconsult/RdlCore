@@ -11,6 +11,8 @@ namespace Microsoft.ReportingServices.Rendering.ExcelOpenXmlRenderer
 	{
 		public override string LocalizedName => ExcelRenderRes.ExcelOoxmlLocalizedName;
 
+		protected override bool RequiresWindowsCom => false;
+
 		protected override Stream CreateFinalOutputStream(string name, CreateAndRegisterStream createAndRegisterStream)
 		{
 			return createAndRegisterStream(name, "xlsx", null, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", willSeek: false, StreamOper.CreateAndRegister);

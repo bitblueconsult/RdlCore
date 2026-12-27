@@ -124,6 +124,18 @@ namespace Microsoft.Reporting.Chart.WebForms
 			throw new ArgumentException(SR.ExceptionNamedImageAddedIsNotUnique(name));
 		}
 
+		internal NamedImage Add(string name, byte[] portableImageData)
+		{
+			NamedImage namedImage = new NamedImage { PortableImageData = portableImageData };
+			if (UniqueName(name))
+			{
+				namedImage.Name = name;
+				array.Add(namedImage);
+				return namedImage;
+			}
+			throw new ArgumentException(SR.ExceptionNamedImageAddedIsNotUnique(name));
+		}
+
 		public int Add(NamedImage value)
 		{
 			return array.Add(value);

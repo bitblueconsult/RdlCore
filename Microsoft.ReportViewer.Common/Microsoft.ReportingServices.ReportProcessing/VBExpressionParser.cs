@@ -168,7 +168,7 @@ namespace Microsoft.ReportingServices.ReportProcessing
 
 		internal override CodeDomProvider GetCodeCompiler()
 		{
-			return new VBCodeProvider();
+			return new Microsoft.ReportingServices.RdlExpressions.VBExpressionCodeProvider();
 		}
 
 		internal override string GetCompilerArguments()

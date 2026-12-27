@@ -75,7 +75,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					}
 				}
 			}
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Center;
 			IClipRegion clip = graph.GetClipRegion();
@@ -101,13 +101,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				empty2.Y = rectangleF.Y + rectangleF.Height / 2f;
 				graph.StartHotRegion(point, labelRegion: true);
 				graph.StartAnimation();
-				SizeF relativeSize2 = graph.GetRelativeSize(graph.MeasureString(text, point.Font, new SizeF(1000f, 1000f), new StringFormat(StringFormat.GenericTypographic)));
+				SizeF relativeSize2 = graph.GetRelativeSize(graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 				RectangleF empty3 = RectangleF.Empty;
 				SizeF size = new SizeF(relativeSize2.Width, relativeSize2.Height);
 				size.Width += size.Width / (float)text.Length;
 				size.Height += relativeSize2.Height / 8f;
 				empty3 = PointChart.GetLabelPosition(graph, empty2, size, stringFormat, adjustForDrawing: true);
-				IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+				IChartFont bridgedFont = point.GetFontResource(graph);
 				ITextFormat bridgedFormat = graph.ResourceFactory.CreateTextFormat();
 				bridgedFormat.Alignment = stringFormat.Alignment;
 				bridgedFormat.LineAlignment = stringFormat.LineAlignment;
@@ -125,7 +125,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				throw new InvalidOperationException(SR.ExceptionChartTypeRequiresYValues(Name, YValuesPerPoint.ToString(CultureInfo.InvariantCulture)));
 			}
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Center;
 			IClipRegion clip = graph.GetClipRegion();
@@ -157,13 +157,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				empty.X = array[0].X;
 				empty.Y = array[0].Y;
 				graph.StartHotRegion(dataPoint, labelRegion: true);
-				SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, dataPoint.Font, new SizeF(1000f, 1000f), new StringFormat(StringFormat.GenericTypographic)));
+				SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, dataPoint.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 				RectangleF empty2 = RectangleF.Empty;
 				SizeF size = new SizeF(relativeSize.Width, relativeSize.Height);
 				size.Width += size.Width / (float)text.Length;
 				size.Height += relativeSize.Height / 8f;
 				empty2 = PointChart.GetLabelPosition(graph, empty, size, stringFormat, adjustForDrawing: true);
-				IChartFont bridgedFont2 = graph.ResourceFactory.CreateFont(dataPoint.Font.FontFamily.Name, dataPoint.Font.Size, dataPoint.Font.Style, dataPoint.Font.Unit);
+				IChartFont bridgedFont2 = dataPoint.GetFontResource(graph);
 				ITextFormat bridgedFormat2 = graph.ResourceFactory.CreateTextFormat();
 				bridgedFormat2.Alignment = stringFormat.Alignment;
 				bridgedFormat2.LineAlignment = stringFormat.LineAlignment;

@@ -147,8 +147,33 @@ namespace Microsoft.Reporting.Chart.WebForms
 		/// itself remains GDI+-only/concrete (documented, deliberate) — its loaded <see cref="Image"/> is bridged
 		/// into <see cref="IChartImage"/> via <see cref="IDrawingResourceFactory.WrapImage"/>.
 		/// </summary>
+		internal IChartImage LoadChartImageResource(string name)
+		{
+			IChartImage portableImage = common.ImageLoader.LoadPortableImage(name);
+			if (portableImage != null)
+			{
+				return portableImage;
+			}
+			if (OperatingSystem.IsWindows())
+			{
+				return resourceFactory.WrapImage(common.ImageLoader.LoadImage(name));
+			}
+			throw new ArgumentException($"Chart image '{name}' could not be decoded on this platform.");
+		}
+
 		internal ITextureBrush GetTextureBrushResource(string name, Color backImageTranspColor, ChartImageWrapMode mode, Color backColor)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				IChartImage portableImage = LoadChartImageResource(name);
+				IImageDrawOptions portableAttributes = resourceFactory.CreateImageDrawOptions();
+				portableAttributes.SetWrapMode((WrapMode)((mode == ChartImageWrapMode.Unscaled) ? ChartImageWrapMode.Scaled : mode));
+				if (backImageTranspColor != Color.Empty)
+				{
+					portableAttributes.SetTransparentColor(backImageTranspColor);
+				}
+				return resourceFactory.CreateTextureBrush(portableImage, new RectangleF(0f, 0f, portableImage.Width, portableImage.Height), portableAttributes);
+			}
 			Image image = common.ImageLoader.LoadImage(name);
 			IImageDrawOptions imageAttributes = resourceFactory.CreateImageDrawOptions();
 			imageAttributes.SetWrapMode((WrapMode)((mode == ChartImageWrapMode.Unscaled) ? ChartImageWrapMode.Scaled : mode));
@@ -287,6 +312,41 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 			if (markerImage.Length > 0)
 			{
+				if (!OperatingSystem.IsWindows())
+				{
+					IChartImage portableImage = LoadChartImageResource(markerImage);
+					RectangleF portableRect = RectangleF.Empty;
+					if (imageScaleRect == RectangleF.Empty)
+					{
+						imageScaleRect.Width = portableImage.Width;
+						imageScaleRect.Height = portableImage.Height;
+					}
+					portableRect.X = point.X - imageScaleRect.Width / 2f;
+					portableRect.Y = point.Y - imageScaleRect.Height / 2f;
+					portableRect.Width = imageScaleRect.Width;
+					portableRect.Height = imageScaleRect.Height;
+					if (shadowSize != 0 && shadowColor != Color.Empty)
+					{
+						using IImageDrawOptions shadowOptions = resourceFactory.CreateImageDrawOptions();
+						if (markerImageTranspColor != Color.Empty)
+						{
+							shadowOptions.SetTransparentColor(markerImageTranspColor);
+						}
+						shadowOptions.SetChannelScale(0.25f, 0.25f, 0.25f, 0.5f);
+						shadowDrawingMode = true;
+						DrawImage(portableImage, new Rectangle((int)portableRect.X + shadowSize, (int)portableRect.Y + shadowSize, (int)portableRect.Width, (int)portableRect.Height), 0, 0, portableImage.Width, portableImage.Height, GraphicsUnit.Pixel, shadowOptions);
+						shadowDrawingMode = false;
+					}
+					using (IImageDrawOptions portableOptions = resourceFactory.CreateImageDrawOptions())
+					{
+						if (markerImageTranspColor != Color.Empty)
+						{
+							portableOptions.SetTransparentColor(markerImageTranspColor);
+						}
+						DrawImage(portableImage, new Rectangle((int)portableRect.X, (int)portableRect.Y, (int)portableRect.Width, (int)portableRect.Height), 0, 0, portableImage.Width, portableImage.Height, GraphicsUnit.Pixel, portableOptions);
+					}
+					return;
+				}
 				Image image = common.ImageLoader.LoadImage(markerImage);
 				RectangleF empty = RectangleF.Empty;
 				if (imageScaleRect == RectangleF.Empty)
@@ -1827,7 +1887,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			FillRectangleShadowAbs(absoluteRectangle, shadowColor, shadowOffset, backColor, circular, circularSectorsCount);
 			if (backImage.Length > 0 && (backImageMode == ChartImageWrapMode.Unscaled || backImageMode == ChartImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
+				IChartImage image = LoadChartImageResource(backImage);
 				IImageDrawOptions imageAttributes = resourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -1891,7 +1951,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				// Minor fidelity note: the interface-typed DrawImage overload takes int src dimensions
 				// (GDI+'s int-based DrawImage overload) vs. the original's float-based one — negligible
 				// since these values are already near-integral pixel dimensions in practice.
-				DrawImage(resourceFactory.WrapImage(image), new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, (backImageMode == ChartImageWrapMode.Unscaled) ? (int)rectangleF2.Width : image.Width, (backImageMode == ChartImageWrapMode.Unscaled) ? (int)rectangleF2.Height : image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(image, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, (backImageMode == ChartImageWrapMode.Unscaled) ? (int)rectangleF2.Width : image.Width, (backImageMode == ChartImageWrapMode.Unscaled) ? (int)rectangleF2.Height : image.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -2262,7 +2322,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			rectangleF.Height += 1f;
 			if (backImage.Length > 0 && (backImageMode == ChartImageWrapMode.Unscaled || backImageMode == ChartImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
+				IChartImage image = LoadChartImageResource(backImage);
 				IImageDrawOptions imageAttributes = resourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -2313,7 +2373,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					}
 				}
 				FillRectangle(brush, rect.X, rect.Y, rect.Width + 1f, rect.Height + 1f);
-				DrawImage(resourceFactory.WrapImage(image), new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(image, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -2447,7 +2507,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			RectangleF bounds2 = path.GetBounds();
 			if (backImage.Length > 0 && (backImageMode == ChartImageWrapMode.Unscaled || backImageMode == ChartImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
+				IChartImage image = LoadChartImageResource(backImage);
 				IImageDrawOptions imageAttributes = resourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -2501,7 +2561,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				IClipRegion originalClip = base.GetClipRegion();
 				IClipRegion pathClip = resourceFactory.CreateRegion(path);
 				base.SetClipRegion(pathClip);
-				DrawImage(resourceFactory.WrapImage(image), new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(image, new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 				base.SetClipRegion(originalClip);
 				pathClip.Dispose();
 			}
@@ -3182,7 +3242,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 			if (pen != null)
 			{
 				pen.Dispose();
+				pen = null;
 			}
+			(resourceFactory as IDisposable)?.Dispose();
 		}
 
 		internal new void SetClip(RectangleF region)

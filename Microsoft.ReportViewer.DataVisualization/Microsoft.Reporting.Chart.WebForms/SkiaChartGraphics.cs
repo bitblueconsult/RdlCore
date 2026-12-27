@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -92,21 +93,24 @@ namespace Microsoft.Reporting.Chart.WebForms
 		public void DrawString(string s, IChartFont font, IBrush brush, PointF point, ITextFormat format) =>
 			DrawAlignedString(s, Native(font), Native(brush), new RectangleF(point.X, point.Y, 0, 0), format);
 
-		public SizeF MeasureString(string text, IChartFont font, SizeF layoutArea, ITextFormat stringFormat) => MeasureString(text, font);
+		public SizeF MeasureString(string text, IChartFont font, SizeF layoutArea, ITextFormat stringFormat)
+		{
+			SkiaTextLayout layout = LayoutText(text, Native(font), layoutArea.Width, layoutArea.Height, stringFormat);
+			return new SizeF(layout.Width, layout.Height);
+		}
 
 		public SizeF MeasureString(string text, IChartFont font)
 		{
-			var nativeFont = Native(font);
-			var width = nativeFont.MeasureText(text);
-			nativeFont.GetFontMetrics(out var metrics);
-			return new SizeF(width, metrics.Descent - metrics.Ascent);
+			SkiaTextLayout layout = LayoutText(text, Native(font), 0f, 0f, null);
+			return new SizeF(layout.Width, layout.Height);
 		}
 
 		public SizeF MeasureString(string text, IChartFont font, SizeF layoutArea, ITextFormat stringFormat, out int charactersFitted, out int linesFilled)
 		{
-			charactersFitted = text.Length;
-			linesFilled = 1;
-			return MeasureString(text, font);
+			SkiaTextLayout layout = LayoutText(text, Native(font), layoutArea.Width, layoutArea.Height, stringFormat);
+			charactersFitted = layout.CharactersFitted;
+			linesFilled = layout.LineCount;
+			return new SizeF(layout.Width, layout.Height);
 		}
 
 		public IClipRegion GetClipRegion() => new SkiaClipRegion();
@@ -155,39 +159,232 @@ namespace Microsoft.Reporting.Chart.WebForms
 				effectiveRect = new RectangleF(centerX - layoutRectangle.Height / 2f, centerY - layoutRectangle.Width / 2f, layoutRectangle.Height, layoutRectangle.Width);
 			}
 
-			var width = font.MeasureText(s);
+			SkiaTextLayout layout = LayoutText(s, font, effectiveRect.Width, effectiveRect.Height, format);
 			font.GetFontMetrics(out var metrics);
-			var textHeight = metrics.Descent - metrics.Ascent;
 
-			var alignment = format?.Alignment ?? StringAlignment.Near;
 			var lineAlignment = format?.LineAlignment ?? StringAlignment.Near;
-
-			float x = alignment switch
-			{
-				StringAlignment.Center => effectiveRect.X + (effectiveRect.Width - width) / 2f,
-				StringAlignment.Far => effectiveRect.X + effectiveRect.Width - width,
-				_ => effectiveRect.X,
-			};
-
 			float top = lineAlignment switch
 			{
-				StringAlignment.Center => effectiveRect.Y + (effectiveRect.Height - textHeight) / 2f,
-				StringAlignment.Far => effectiveRect.Y + effectiveRect.Height - textHeight,
+				StringAlignment.Center => effectiveRect.Y + (effectiveRect.Height - layout.Height) / 2f,
+				StringAlignment.Far => effectiveRect.Y + effectiveRect.Height - layout.Height,
 				_ => effectiveRect.Y,
 			};
-
-			var baselineY = top - metrics.Ascent;
 
 			if (vertical)
 			{
 				canvas.Save();
 				canvas.RotateDegrees(90, centerX, centerY);
 			}
-			canvas.DrawText(s, x, baselineY, SKTextAlign.Left, font, paint);
+			for (int i = 0; i < layout.Lines.Count; i++)
+			{
+				SkiaTextLine line = layout.Lines[i];
+				float x = layout.Alignment switch
+				{
+					StringAlignment.Center => effectiveRect.X + (effectiveRect.Width - line.Width) / 2f,
+					StringAlignment.Far => effectiveRect.X + effectiveRect.Width - line.Width,
+					_ => effectiveRect.X,
+				};
+				float baselineY = top + i * layout.LineHeight - metrics.Ascent;
+				canvas.DrawText(line.Text, x, baselineY, SKTextAlign.Left, font, paint);
+			}
 			if (vertical)
 			{
 				canvas.Restore();
 			}
+		}
+
+		private sealed class SkiaTextLine
+		{
+			internal string Text;
+
+			internal float Width;
+
+			internal int SourceLength;
+		}
+
+		private sealed class SkiaTextLayout
+		{
+			internal readonly List<SkiaTextLine> Lines = new List<SkiaTextLine>();
+
+			internal float Width;
+
+			internal float Height;
+
+			internal float LineHeight;
+
+			internal int CharactersFitted;
+
+			internal StringAlignment Alignment;
+
+			internal int LineCount => Lines.Count;
+		}
+
+		private static SkiaTextLayout LayoutText(string text, SKFont font, float layoutWidth, float layoutHeight, ITextFormat format)
+		{
+			font.GetFontMetrics(out var metrics);
+			float lineHeight = metrics.Descent - metrics.Ascent;
+			if (lineHeight <= 0f)
+			{
+				lineHeight = font.Size;
+			}
+			var result = new SkiaTextLayout
+			{
+				LineHeight = lineHeight,
+				Alignment = format?.Alignment ?? StringAlignment.Near
+			};
+			float maxWidth = layoutWidth > 0f && !float.IsInfinity(layoutWidth) ? layoutWidth : 0f;
+			bool noWrap = format != null && (format.FormatFlags & StringFormatFlags.NoWrap) != 0;
+			bool wrap = maxWidth > 0f && !noWrap;
+			StringTrimming trimming = format?.Trimming ?? StringTrimming.None;
+			string normalized = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+			string[] paragraphs = normalized.Split('\n');
+			for (int paragraphIndex = 0; paragraphIndex < paragraphs.Length; paragraphIndex++)
+			{
+				List<SkiaTextLine> paragraphLines = WrapParagraph(paragraphs[paragraphIndex], font, wrap ? maxWidth : 0f);
+				if (paragraphIndex < paragraphs.Length - 1 && paragraphLines.Count > 0)
+				{
+					paragraphLines[paragraphLines.Count - 1].SourceLength++;
+				}
+				foreach (SkiaTextLine line in paragraphLines)
+				{
+					if (maxWidth > 0f && line.Width > maxWidth && trimming != StringTrimming.None)
+					{
+						line.Text = TrimLine(line.Text, font, maxWidth);
+						line.Width = font.MeasureText(line.Text);
+					}
+					result.Lines.Add(line);
+				}
+			}
+			if (result.Lines.Count == 0)
+			{
+				result.Lines.Add(new SkiaTextLine { Text = string.Empty, Width = 0f, SourceLength = 0 });
+			}
+
+			int maxLines = int.MaxValue;
+			bool lineLimit = format != null && (format.FormatFlags & StringFormatFlags.LineLimit) != 0;
+			if (lineLimit && layoutHeight > 0f && !float.IsInfinity(layoutHeight))
+			{
+				maxLines = (int)Math.Floor(layoutHeight / lineHeight);
+				if (maxLines < 0)
+				{
+					maxLines = 0;
+				}
+			}
+			if (result.Lines.Count > maxLines)
+			{
+				result.Lines.RemoveRange(maxLines, result.Lines.Count - maxLines);
+			}
+
+			float widest = 0f;
+			int charactersFitted = 0;
+			foreach (SkiaTextLine line in result.Lines)
+			{
+				widest = Math.Max(widest, line.Width);
+				charactersFitted += line.SourceLength;
+			}
+			result.Width = widest;
+			result.Height = result.Lines.Count * lineHeight;
+			result.CharactersFitted = Math.Min(normalized.Length, charactersFitted);
+			return result;
+		}
+
+		private static List<SkiaTextLine> WrapParagraph(string paragraph, SKFont font, float maxWidth)
+		{
+			var lines = new List<SkiaTextLine>();
+			if (paragraph.Length == 0)
+			{
+				lines.Add(new SkiaTextLine { Text = string.Empty, Width = 0f, SourceLength = 0 });
+				return lines;
+			}
+			if (maxWidth <= 0f)
+			{
+				lines.Add(new SkiaTextLine { Text = paragraph, Width = font.MeasureText(paragraph), SourceLength = paragraph.Length });
+				return lines;
+			}
+			string[] words = paragraph.Split(' ');
+			string current = null;
+			int currentSourceLength = 0;
+			foreach (string word in words)
+			{
+				string candidate = current == null ? word : current + " " + word;
+				int candidateSourceLength = current == null ? word.Length : currentSourceLength + 1 + word.Length;
+				if (font.MeasureText(candidate) <= maxWidth)
+				{
+					current = candidate;
+					currentSourceLength = candidateSourceLength;
+					continue;
+				}
+				if (current != null)
+				{
+					lines.Add(new SkiaTextLine { Text = current, Width = font.MeasureText(current), SourceLength = currentSourceLength });
+					current = null;
+					currentSourceLength = 0;
+				}
+				string remaining = word;
+				while (remaining.Length > 0 && font.MeasureText(remaining) > maxWidth)
+				{
+					int fit = FindFittingPrefix(remaining, font, maxWidth);
+					if (fit <= 0)
+					{
+						fit = 1;
+					}
+					string piece = remaining.Substring(0, fit);
+					lines.Add(new SkiaTextLine { Text = piece, Width = font.MeasureText(piece), SourceLength = piece.Length });
+					remaining = remaining.Substring(fit);
+				}
+				current = remaining;
+				currentSourceLength = remaining.Length;
+			}
+			if (current != null || lines.Count == 0)
+			{
+				string line = current ?? string.Empty;
+				lines.Add(new SkiaTextLine { Text = line, Width = font.MeasureText(line), SourceLength = currentSourceLength });
+			}
+			return lines;
+		}
+
+		private static int FindFittingPrefix(string text, SKFont font, float maxWidth)
+		{
+			int low = 0;
+			int high = text.Length;
+			while (low < high)
+			{
+				int mid = low + (high - low + 1) / 2;
+				if (font.MeasureText(text.Substring(0, mid)) <= maxWidth)
+				{
+					low = mid;
+				}
+				else
+				{
+					high = mid - 1;
+				}
+			}
+			return low;
+		}
+
+		private static string TrimLine(string text, SKFont font, float maxWidth)
+		{
+			const string ellipsis = "...";
+			float ellipsisWidth = font.MeasureText(ellipsis);
+			if (ellipsisWidth > maxWidth)
+			{
+				return string.Empty;
+			}
+			int low = 0;
+			int high = text.Length;
+			while (low < high)
+			{
+				int mid = low + (high - low + 1) / 2;
+				if (font.MeasureText(text.Substring(0, mid)) + ellipsisWidth <= maxWidth)
+				{
+					low = mid;
+				}
+				else
+				{
+					high = mid - 1;
+				}
+			}
+			return text.Substring(0, low).TrimEnd() + ellipsis;
 		}
 
 		private static SKPath ToClosedSKPath(PointF[] points)
@@ -414,14 +611,30 @@ namespace Microsoft.Reporting.Chart.WebForms
 			SKBitmap bitmap = ((SkiaChartImage)image).NativeBitmap;
 			SkiaImageDrawOptions options = imageAttr as SkiaImageDrawOptions;
 			SKBitmap ownedBitmap = null;
-			if (options?.TransparentColor is Color transparentColor)
+			using SKPaint paint = new SKPaint();
+			if (options != null)
 			{
-				bitmap = ownedBitmap = ApplyColorKey(bitmap, SkiaConvert.ToSKColor(transparentColor));
+				if (options.TransparentColor is Color transparentColor || options.HasColorRemap)
+				{
+					bitmap = ownedBitmap = ApplyColorKey(bitmap, options);
+				}
+				if (options.HasChannelTransform)
+				{
+					float alpha = options.AlphaScale * options.Opacity;
+					float[] matrix = new float[]
+					{
+						options.RedScale, 0f, 0f, 0f, 0f,
+						0f, options.GreenScale, 0f, 0f, 0f,
+						0f, 0f, options.BlueScale, 0f, 0f,
+						0f, 0f, 0f, alpha, 0f
+					};
+					paint.ColorFilter = SKColorFilter.CreateColorMatrix(matrix);
+				}
 			}
 			try
 			{
 				SKRect srcRect = new SKRect(srcX, srcY, srcX + srcWidth, srcY + srcHeight);
-				canvas.DrawBitmap(bitmap, srcRect, SkiaConvert.ToSKRect(destRect));
+				canvas.DrawBitmap(bitmap, srcRect, SkiaConvert.ToSKRect(destRect), paint);
 			}
 			finally
 			{
@@ -429,17 +642,24 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 		}
 
-		private static SKBitmap ApplyColorKey(SKBitmap source, SKColor keyColor)
+		private static SKBitmap ApplyColorKey(SKBitmap source, SkiaImageDrawOptions options)
 		{
 			SKBitmap result = source.Copy();
+			SKColor? keyColor = options.TransparentColor.HasValue ? SkiaConvert.ToSKColor(options.TransparentColor.Value) : (SKColor?)null;
+			SKColor remapFrom = options.ColorRemapFrom.HasValue ? SkiaConvert.ToSKColor(options.ColorRemapFrom.Value) : default;
+			SKColor remapTo = options.ColorRemapTo.HasValue ? SkiaConvert.ToSKColor(options.ColorRemapTo.Value) : default;
 			for (int y = 0; y < result.Height; y++)
 			{
 				for (int x = 0; x < result.Width; x++)
 				{
 					SKColor pixel = result.GetPixel(x, y);
-					if (pixel.Red == keyColor.Red && pixel.Green == keyColor.Green && pixel.Blue == keyColor.Blue)
+					if (keyColor.HasValue && pixel.Red == keyColor.Value.Red && pixel.Green == keyColor.Value.Green && pixel.Blue == keyColor.Value.Blue)
 					{
 						result.SetPixel(x, y, SKColors.Transparent);
+					}
+					else if (options.HasColorRemap && pixel.Red == remapFrom.Red && pixel.Green == remapFrom.Green && pixel.Blue == remapFrom.Blue && pixel.Alpha == remapFrom.Alpha)
+					{
+						result.SetPixel(x, y, remapTo);
 					}
 				}
 			}

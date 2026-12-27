@@ -433,7 +433,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				return;
 			}
-			StringFormat format = new StringFormat();
+			ITextFormat format = graph.ResourceFactory.CreateTextFormat();
 			format.Alignment = StringAlignment.Near;
 			format.LineAlignment = StringAlignment.Center;
 			if (point.FontAngle == 0)
@@ -492,7 +492,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					common.ImageLoader.GetAdjustedImageSize(point.MarkerImage, ref size);
 				}
 				size = graph.GetRelativeSize(size);
-				labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+				labelSize = graph.GetRelativeSize(graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 				position = area.smartLabels.AdjustSmartLabelPosition(common, graph, area, ser.SmartLabels, position, labelSize, ref format, position, size, LabelAlignmentTypes.Top);
 				angle = 0;
 			}
@@ -505,7 +505,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				if (labelSize.IsEmpty)
 				{
-					labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+					labelSize = graph.GetRelativeSize(graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 				}
 				position.Y -= labelSize.Height / 8f;
 				SizeF size2 = new SizeF(labelSize.Width, labelSize.Height);
@@ -513,7 +513,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				size2.Width += size2.Width / (float)text.Length;
 				backPosition = PointChart.GetLabelPosition(graph, position, size2, format, adjustForDrawing: true);
 			}
-			IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+			IChartFont bridgedFont = point.GetFontResource(graph);
 			ITextFormat bridgedFormat = graph.ResourceFactory.CreateTextFormat();
 			bridgedFormat.Alignment = format.Alignment;
 			bridgedFormat.LineAlignment = format.LineAlignment;

@@ -935,16 +935,16 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				}
 				float x = (float)Math.Cos((double)(startAngle + sweepAngle / 2f) * Math.PI / 180.0) * num5 + middlePoint.X;
 				float y = (float)Math.Sin((double)(startAngle + sweepAngle / 2f) * Math.PI / 180.0) * num6 + middlePoint.Y;
-				StringFormat stringFormat = new StringFormat();
+				ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 				stringFormat.Alignment = StringAlignment.Center;
 				stringFormat.LineAlignment = StringAlignment.Center;
-				SizeF relativeSize2 = graph.GetRelativeSize(graph.MeasureString(labelText.Replace("\\n", "\n"), graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+				SizeF relativeSize2 = graph.GetRelativeSize(graph.MeasureString(labelText.Replace("\\n", "\n"), point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 				RectangleF empty = RectangleF.Empty;
 				SizeF size = new SizeF(relativeSize2.Width, relativeSize2.Height);
 				size.Height += size.Height / 8f;
 				size.Width += size.Width / (float)labelText.Length;
 				empty = PointChart.GetLabelPosition(graph, new PointF(x, y), size, stringFormat, adjustForDrawing: true);
-				IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+				IChartFont bridgedFont = point.GetFontResource(graph);
 				ITextFormat bridgedFormat = graph.ResourceFactory.CreateTextFormat();
 				bridgedFormat.Alignment = stringFormat.Alignment;
 				bridgedFormat.LineAlignment = stringFormat.LineAlignment;
@@ -1025,7 +1025,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 						position.X = empty3.X;
 						position.Width = empty3.Width;
 					}
-					SizeF sizeF = graph.MeasureStringRel(labelText.Replace("\\n", "\n"), point.Font);
+					SizeF sizeF = graph.MeasureStringRel(labelText.Replace("\\n", "\n"), point.GetFontResource(graph));
 					sizeF.Height += sizeF.Height / 8f;
 					float num10 = sizeF.Width / (float)labelText.Length / 2f;
 					sizeF.Width += num10;
@@ -1042,7 +1042,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					{
 						backPosition.X = position.Right - sizeF.Width - num10 / 2f;
 					}
-					IChartFont bridgedFont2 = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+					IChartFont bridgedFont2 = point.GetFontResource(graph);
 					graph.DrawPointLabelStringRel(area.Common, labelText, bridgedFont2, graph.ResourceFactory.CreateSolidBrush(point.FontColor), position, stringFormat2, point.FontAngle, backPosition, point.LabelBackColor, point.LabelBorderColor, point.LabelBorderWidth, point.LabelBorderStyle, series, point, pointIndex);
 				}
 				else
@@ -1075,7 +1075,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				empty.Width = area.Position.Right() - labelPosition.X;
 				empty.Height = area.Position.Height;
 			}
-			SizeF sizeF = graph.MeasureStringRel(text.Replace("\\n", "\n"), graph.ResourceFactory.WrapFont(point.Font), empty.Size, format);
+			SizeF sizeF = graph.MeasureStringRel(text.Replace("\\n", "\n"), point.GetFontResource(graph), empty.Size, format);
 			empty.Y = labelPosition.Y - sizeF.Height / 2f * 1.8f;
 			empty.Height = sizeF.Height * 1.8f;
 			return empty;
@@ -1214,7 +1214,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 						text = series.chart.LocalizeTextHandler(point, text, point.ElementId, ChartElementType.DataPoint);
 					}
 				}
-				SizeF sizeF = graph.MeasureStringRel(text.Replace("\\n", "\n"), point.Font);
+				SizeF sizeF = graph.MeasureStringRel(text.Replace("\\n", "\n"), point.GetFontResource(graph));
 				labelsFit = true;
 				if (labelsOverlap)
 				{
@@ -2554,7 +2554,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					{
 						labelColumnLeft.numOfItems++;
 					}
-					SizeF sizeF = graph.MeasureStringRel(GetLabelText(dataPoint).Replace("\\n", "\n"), dataPoint.Font);
+					SizeF sizeF = graph.MeasureStringRel(GetLabelText(dataPoint).Replace("\\n", "\n"), dataPoint.GetFontResource(graph));
 					num = Math.Max(sizeF.Width, num);
 					num2 = Math.Max(sizeF.Height, num2);
 					num3++;
@@ -2579,7 +2579,8 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			pieRectangle.X += (width - pieRectangle.Width) / 2f;
 			pieWidth = pieRectangle.Width / width * pieWidth;
 			pieRectangle.Y += (height - pieRectangle.Height) / 2f;
-			SizeF size = new SizeF(1.4f * series.Font.Size, 1.4f * series.Font.Size);
+			float seriesFontSize = series.GetFontResource(graph).SizeInPoints;
+			SizeF size = new SizeF(1.4f * seriesFontSize, 1.4f * seriesFontSize);
 			size = graph.GetRelativeSize(size);
 			int maxNumOfRows = (int)(pieRectangle.Height / num2);
 			labelColumnRight.Initialize(pieRectangle, rightPosition: true, maxNumOfRows, labelLineSize);
@@ -2647,7 +2648,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			stringFormat.Trimming = StringTrimming.EllipsisWord;
 			graph.DrawLine(pen, points[11], absolutePoint);
 			empty = graph.GetRelativeRectangle(empty);
-			SizeF sizeF = graph.MeasureStringRel(labelText.Replace("\\n", "\n"), point.Font);
+			SizeF sizeF = graph.MeasureStringRel(labelText.Replace("\\n", "\n"), point.GetFontResource(graph));
 			sizeF.Height += sizeF.Height / 8f;
 			float num = sizeF.Width / (float)labelText.Length / 2f;
 			sizeF.Width += num;
@@ -2664,7 +2665,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				backPosition.X = empty.Right - sizeF.Width - num / 2f;
 			}
-			IChartFont bridgedFont3 = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+			IChartFont bridgedFont3 = point.GetFontResource(graph);
 			graph.DrawPointLabelStringRel(graph.common, labelText, bridgedFont3, graph.ResourceFactory.CreateSolidBrush(point.FontColor), empty, stringFormat, 0, backPosition, point.LabelBackColor, point.LabelBorderColor, point.LabelBorderWidth, point.LabelBorderStyle, point.series, point, pointIndex);
 		}
 
@@ -2675,12 +2676,12 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			stringFormat.Alignment = StringAlignment.Center;
 			string labelText = GetLabelText(point);
 			PointF relativePoint = graph.GetRelativePoint(points[12]);
-			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(labelText.Replace("\\n", "\n"), graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(labelText.Replace("\\n", "\n"), point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 			RectangleF empty = RectangleF.Empty;
 			SizeF sizeF = new SizeF(relativeSize.Width, relativeSize.Height);
 			sizeF.Height += relativeSize.Height / 8f;
 			sizeF.Width += sizeF.Width / (float)labelText.Length;
-			IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+			IChartFont bridgedFont = point.GetFontResource(graph);
 			graph.DrawPointLabelStringRel(backPosition: new RectangleF(relativePoint.X - sizeF.Width / 2f, relativePoint.Y - sizeF.Height / 2f - relativeSize.Height / 10f, sizeF.Width, sizeF.Height), common: graph.common, text: labelText, font: bridgedFont, brush: graph.ResourceFactory.CreateSolidBrush(point.FontColor), position: relativePoint, format: stringFormat, angle: 0, backColor: point.LabelBackColor, borderColor: point.LabelBorderColor, borderWidth: point.LabelBorderWidth, borderStyle: point.LabelBorderStyle, series: point.series, point: point, pointIndex: pointIndex);
 		}
 

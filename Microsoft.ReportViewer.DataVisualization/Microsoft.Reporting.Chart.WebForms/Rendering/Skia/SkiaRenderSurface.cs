@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.IO;
 using Microsoft.Reporting.Rendering;
@@ -34,8 +35,16 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		public void Encode(Stream stream, ChartImageFormat format)
 		{
+			if (format != ChartImageFormat.Png && format != ChartImageFormat.Jpeg)
+			{
+				throw new PlatformNotSupportedException($"Chart image format {format} is not supported by the Skia renderer. Use PNG or JPEG.");
+			}
 			using SKImage image = NativeSurface.Snapshot();
 			using SKData data = image.Encode(ToSkiaFormat(format), 100);
+			if (data == null || data.Size == 0)
+			{
+				throw new InvalidOperationException($"Skia failed to encode the chart surface as {format}.");
+			}
 			byte[] bytes = data.ToArray();
 			stream.Write(bytes, 0, bytes.Length);
 		}

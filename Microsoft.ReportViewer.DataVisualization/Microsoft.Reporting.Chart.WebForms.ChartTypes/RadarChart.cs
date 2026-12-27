@@ -454,7 +454,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				return;
 			}
-			StringFormat format = new StringFormat();
+			ITextFormat format = graph.ResourceFactory.CreateTextFormat();
 			format.Alignment = StringAlignment.Near;
 			format.LineAlignment = StringAlignment.Center;
 			string text;
@@ -471,7 +471,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				}
 			}
 			SizeF size = new SizeF(markerSize, markerSize);
-			SizeF size2 = graph.MeasureString(text, graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat());
+			SizeF size2 = graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat());
 			SizeF sizeF = new SizeF(size2.Width, size2.Height);
 			sizeF.Height += sizeF.Height / 2f;
 			sizeF.Width += sizeF.Width / (float)text.Length;
@@ -605,7 +605,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				sizeF = graph.GetRelativeSize(size2);
 				sizeF.Height += sizeF.Height / 8f;
 				empty = PointChart.GetLabelPosition(graph, pointF, sizeF, format, adjustForDrawing: true);
-				IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+				IChartFont bridgedFont = point.GetFontResource(graph);
 				ITextFormat bridgedFormat = graph.ResourceFactory.CreateTextFormat();
 				bridgedFormat.Alignment = format.Alignment;
 				bridgedFormat.LineAlignment = format.LineAlignment;

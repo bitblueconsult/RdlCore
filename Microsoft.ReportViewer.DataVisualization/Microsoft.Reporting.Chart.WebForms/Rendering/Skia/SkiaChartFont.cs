@@ -17,6 +17,12 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		internal SKFont NativeFont { get; }
 
+		private readonly SKTypeface typeface;
+
+		private readonly bool ownsTypeface;
+
+		private bool disposed;
+
 		public string FontFamilyName { get; }
 
 		public float SizeInPoints { get; }
@@ -33,8 +39,9 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 			var weight = (style & FontStyle.Bold) != 0 ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal;
 			var slant = (style & FontStyle.Italic) != 0 ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright;
-			var typeface = SKTypeface.FromFamilyName(familyName, weight, SKFontStyleWidth.Normal, slant)
-				?? SKTypeface.Default;
+			SKTypeface resolvedTypeface = SKTypeface.FromFamilyName(familyName, weight, SKFontStyleWidth.Normal, slant);
+			ownsTypeface = resolvedTypeface != null;
+			typeface = resolvedTypeface ?? SKTypeface.Default;
 
 			NativeFont = new SKFont(typeface, sizeInPoints * PointsToPixels);
 		}
@@ -66,8 +73,18 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		public void Dispose()
 		{
+			if (disposed)
+			{
+				return;
+			}
+			disposed = true;
 			scaledFont?.Dispose();
+			scaledFont = null;
 			NativeFont.Dispose();
+			if (ownsTypeface)
+			{
+				typeface.Dispose();
+			}
 		}
 	}
 }

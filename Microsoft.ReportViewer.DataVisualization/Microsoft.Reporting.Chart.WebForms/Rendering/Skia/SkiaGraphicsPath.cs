@@ -215,15 +215,86 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 			NativePath.CubicTo(SkiaConvert.ToSKPoint(pt2), SkiaConvert.ToSKPoint(pt3), SkiaConvert.ToSKPoint(pt4));
 		}
 
-		public void AddBeziers(PointF[] points) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public void AddBeziers(PointF[] points)
+		{
+			if (points == null || points.Length < 4 || (points.Length - 1) % 3 != 0)
+			{
+				throw new ArgumentException("AddBeziers requires 3n+1 points.", nameof(points));
+			}
+			NativePath.MoveTo(SkiaConvert.ToSKPoint(points[0]));
+			for (int i = 1; i + 2 < points.Length; i += 3)
+			{
+				NativePath.CubicTo(SkiaConvert.ToSKPoint(points[i]), SkiaConvert.ToSKPoint(points[i + 1]), SkiaConvert.ToSKPoint(points[i + 2]));
+			}
+			openFigure = true;
+		}
 
-		public void AddCurve(PointF[] points, float tension) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public void AddCurve(PointF[] points, float tension)
+		{
+			if (points == null)
+			{
+				throw new ArgumentNullException(nameof(points));
+			}
+			AddCurve(points, 0, Math.Max(0, points.Length - 1), tension);
+		}
 
-		public void AddCurve(PointF[] points, int offset, int numberOfSegments, float tension) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public void AddCurve(PointF[] points, int offset, int numberOfSegments, float tension)
+		{
+			if (points == null)
+			{
+				throw new ArgumentNullException(nameof(points));
+			}
+			if (offset < 0 || offset >= points.Length || numberOfSegments < 0 || offset + numberOfSegments >= points.Length)
+			{
+				throw new ArgumentOutOfRangeException(nameof(numberOfSegments));
+			}
+			AppendCurve(points, offset, numberOfSegments, tension, closed: false);
+		}
 
-		public void AddClosedCurve(PointF[] points) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public void AddClosedCurve(PointF[] points) => AddClosedCurve(points, 0.5f);
 
-		public void AddClosedCurve(PointF[] points, float tension) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public void AddClosedCurve(PointF[] points, float tension)
+		{
+			if (points == null)
+			{
+				throw new ArgumentNullException(nameof(points));
+			}
+			if (points.Length < 3)
+			{
+				throw new ArgumentException("A closed curve requires at least three points.", nameof(points));
+			}
+			AppendCurve(points, 0, points.Length, tension, closed: true);
+			NativePath.Close();
+			openFigure = false;
+		}
+
+		private void AppendCurve(PointF[] points, int offset, int numberOfSegments, float tension, bool closed)
+		{
+			if (numberOfSegments == 0)
+			{
+				return;
+			}
+			float t = tension / 3f;
+			int count = points.Length;
+			int start = offset;
+			int end = offset + numberOfSegments;
+			NativePath.MoveTo(SkiaConvert.ToSKPoint(points[offset]));
+			for (int i = 0; i < numberOfSegments; i++)
+			{
+				int i0 = start + i;
+				int i1 = closed ? start + ((i + 1) % numberOfSegments) : i0 + 1;
+				int prev = closed ? (i0 > start ? i0 - 1 : end - 1) : (i0 > 0 ? i0 - 1 : i0);
+				int next = closed ? (i1 + 1 < end ? i1 + 1 : start) : (i1 + 1 < count ? i1 + 1 : i1);
+				PointF p0 = points[prev];
+				PointF p1 = points[i0];
+				PointF p2 = points[i1];
+				PointF p3 = points[next];
+				SKPoint c1 = new SKPoint(p1.X + (p2.X - p0.X) * t, p1.Y + (p2.Y - p0.Y) * t);
+				SKPoint c2 = new SKPoint(p2.X - (p3.X - p1.X) * t, p2.Y - (p3.Y - p1.Y) * t);
+				NativePath.CubicTo(c1, c2, SkiaConvert.ToSKPoint(p2));
+			}
+			openFigure = !closed;
+		}
 
 		public void AddEllipse(float x, float y, float width, float height) => NativePath.AddOval(new SKRect(x, y, x + width, y + height));
 
@@ -497,7 +568,13 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 			return new RectangleF(b.Left, b.Top, b.Width, b.Height);
 		}
 
-		public RectangleF GetBounds(Matrix3x2 matrix) => throw new NotImplementedException("Spike scope: not exercised by the sample scene.");
+		public RectangleF GetBounds(Matrix3x2 matrix)
+		{
+			using SKPath transformed = new SKPath(NativePath);
+			transformed.Transform(new SKMatrix(matrix.M11, matrix.M21, matrix.M31, matrix.M12, matrix.M22, matrix.M32, 0, 0, 1));
+			SKRect b = transformed.Bounds;
+			return new RectangleF(b.Left, b.Top, b.Width, b.Height);
+		}
 
 		public bool IsVisible(PointF point) => NativePath.Contains(point.X, point.Y);
 

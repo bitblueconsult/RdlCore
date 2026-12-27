@@ -6,6 +6,33 @@
 This project is a **fork of RdlCore**, based on the work and modifications made by **ShadowedMists**, which itself is a fork of **lkosson/reportviewercore**.
 
 The goal of this fork is to provide a fully functional RDLC/RDL reporting engine for **.NET 10**, supporting both **Windows** and **Linux** environments, while removing legacy GDI+ dependencies and fixing multiple issues discovered during the migration to a true cross-platform architecture.
+## 1.0.2 (Linux Chart/Sparkline package)
+
+Based on `6782cfec5d4f56208aa45870c91dc45faa9674d1` plus the Linux chart packaging/rendering fixes in the local `linux-chart-skia` branch.
+
+- Do not merge `System.Drawing.Common`, `System.Private.Windows.GdiPlus`,
+  `System.Private.Windows.Core`, `SkiaSharp`, `SkiaSharp.HarfBuzz`, or `HarfBuzzSharp`
+  into `Microsoft.ReportViewer.NETCore.dll`; they ship as normal standalone NuGet
+  dependencies so Linux can resolve `libSkiaSharp`/`libHarfBuzzSharp` without a
+  throwing GDI+ `DllImportResolver`.
+- Complete the non-Windows Chart/Sparkline Skia path: RDL font descriptors,
+  measurement/wrapping/newlines, curves, background/marker image decoding,
+  bounded raster-surface retries, and native Skia resource disposal.
+- Guard Windows-only features on non-Windows with clear
+  `PlatformNotSupportedException`/`NotSupportedException`: EMF/metafile and SVG
+  export, `ChartImage.GetImage(): Bitmap`, binary Excel, BMP/GIF/TIFF/EMF/EMFPLUS
+  IMAGE output. Gauge remains unsupported on Linux and fails explicitly.
+- Package-level Linux Docker tests cover Chart/Sparkline PDF+PNG rendering,
+  legends/titles/labels/images, repeated-render memory stability, and the format
+  confirmation matrix. See `docs/platform-support.md` and `docs/build-and-test.md`.
+
+## 1.0.1
+
+- Keep merged types public (`ILRepack Internalize="false"`) so RDLC expression hosts compile.
+- Route the legacy report-processing expression compiler through the Roslyn-backed
+  `VBExpressionCodeProvider`, enabling data-bound/parameterized RDLC reports.
+- Package the `System.CodeDom`/`Microsoft.CodeAnalysis` dependencies required by the expression host.
+- Verified PDF/DOCX/XLSX/HTML5/CSV with a data-bound RDL 2016 report.
 
 ---
 

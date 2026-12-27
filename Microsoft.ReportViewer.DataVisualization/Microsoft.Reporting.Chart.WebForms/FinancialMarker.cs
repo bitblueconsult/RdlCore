@@ -1,4 +1,5 @@
 using Microsoft.Reporting.Chart.WebForms.Utilities;
+using Microsoft.Reporting.Rendering;
 using System.ComponentModel;
 using System.Drawing;
 
@@ -23,6 +24,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 		private Color textColor = Color.Black;
 
 		private Font textFont;
+
+		private string fontDescriptorFamily;
+
+		private float fontDescriptorSize;
+
+		private FontStyle fontDescriptorStyle;
 
 		private ChartDashStyle lineStyle = ChartDashStyle.Solid;
 
@@ -159,7 +166,29 @@ namespace Microsoft.Reporting.Chart.WebForms
 			set
 			{
 				textFont = value;
+				fontDescriptorFamily = null;
 			}
+		}
+
+		internal void SetFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			textFont = null;
+			fontDescriptorFamily = familyName;
+			fontDescriptorSize = sizeInPoints;
+			fontDescriptorStyle = style;
+		}
+
+		internal IChartFont GetFontResource(ChartGraphics chartGraph)
+		{
+			if (textFont != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(textFont);
+			}
+			if (fontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeAppearance")]

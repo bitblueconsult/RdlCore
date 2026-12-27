@@ -654,7 +654,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				}
 				graph.StartHotRegion(labelInfo.Point);
 				graph.StartAnimation();
-				SizeF sizeF = graph.MeasureString("W", graph.ResourceFactory.WrapFont(labelInfo.Point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat());
+				SizeF sizeF = graph.MeasureString("W", labelInfo.Point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat());
 				if (!labelInfo.CalloutPoint1.IsEmpty && !labelInfo.CalloutPoint2.IsEmpty && !float.IsNaN(labelInfo.CalloutPoint1.X) && !float.IsNaN(labelInfo.CalloutPoint1.Y) && !float.IsNaN(labelInfo.CalloutPoint2.X) && !float.IsNaN(labelInfo.CalloutPoint2.Y))
 				{
 					if (labelInfo.OutsidePlacement == FunnelLabelPlacement.Right)
@@ -676,7 +676,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 				stringFormat.Alignment = StringAlignment.Center;
 				stringFormat.LineAlignment = StringAlignment.Center;
-				graph.DrawPointLabelStringRel(common, labelInfo.Text, graph.ResourceFactory.WrapFont(labelInfo.Point.Font), graph.ResourceFactory.CreateSolidBrush(labelInfo.Point.FontColor), position, stringFormat, labelInfo.Point.FontAngle, position, labelInfo.Point.LabelBackColor, labelInfo.Point.LabelBorderColor, labelInfo.Point.LabelBorderWidth, labelInfo.Point.LabelBorderStyle, labelInfo.Point.series, labelInfo.Point, labelInfo.PointIndex);
+				graph.DrawPointLabelStringRel(common, labelInfo.Text, labelInfo.Point.GetFontResource(graph), graph.ResourceFactory.CreateSolidBrush(labelInfo.Point.FontColor), position, stringFormat, labelInfo.Point.FontAngle, position, labelInfo.Point.LabelBackColor, labelInfo.Point.LabelBorderColor, labelInfo.Point.LabelBorderWidth, labelInfo.Point.LabelBorderStyle, labelInfo.Point.series, labelInfo.Point, labelInfo.PointIndex);
 				graph.StopAnimation();
 				graph.EndHotRegion();
 			}
@@ -718,7 +718,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 								{
 									funnelPointLabelInfo.OutsidePlacement = GetOutsideLabelPlacement(point);
 								}
-								funnelPointLabelInfo.Size = graph.MeasureString(funnelPointLabelInfo.Text, graph.ResourceFactory.WrapFont(point.Font), absoluteRectangle.Size, graph.ResourceFactory.CreateTypographicTextFormat());
+								funnelPointLabelInfo.Size = graph.MeasureString(funnelPointLabelInfo.Text, point.GetFontResource(graph), absoluteRectangle.Size, graph.ResourceFactory.CreateTypographicTextFormat());
 								if (funnelPointLabelInfo.Text.Length > 0 && funnelPointLabelInfo.Style != FunnelLabelStyle.Disabled)
 								{
 									arrayList.Add(funnelPointLabelInfo);

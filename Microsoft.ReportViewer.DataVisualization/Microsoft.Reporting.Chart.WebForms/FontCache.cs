@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -10,6 +11,10 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		internal Font GetFont(string name, int size)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				return null;
+			}
 			string key = string.Format(CultureInfo.InvariantCulture, "Name:{0}, Size:{1}", name, size);
 			if (!fontCache.ContainsKey(key))
 			{

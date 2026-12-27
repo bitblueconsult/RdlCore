@@ -484,12 +484,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				if (ImageSize.IsEmpty && Image.Length > 0)
 				{
-					SizeF size = default(SizeF);
-					if (GetLegend().Common.ImageLoader.GetAdjustedImageSize(Image, ref size))
-					{
-						result.Width = (int)size.Width;
-						result.Height = (int)size.Height;
-					}
+					IChartImage image = graph.LoadChartImageResource(Image);
+					result.Width = image.Width;
+					result.Height = image.Height;
 				}
 				else
 				{
@@ -804,11 +801,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 				return;
 			}
 			Rectangle empty = Rectangle.Empty;
-			Image image = GetLegend().Common.ImageLoader.LoadImage(Image);
-			SizeF size = default(SizeF);
-			ImageLoader.GetAdjustedImageSize(image, ref size);
-			empty.Width = (int)size.Width;
-			empty.Height = (int)size.Height;
+			IChartImage image = chartGraph.LoadChartImageResource(Image);
+			empty.Width = image.Width;
+			empty.Height = image.Height;
 			Rectangle rectangle = cellPosition;
 			rectangle.Width = empty.Width;
 			rectangle.Height = empty.Height;
@@ -862,10 +857,10 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				empty.Y = cellPosition.Y;
 			}
-			ImageAttributes imageAttributes = new ImageAttributes();
+			using IImageDrawOptions imageAttributes = chartGraph.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTransparentColor != Color.Empty)
 			{
-				imageAttributes.SetColorKey(ImageTransparentColor, ImageTransparentColor, ColorAdjustType.Default);
+				imageAttributes.SetTransparentColor(ImageTransparentColor);
 			}
 			SmoothingMode smoothingMode = chartGraph.SmoothingMode;
 			CompositingQuality compositingQuality = chartGraph.CompositingQuality;
@@ -927,13 +922,11 @@ namespace Microsoft.Reporting.Chart.WebForms
 			if (legendItem.Image.Length > 0)
 			{
 				Rectangle empty = Rectangle.Empty;
-				Image image = GetLegend().Common.ImageLoader.LoadImage(legendItem.Image);
+				IChartImage image = chartGraph.LoadChartImageResource(legendItem.Image);
 				if (image != null)
 				{
-					SizeF size = default(SizeF);
-					ImageLoader.GetAdjustedImageSize(image, ref size);
-					empty.Width = (int)size.Width;
-					empty.Height = (int)size.Height;
+					empty.Width = image.Width;
+					empty.Height = image.Height;
 					float num3 = 1f;
 					if (empty.Height > r.Height)
 					{
@@ -947,10 +940,10 @@ namespace Microsoft.Reporting.Chart.WebForms
 					empty.Width = (int)((float)empty.Width / num3);
 					empty.X = (int)((float)r.X + (float)r.Width / 2f - (float)empty.Width / 2f);
 					empty.Y = (int)((float)r.Y + (float)r.Height / 2f - (float)empty.Height / 2f);
-					ImageAttributes imageAttributes = new ImageAttributes();
+					using IImageDrawOptions imageAttributes = chartGraph.ResourceFactory.CreateImageDrawOptions();
 					if (legendItem.BackImageTransparentColor != Color.Empty)
 					{
-						imageAttributes.SetColorKey(legendItem.BackImageTransparentColor, legendItem.BackImageTransparentColor, ColorAdjustType.Default);
+						imageAttributes.SetTransparentColor(legendItem.BackImageTransparentColor);
 					}
 					chartGraph.DrawImage(image, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 				}
@@ -1003,11 +996,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 						Rectangle empty2 = Rectangle.Empty;
 						if (legendItem.markerImage.Length > 0)
 						{
-							Image obj = GetLegend().Common.ImageLoader.LoadImage(legendItem.markerImage);
-							SizeF size2 = default(SizeF);
-							ImageLoader.GetAdjustedImageSize(obj, ref size2);
-							empty2.Width = (int)size2.Width;
-							empty2.Height = (int)size2.Height;
+							IChartImage obj = chartGraph.LoadChartImageResource(legendItem.markerImage);
+							empty2.Width = obj.Width;
+							empty2.Height = obj.Height;
 							float num9 = 1f;
 							if (empty2.Height > r.Height)
 							{

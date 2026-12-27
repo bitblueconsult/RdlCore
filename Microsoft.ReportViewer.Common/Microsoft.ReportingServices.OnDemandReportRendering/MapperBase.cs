@@ -98,6 +98,12 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 			public Font GetFontFromCache(int id, string familyName, float size, FontStyle style)
 			{
+				// GDI+ cannot construct Font on non-Windows. Callers use GetFontDescriptor and
+				// the active rendering backend's font resource instead; never probe GDI+ here.
+				if (!OperatingSystem.IsWindows())
+				{
+					return null;
+				}
 				KeyInfo key = new KeyInfo(id, familyName, size, style);
 				if (!m_cachedFonts.ContainsKey(key))
 				{
@@ -130,6 +136,10 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 			public Font GetFont(string familyName, float size, FontStyle style)
 			{
+				if (!OperatingSystem.IsWindows())
+				{
+					return null;
+				}
 				Font font = null;
 				try
 				{
@@ -163,6 +173,10 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 			private FontFamily TryCreateFontFamily(string familyName)
 			{
+				if (!OperatingSystem.IsWindows())
+				{
+					return null;
+				}
 				try
 				{
 					return new FontFamily(familyName);

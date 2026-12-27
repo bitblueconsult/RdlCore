@@ -313,7 +313,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				{
 					stringFormat.LineAlignment = StringAlignment.Center;
 				}
-				IChartFont bridgedTextFont = graphics.ResourceFactory.WrapFont(TextFont);
+				IChartFont bridgedTextFont = GetTextFontResource(graphics);
 				Color color = ChartGraphics.GetGradientColor(TextColor, Color.Black, 0.8);
 				int num3 = 1;
 				TextStyle textStyle = TextStyle;
@@ -422,7 +422,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 			if (GetGraphics() != null && Text.Trim().Length > 0)
 			{
 				ITextFormat stringFormat = GetGraphics().ResourceFactory.CreateTypographicTextFormat();
-				IChartFont bridgedTextFont = GetGraphics().ResourceFactory.WrapFont(TextFont);
+				ChartGraphics annotationGraphics = GetGraphics();
+			IChartFont bridgedTextFont = GetTextFontResource(annotationGraphics);
 				contentSize = GetGraphics().MeasureString("W" + ReplaceKeywords(Text.Replace("\\n", "\n")), bridgedTextFont, new SizeF(2000f, 2000f), stringFormat);
 				contentSize.Height *= 1.04f;
 				contentSize = GetGraphics().GetRelativeSize(contentSize);

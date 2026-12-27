@@ -177,14 +177,11 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				Series series = seriesTreeMapNode.Series;
 				DataPoint dataPoint = seriesTreeMapNode.DataPoint;
-				using (Font font = GetSeriesLabelFont(dataPoint))
-				{
-					ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
-					stringFormat.Alignment = StringAlignment.Near;
-					stringFormat.LineAlignment = StringAlignment.Near;
-					IChartFont bridgedFont = graph.ResourceFactory.CreateFont(font.FontFamily.Name, font.Size, font.Style, font.Unit);
-					graph.DrawStringRel(series.legendText, bridgedFont, graph.ResourceFactory.CreateSolidBrush(dataPoint.FontColor), labelRelativeRect.Location, stringFormat, 0);
-				}
+				IChartFont bridgedFont = GetSeriesLabelFont(graph, dataPoint);
+				ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
+				stringFormat.Alignment = StringAlignment.Near;
+				stringFormat.LineAlignment = StringAlignment.Near;
+				graph.DrawStringRel(series.legendText, bridgedFont, graph.ResourceFactory.CreateSolidBrush(dataPoint.FontColor), labelRelativeRect.Location, stringFormat, 0);
 			}
 		}
 
@@ -203,7 +200,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				stringFormat.Alignment = StringAlignment.Near;
 				stringFormat.LineAlignment = StringAlignment.Near;
 				DataPoint dataPoint = dataPointTreeMapNode.DataPoint;
-				IChartFont bridgedFont = graph.ResourceFactory.CreateFont(dataPoint.Font.FontFamily.Name, dataPoint.Font.Size, dataPoint.Font.Style, dataPoint.Font.Unit);
+				IChartFont bridgedFont = dataPoint.GetFontResource(graph);
 				graph.DrawPointLabelStringRel(area.Common, text, bridgedFont, graph.ResourceFactory.CreateSolidBrush(dataPoint.FontColor), labelRelativeRect.Location, stringFormat, dataPoint.FontAngle, labelRelativeRect, dataPoint.LabelBackColor, dataPoint.LabelBorderColor, dataPoint.LabelBorderWidth, dataPoint.LabelBorderStyle, dataPoint.series, dataPoint, index);
 			}
 		}
@@ -229,25 +226,22 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				return RectangleF.Empty;
 			}
-			using (Font font = GetSeriesLabelFont(point))
-			{
-				return GetLabelRelativeRect(graph, font, seriesRelativeRect, series.legendText, LabelAlignmentTypes.TopLeft);
-			}
+			return GetLabelRelativeRect(graph, GetSeriesLabelFont(graph, point), seriesRelativeRect, series.legendText, LabelAlignmentTypes.TopLeft);
 		}
 
 		private static RectangleF GetDataPointLabelRelativeRect(ChartGraphics graph, TreeMapNode dataPointTreeMapNode, RectangleF dataPointRelativeRect, string text)
 		{
 			DataPoint dataPoint = dataPointTreeMapNode.DataPoint;
-			return GetLabelRelativeRect(graph, dataPoint.Font, dataPointRelativeRect, text, GetLabelAlignment(dataPoint));
+			return GetLabelRelativeRect(graph, dataPoint.GetFontResource(graph), dataPointRelativeRect, text, GetLabelAlignment(dataPoint));
 		}
 
-		private static RectangleF GetLabelRelativeRect(ChartGraphics graph, Font font, RectangleF treeMapNodeRelativeRect, string text, LabelAlignmentTypes labelAlignment)
+		private static RectangleF GetLabelRelativeRect(ChartGraphics graph, IChartFont font, RectangleF treeMapNodeRelativeRect, string text, LabelAlignmentTypes labelAlignment)
 		{
 			if (string.IsNullOrEmpty(text))
 			{
 				return RectangleF.Empty;
 			}
-			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text.Replace("\\n", "\n"), graph.ResourceFactory.WrapFont(font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text.Replace("\\n", "\n"), font, new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 			float num = relativeSize.Width + relativeSize.Width / (float)text.Length;
 			float num2 = relativeSize.Height + relativeSize.Height / 8f;
 			return new RectangleF(GetLabelXPosition(treeMapNodeRelativeRect, num, labelAlignment), GetLabelYPosition(treeMapNodeRelativeRect, num2, labelAlignment), num, num2);
@@ -262,9 +256,10 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			return false;
 		}
 
-		private static Font GetSeriesLabelFont(DataPoint point)
+		private static IChartFont GetSeriesLabelFont(ChartGraphics graph, DataPoint point)
 		{
-			return new Font(point.Font, point.Font.Style | FontStyle.Bold);
+			IChartFont baseFont = point.GetFontResource(graph);
+			return graph.ResourceFactory.CreateFont(baseFont.FontFamilyName, baseFont.SizeInPoints, baseFont.Style | FontStyle.Bold, baseFont.Unit);
 		}
 
 		public static bool IsLabelVisible(DataPointAttributes point)

@@ -445,7 +445,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 						stringFormat.Alignment = StringAlignment.Far;
 					}
 				}
-				SizeF sizeF = graph.MeasureStringRel(text, point.Font);
+				SizeF sizeF = graph.MeasureStringRel(text, point.GetFontResource(graph));
 				if (!flag2 && !flag3 && sizeF.Width > position.Width - 1f)
 				{
 					flag2 = true;
@@ -465,7 +465,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			RectangleF backPosition = RectangleF.Empty;
 			if ((common.ProcessModeRegions || !point.LabelBackColor.IsEmpty || !point.LabelBorderColor.IsEmpty) && position.Width > 0f && position.Height > 0f)
 			{
-				SizeF sizeF2 = graph.MeasureStringRel(text, point.Font);
+				SizeF sizeF2 = graph.MeasureStringRel(text, point.GetFontResource(graph));
 				sizeF2.Height += sizeF2.Height / 8f;
 				float num2 = sizeF2.Width / (float)text.Length / 2f;
 				sizeF2.Width += num2;
@@ -485,13 +485,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					position.X -= num2;
 				}
 			}
-			SizeF sizeF3 = graph.MeasureStringRel(text, point.Font);
+			SizeF sizeF3 = graph.MeasureStringRel(text, point.GetFontResource(graph));
 			if (sizeF3.Height > position.Height)
 			{
 				position.Y -= (sizeF3.Height - position.Height) / 2f;
 				position.Height = sizeF3.Height;
 			}
-			IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+			IChartFont bridgedFont = point.GetFontResource(graph);
 			graph.DrawPointLabelStringRel(common, text, bridgedFont, graph.ResourceFactory.CreateSolidBrush(point.FontColor), position, stringFormat, point.FontAngle, backPosition, point.LabelBackColor, point.LabelBorderColor, point.LabelBorderWidth, point.LabelBorderStyle, ser, point, pointIndex);
 			graph.StopAnimation();
 		}
@@ -944,7 +944,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					barValueLabelDrawingStyle = BarValueLabelDrawingStyle.Outside;
 				}
 			}
-			IChartFont bridgedFont2 = graph.ResourceFactory.CreateFont(dataPoint.Font.FontFamily.Name, dataPoint.Font.Size, dataPoint.Font.Style, dataPoint.Font.Unit);
+			IChartFont bridgedFont2 = dataPoint.GetFontResource(graph);
 			bool flag = false;
 			bool flag2 = false;
 			bool flag3 = false;

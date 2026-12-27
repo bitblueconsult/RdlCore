@@ -92,8 +92,18 @@ namespace Microsoft.Reporting.Chart.WebForms
 		{
 		}
 
+		private const int MaxRasterSurfaceAttempts = 3;
+
+		private const int MaxRasterDimension = 32768;
+
+		private const long MaxRasterPixelCount = 67108864L;
+
 		public void SaveIntoMetafile(Stream imageStream, EmfType emfType)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("EMF/metafile chart export requires Windows GDI+.");
+			}
 			Bitmap bitmap = new Bitmap(base.Width, base.Height);
 			Graphics graphics = Graphics.FromImage(bitmap);
 			IntPtr hdc = graphics.GetHdc();
@@ -131,29 +141,11 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		public Bitmap GetImage(float resolution)
 		{
-			IRenderSurface renderSurface = null;
-			if (base.Width == 0 || base.Height == 0)
+			if (!OperatingSystem.IsWindows())
 			{
-				renderSurface = renderSurfaceFactory.CreateRasterSurface(Math.Max(1, base.Width), Math.Max(1, base.Height), resolution);
+				throw new PlatformNotSupportedException("ChartImage.GetImage(float): Bitmap requires Windows GDI+. Use Chart.Save or LocalReport.Render for cross-platform chart image output.");
 			}
-			else
-			{
-				while (renderSurface == null)
-				{
-					try
-					{
-						renderSurface = renderSurfaceFactory.CreateRasterSurface(base.Width, base.Height, resolution);
-					}
-					catch
-					{
-						renderSurface = null;
-						float num = Math.Max(resolution / 2f, 96f);
-						base.Width = (int)Math.Ceiling((float)base.Width * num / resolution);
-						base.Height = (int)Math.Ceiling((float)base.Height * num / resolution);
-						resolution = num;
-					}
-				}
-			}
+			IRenderSurface renderSurface = CreateBoundedRasterSurface(resolution);
 			GdiRenderSurface gdiRenderSurface = (GdiRenderSurface)renderSurface;
 			Bitmap bitmap = gdiRenderSurface.NativeBitmap;
 			Color color = (!(base.BackColor != Color.Empty)) ? Color.White : base.BackColor;
@@ -161,6 +153,62 @@ namespace Microsoft.Reporting.Chart.WebForms
 			Paint(renderSurface, paintTopLevelElementOnly: false);
 			gdiRenderSurface.NativeGraphics.Dispose();
 			return bitmap;
+		}
+
+		private IRenderSurface CreateBoundedRasterSurface(float resolution)
+		{
+			if (base.Width == 0 || base.Height == 0)
+			{
+				int width = Math.Max(1, base.Width);
+				int height = Math.Max(1, base.Height);
+				ValidateRasterDimensions(width, height, resolution);
+				return renderSurfaceFactory.CreateRasterSurface(width, height, resolution);
+			}
+			int currentWidth = base.Width;
+			int currentHeight = base.Height;
+			float currentResolution = resolution;
+			Exception lastException = null;
+			for (int attempt = 0; attempt < MaxRasterSurfaceAttempts; attempt++)
+			{
+				ValidateRasterDimensions(currentWidth, currentHeight, currentResolution);
+				base.Width = currentWidth;
+				base.Height = currentHeight;
+				try
+				{
+					return renderSurfaceFactory.CreateRasterSurface(currentWidth, currentHeight, currentResolution);
+				}
+				catch (Exception ex) when (!(ex is OutOfMemoryException))
+				{
+					lastException = ex;
+					float nextResolution = Math.Max(currentResolution / 2f, 96f);
+					if (nextResolution >= currentResolution || attempt == MaxRasterSurfaceAttempts - 1)
+					{
+						break;
+					}
+					long nextWidth = (long)Math.Ceiling((double)currentWidth * nextResolution / currentResolution);
+					long nextHeight = (long)Math.Ceiling((double)currentHeight * nextResolution / currentResolution);
+					if (nextWidth <= 0 || nextHeight <= 0 || nextWidth > MaxRasterDimension || nextHeight > MaxRasterDimension || nextWidth * nextHeight > MaxRasterPixelCount)
+					{
+						break;
+					}
+					currentWidth = (int)nextWidth;
+					currentHeight = (int)nextHeight;
+					currentResolution = nextResolution;
+				}
+			}
+			throw new InvalidOperationException($"Unable to create a chart raster surface after at most {MaxRasterSurfaceAttempts} attempts ({currentWidth}x{currentHeight} at {currentResolution} DPI).", lastException);
+		}
+
+		private void ValidateRasterDimensions(int width, int height, float resolution)
+		{
+			if (width <= 0 || height <= 0 || width > MaxRasterDimension || height > MaxRasterDimension || (long)width * height > MaxRasterPixelCount)
+			{
+				throw new InvalidOperationException($"Chart raster dimensions {width}x{height} are outside the supported bounds (max {MaxRasterDimension} per axis, {MaxRasterPixelCount} pixels).");
+			}
+			if (float.IsNaN(resolution) || float.IsInfinity(resolution) || resolution <= 0f)
+			{
+				throw new ArgumentOutOfRangeException(nameof(resolution), resolution, "Chart raster resolution must be a positive finite number.");
+			}
 		}
 
 		/// <summary>
@@ -178,40 +226,27 @@ namespace Microsoft.Reporting.Chart.WebForms
 		/// </summary>
 		internal void SaveImage(Stream stream, ChartImageFormat format, float resolution)
 		{
-			IRenderSurface renderSurface = null;
-			if (base.Width == 0 || base.Height == 0)
+			if (!OperatingSystem.IsWindows() && (format == ChartImageFormat.Emf || format == ChartImageFormat.EmfDual || format == ChartImageFormat.EmfPlus))
 			{
-				renderSurface = renderSurfaceFactory.CreateRasterSurface(Math.Max(1, base.Width), Math.Max(1, base.Height), resolution);
+				throw new PlatformNotSupportedException("EMF/metafile chart export requires Windows GDI+.");
 			}
-			else
+			if (!OperatingSystem.IsWindows() && format == ChartImageFormat.Bmp)
 			{
-				while (renderSurface == null)
-				{
-					try
-					{
-						renderSurface = renderSurfaceFactory.CreateRasterSurface(base.Width, base.Height, resolution);
-					}
-					catch
-					{
-						renderSurface = null;
-						float num = Math.Max(resolution / 2f, 96f);
-						base.Width = (int)Math.Ceiling((float)base.Width * num / resolution);
-						base.Height = (int)Math.Ceiling((float)base.Height * num / resolution);
-						resolution = num;
-					}
-				}
+				throw new PlatformNotSupportedException("BMP chart export requires Windows GDI+. Use PNG or JPEG for cross-platform chart output.");
 			}
-			using (renderSurface)
-			{
-				Color color = (!(base.BackColor != Color.Empty)) ? Color.White : base.BackColor;
-				renderSurface.DrawBackgroundBorder(color);
-				Paint(renderSurface, paintTopLevelElementOnly: false);
-				renderSurface.Encode(stream, format);
-			}
+			using IRenderSurface renderSurface = CreateBoundedRasterSurface(resolution);
+			Color color = (!(base.BackColor != Color.Empty)) ? Color.White : base.BackColor;
+			renderSurface.DrawBackgroundBorder(color);
+			Paint(renderSurface, paintTopLevelElementOnly: false);
+			renderSurface.Encode(stream, format);
 		}
 
 		public void GetSvgImage(XmlTextWriter svgTextWriter, string documentTitle, bool resizable, bool preserveAspectRatio)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("SVG chart export requires Windows GDI+.");
+			}
 			bool softShadows = base.SoftShadows;
 			base.SoftShadows = false;
 			using (IRenderSurface renderSurface = renderSurfaceFactory.CreateRasterSurface(base.Width, base.Height, 96f))

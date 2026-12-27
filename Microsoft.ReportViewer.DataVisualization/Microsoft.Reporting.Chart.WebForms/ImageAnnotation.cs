@@ -302,7 +302,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						stringFormat.LineAlignment = StringAlignment.Center;
 						stringFormat.FormatFlags = StringFormatFlags.LineLimit;
 						stringFormat.Trimming = StringTrimming.EllipsisCharacter;
-						IChartFont bridgedTextFont = graphics.ResourceFactory.WrapFont(TextFont);
+						IChartFont bridgedTextFont = GetTextFontResource(graphics);
 						graphics.DrawStringRel("(no image)", bridgedTextFont, brush, rectangleF, stringFormat);
 					}
 				}

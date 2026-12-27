@@ -235,6 +235,10 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		public Stream GetImage(DynamicImageInstance.ImageType imageType)
 		{
+			if (!System.OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("Gauge rendering is not supported on this platform. Gauge still requires Windows GDI+; use a Chart instead for cross-platform output.");
+			}
 			try
 			{
 				if (m_coreGaugeContainer == null)

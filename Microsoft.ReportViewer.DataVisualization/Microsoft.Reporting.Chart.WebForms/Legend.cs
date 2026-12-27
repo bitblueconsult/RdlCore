@@ -48,6 +48,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		private Font font;
 
+		private string fontDescriptorFamily;
+
+		private float fontDescriptorSize;
+
+		private FontStyle fontDescriptorStyle;
+
 		private Color fontColor = Color.Black;
 
 		private StringAlignment legendAlignment;
@@ -107,6 +113,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 		private Color titleBackColor = Color.Empty;
 
 		private Font titleFont;
+
+		private string titleFontDescriptorFamily;
+
+		private float titleFontDescriptorSize;
+
+		private FontStyle titleFontDescriptorStyle;
 
 		private StringAlignment titleAlignment = StringAlignment.Center;
 
@@ -745,8 +757,18 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				AutoFitText = false;
 				font = value;
+				fontDescriptorFamily = null;
 				Invalidate(invalidateLegendOnly: false);
 			}
+		}
+
+		internal void SetFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			font = null;
+			fontDescriptorFamily = familyName;
+			fontDescriptorSize = sizeInPoints;
+			fontDescriptorStyle = style;
+			Invalidate(invalidateLegendOnly: false);
 		}
 
 		/// <summary>
@@ -768,6 +790,10 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				return chartGraph.ResourceFactory.WrapFont(font);
 			}
+			if (fontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+			}
 			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
@@ -784,7 +810,20 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				return chartGraph.ResourceFactory.WrapFont(titleFont);
 			}
+			if (titleFontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(titleFontDescriptorFamily, titleFontDescriptorSize, titleFontDescriptorStyle);
+			}
 			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f, FontStyle.Bold);
+		}
+
+		internal void SetTitleFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			titleFont = null;
+			titleFontDescriptorFamily = familyName;
+			titleFontDescriptorSize = sizeInPoints;
+			titleFontDescriptorStyle = style;
+			Invalidate(invalidateLegendOnly: false);
 		}
 
 		[Browsable(false)]
@@ -1070,6 +1109,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				if (value != titleFont)
 				{
 					titleFont = value;
+					titleFontDescriptorFamily = null;
 					Invalidate(invalidateLegendOnly: false);
 				}
 			}
@@ -2523,7 +2563,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						stringFormat.LineAlignment = StringAlignment.Center;
 						stringFormat.FormatFlags = StringFormatFlags.LineLimit;
 						stringFormat.Trimming = StringTrimming.EllipsisCharacter;
-						IChartFont bridgedHeaderFont = chartGraph.ResourceFactory.WrapFont(legendCellColumn.HeaderFont);
+						IChartFont bridgedHeaderFont = legendCellColumn.GetHeaderFontResource(chartGraph);
 						chartGraph.StartAnimation();
 						chartGraph.DrawStringRel(legendCellColumn.HeaderText, bridgedHeaderFont, brush, chartGraph.GetRelativeRectangle(rectangle), stringFormat);
 						chartGraph.StopAnimation();

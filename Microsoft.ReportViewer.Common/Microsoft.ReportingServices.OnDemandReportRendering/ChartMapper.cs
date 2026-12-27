@@ -1763,6 +1763,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			{
 				axis.LabelStyle.Font = font;
 			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : chartAxis.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				axis.LabelStyle.SetFontDescriptor(familyName, size, fontStyle);
+			}
 		}
 
 		private void SetAxisCrossing(ChartAxis chartAxis, Microsoft.Reporting.Chart.WebForms.Axis axis)
@@ -2174,6 +2179,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			if (font != null)
 			{
 				axis.TitleFont = font;
+			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : axisTitle.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				axis.SetTitleFontDescriptor(familyName, size, fontStyle);
 			}
 		}
 
@@ -4945,6 +4955,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			{
 				dataPointAttributes.Font = font;
 			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : chartDataLabel.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				dataPointAttributes.SetFontDescriptor(familyName, size, fontStyle);
+			}
 		}
 
 		private void RenderTitleFont(ChartTitle chartTitle, Title title)
@@ -4976,6 +4991,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			{
 				legend.TitleFont = font;
 			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : chartLegendTitle.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				legend.SetTitleFontDescriptor(familyName, size, fontStyle);
+			}
 		}
 
 		private void RenderLegendFont(ChartLegend chartLegend, Microsoft.Reporting.Chart.WebForms.Legend legend)
@@ -4990,6 +5010,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			{
 				legend.Font = font;
 			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : chartLegend.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				legend.SetFontDescriptor(familyName, size, fontStyle);
+			}
 		}
 
 		private void RenderStripLineFont(ChartStripLine chartStripLine, StripLine stripLine)
@@ -5001,6 +5026,11 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			if (font != null)
 			{
 				stripLine.TitleFont = font;
+			}
+			else
+			{
+				GetFontDescriptor(style, style == null ? null : chartStripLine.Instance.Style, out string familyName, out float size, out FontStyle fontStyle);
+				stripLine.SetTitleFontDescriptor(familyName, size, fontStyle);
 			}
 		}
 
@@ -5247,11 +5277,23 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			string text = "";
 			if (backgroundImage != null)
 			{
-				System.Drawing.Image imageFromStream = GetImageFromStream(backgroundImage);
-				if (imageFromStream != null)
+				if (System.OperatingSystem.IsWindows())
 				{
-					text = m_imagePrefix + m_coreChart.Images.Count;
-					m_coreChart.Images.Add(text, imageFromStream);
+					System.Drawing.Image imageFromStream = GetImageFromStream(backgroundImage);
+					if (imageFromStream != null)
+					{
+						text = m_imagePrefix + m_coreChart.Images.Count;
+						m_coreChart.Images.Add(text, imageFromStream);
+					}
+				}
+				else
+				{
+					byte[] imageData = backgroundImage.Instance.ImageData;
+					if (imageData != null && imageData.Length > 0)
+					{
+						text = m_imagePrefix + m_coreChart.Images.Count;
+						m_coreChart.Images.Add(text, imageData);
+					}
 				}
 			}
 			return text;

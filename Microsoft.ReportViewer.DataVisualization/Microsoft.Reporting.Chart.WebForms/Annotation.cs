@@ -51,6 +51,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		private Font textFont;
 
+		private string fontDescriptorFamily;
+
+		private float fontDescriptorSize;
+
+		private FontStyle fontDescriptorStyle;
+
 		private TextStyle textStyle;
 
 		internal Color lineColor = Color.Black;
@@ -473,8 +479,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 			set
 			{
 				textFont = value;
+				fontDescriptorFamily = null;
 				Invalidate();
 			}
+		}
+
+		internal void SetTextFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			textFont = null;
+			fontDescriptorFamily = familyName;
+			fontDescriptorSize = sizeInPoints;
+			fontDescriptorStyle = style;
+			Invalidate();
+		}
+
+		internal IChartFont GetTextFontResource(ChartGraphics chartGraph)
+		{
+			if (textFont != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(textFont);
+			}
+			if (fontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeAppearance")]
@@ -1593,7 +1622,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 							SmartLabels.MaxMovingDistance += num17;
 						}
 						LabelAlignmentTypes labelAlignment = LabelAlignmentTypes.Bottom;
-						StringFormat format = new StringFormat();
+						ITextFormat format = Chart.chartPicture.chartGraph.ResourceFactory.CreateTextFormat();
 						SizeF markerSize = new SizeF((float)AnchorOffsetX, (float)AnchorOffsetY);
 						PointF position = Chart.chartPicture.annotationSmartLabels.AdjustSmartLabelPosition(Chart.chartPicture.common, Chart.chartPicture.chartGraph, chartArea, SmartLabels, location, size, ref format, anchorLocation, markerSize, labelAlignment, this is CalloutAnnotation);
 						SmartLabels.MinMovingDistance = minMovingDistance;
@@ -1610,7 +1639,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				}
 				else
 				{
-					StringFormat format2 = new StringFormat();
+					ITextFormat format2 = Chart.chartPicture.chartGraph.ResourceFactory.CreateTextFormat();
 					Chart.chartPicture.annotationSmartLabels.AddSmartLabelPosition(Chart.chartPicture.chartGraph, chartArea, location, size, format2);
 				}
 			}

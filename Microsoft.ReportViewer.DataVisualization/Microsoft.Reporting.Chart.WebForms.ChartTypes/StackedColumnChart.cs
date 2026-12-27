@@ -379,7 +379,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 
 		public void DrawLabels(CommonElements common, ChartGraphics graph, ChartArea area, DataPoint point, int pointIndex, Series series, RectangleF rectangle)
 		{
-			StringFormat format = new StringFormat();
+			ITextFormat format = graph.ResourceFactory.CreateTextFormat();
 			format.Alignment = StringAlignment.Center;
 			format.LineAlignment = StringAlignment.Center;
 			IClipRegion clip = graph.GetClipRegion();
@@ -413,7 +413,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					SizeF labelSize = SizeF.Empty;
 					if (series.SmartLabels.Enabled)
 					{
-						labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+						labelSize = graph.GetRelativeSize(graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 						bool markerOverlapping = series.SmartLabels.MarkerOverlapping;
 						LabelAlignmentTypes movingDirection = series.SmartLabels.MovingDirection;
 						series.SmartLabels.MarkerOverlapping = true;
@@ -436,13 +436,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 						}
 						if (labelSize.IsEmpty)
 						{
-							labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(point.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+							labelSize = graph.GetRelativeSize(graph.MeasureString(text, point.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 						}
 						RectangleF empty = RectangleF.Empty;
 						SizeF sizeF = new SizeF(labelSize.Width, labelSize.Height);
 						sizeF.Height += labelSize.Height / 8f;
 						sizeF.Width += sizeF.Width / (float)text.Length;
-						IChartFont bridgedFont = graph.ResourceFactory.CreateFont(point.Font.FontFamily.Name, point.Font.Size, point.Font.Style, point.Font.Unit);
+						IChartFont bridgedFont = point.GetFontResource(graph);
 						ITextFormat bridgedFormat = graph.ResourceFactory.CreateTextFormat();
 						bridgedFormat.Alignment = format.Alignment;
 						bridgedFormat.LineAlignment = format.LineAlignment;
@@ -778,7 +778,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 		internal void DrawLabels3D(CommonElements common, ChartGraphics graph, ChartArea area, DataPoint3D pointEx, int pointIndex, Series series, RectangleF rectangle)
 		{
 			DataPoint dataPoint = pointEx.dataPoint;
-			StringFormat format = new StringFormat();
+			ITextFormat format = graph.ResourceFactory.CreateTextFormat();
 			format.Alignment = StringAlignment.Center;
 			format.LineAlignment = StringAlignment.Center;
 			IClipRegion clip = graph.GetClipRegion();
@@ -817,7 +817,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				SizeF labelSize = SizeF.Empty;
 				if (series.SmartLabels.Enabled)
 				{
-					labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(dataPoint.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+					labelSize = graph.GetRelativeSize(graph.MeasureString(text, dataPoint.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 					bool markerOverlapping = series.SmartLabels.MarkerOverlapping;
 					LabelAlignmentTypes movingDirection = series.SmartLabels.MovingDirection;
 					series.SmartLabels.MarkerOverlapping = true;
@@ -834,13 +834,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				{
 					if (labelSize.IsEmpty)
 					{
-						labelSize = graph.GetRelativeSize(graph.MeasureString(text, graph.ResourceFactory.WrapFont(dataPoint.Font), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
+						labelSize = graph.GetRelativeSize(graph.MeasureString(text, dataPoint.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 					}
 					RectangleF empty = RectangleF.Empty;
 					SizeF sizeF = new SizeF(labelSize.Width, labelSize.Height);
 					sizeF.Height += labelSize.Height / 8f;
 					sizeF.Width += sizeF.Width / (float)text.Length;
-					graph.DrawPointLabelStringRel(backPosition: new RectangleF(pointF.X - sizeF.Width / 2f, pointF.Y - sizeF.Height / 2f - labelSize.Height / 10f, sizeF.Width, sizeF.Height), common: common, text: text, font: dataPoint.Font, brush: new SolidBrush(dataPoint.FontColor), position: pointF, format: format, angle: angle, backColor: dataPoint.LabelBackColor, borderColor: dataPoint.LabelBorderColor, borderWidth: dataPoint.LabelBorderWidth, borderStyle: dataPoint.LabelBorderStyle, series: series, point: dataPoint, pointIndex: pointIndex);
+					graph.DrawPointLabelStringRel(backPosition: new RectangleF(pointF.X - sizeF.Width / 2f, pointF.Y - sizeF.Height / 2f - labelSize.Height / 10f, sizeF.Width, sizeF.Height), common: common, text: text, font: dataPoint.GetFontResource(graph), brush: graph.ResourceFactory.CreateSolidBrush(dataPoint.FontColor), position: pointF, format: format, angle: angle, backColor: dataPoint.LabelBackColor, borderColor: dataPoint.LabelBorderColor, borderWidth: dataPoint.LabelBorderWidth, borderStyle: dataPoint.LabelBorderStyle, series: series, point: dataPoint, pointIndex: pointIndex);
 				}
 			}
 			graph.SetClipRegion(clip);

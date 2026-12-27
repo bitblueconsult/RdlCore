@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using SkiaSharp;
 using Microsoft.Reporting.Rendering;
@@ -16,8 +18,37 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 	/// initialization — proving that path is constructible on Linux (see spike report;
 	/// GDI+ itself cannot be constructed there even with libgdiplus installed).
 	/// </summary>
-	internal sealed class SkiaResourceFactory : IDrawingResourceFactory
+	internal sealed class SkiaResourceFactory : IDrawingResourceFactory, IDisposable
 	{
+		private readonly Dictionary<string, SkiaChartFont> fontCache = new Dictionary<string, SkiaChartFont>(StringComparer.Ordinal);
+
+		private bool disposed;
+
+		private SkiaChartFont GetOrCreateFont(string familyName, float size, FontStyle style)
+		{
+			string key = string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2}", familyName ?? string.Empty, size, (int)style);
+			if (!fontCache.TryGetValue(key, out SkiaChartFont font))
+			{
+				font = new SkiaChartFont(familyName, size, style);
+				fontCache.Add(key, font);
+			}
+			return font;
+		}
+
+		public void Dispose()
+		{
+			if (disposed)
+			{
+				return;
+			}
+			disposed = true;
+			foreach (SkiaChartFont font in fontCache.Values)
+			{
+				font.Dispose();
+			}
+			fontCache.Clear();
+		}
+
 		public IPen CreatePen(Color color, float width) => new SkiaPen(color, width);
 
 		/// <summary>Real (E1) for every brush kind this backend can produce a native <see cref="SKPaint"/> for.</summary>
@@ -139,17 +170,17 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 			return new SkiaChartImage(SKBitmap.Decode(stream));
 		}
 
-		public IChartFont CreateFont(string familyName, float sizeInPoints) => new SkiaChartFont(familyName, sizeInPoints);
+		public IChartFont CreateFont(string familyName, float sizeInPoints) => GetOrCreateFont(familyName, sizeInPoints, FontStyle.Regular);
 
-		public IChartFont CreateFont(string familyName, float size, FontStyle style) => new SkiaChartFont(familyName, size, style);
+		public IChartFont CreateFont(string familyName, float size, FontStyle style) => GetOrCreateFont(familyName, size, style);
 
-		public IChartFont CreateFont(string familyName, float size, FontStyle style, GraphicsUnit unit) => new SkiaChartFont(familyName, size, style);
+		public IChartFont CreateFont(string familyName, float size, FontStyle style, GraphicsUnit unit) => GetOrCreateFont(familyName, size, style);
 
-		public IChartFont DeriveFont(IChartFont prototype, FontStyle style) => new SkiaChartFont(prototype.FontFamilyName, prototype.SizeInPoints, style);
+		public IChartFont DeriveFont(IChartFont prototype, FontStyle style) => GetOrCreateFont(prototype.FontFamilyName, prototype.SizeInPoints, style);
 
-		public IChartFont DeriveFont(IChartFont prototype, float newSizeInPoints) => new SkiaChartFont(prototype.FontFamilyName, newSizeInPoints, prototype.Style);
+		public IChartFont DeriveFont(IChartFont prototype, float newSizeInPoints) => GetOrCreateFont(prototype.FontFamilyName, newSizeInPoints, prototype.Style);
 
-		public IChartFont WrapFont(Font font) => new SkiaChartFont(font.FontFamily.Name, font.Size, font.Style);
+		public IChartFont WrapFont(Font font) => GetOrCreateFont(font.FontFamily.Name, font.Size, font.Style);
 
 		public ITextFormat CreateTextFormat() => new SkiaTextFormat();
 

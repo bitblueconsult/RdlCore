@@ -11,6 +11,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		private Image image;
 
+		internal byte[] PortableImageData { get; set; }
+
 		[Bindable(false)]
 		[SRDescription("DescriptionAttributeNamedImage_Name")]
 		public string Name

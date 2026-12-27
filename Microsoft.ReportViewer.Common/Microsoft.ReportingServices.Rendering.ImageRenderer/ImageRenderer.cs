@@ -2,6 +2,7 @@ using Microsoft.ReportingServices.Interfaces;
 using Microsoft.ReportingServices.OnDemandReportRendering;
 using Microsoft.ReportingServices.Rendering.HPBProcessing;
 using Microsoft.ReportingServices.Rendering.RPLProcessing;
+using System;
 using System.Collections;
 using System.Collections.Specialized;
 using System.Globalization;
@@ -32,6 +33,10 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			else if (text == "EMFPLUS")
 			{
 				text = "EMF";
+			}
+			if (!OperatingSystem.IsWindows() && text == "EMF")
+			{
+				throw new PlatformNotSupportedException("IMAGE output format EMF/EMFPLUS requires Windows GDI+ metafile support. Use PNG or JPEG on non-Windows platforms.");
 			}
 			if (text == "EMF")
 			{

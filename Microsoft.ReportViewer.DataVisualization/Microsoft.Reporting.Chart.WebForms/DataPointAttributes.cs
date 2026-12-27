@@ -33,6 +33,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		internal bool emptyPoint;
 
+		private string fontDescriptorFamily;
+
+		private float fontDescriptorSize;
+
+		private FontStyle fontDescriptorStyle;
+
 		private object tag;
 
 		private object mapAreaTag;
@@ -758,8 +764,28 @@ namespace Microsoft.Reporting.Chart.WebForms
 				{
 					series.font = value;
 				}
+				fontDescriptorFamily = null;
 				Invalidate(invalidateLegend: false);
 			}
+		}
+
+		internal void SetFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			if (pointAttributes)
+			{
+				if (attributes.ContainsKey(CommonAttributes.Font))
+				{
+					attributes.Remove(CommonAttributes.Font);
+				}
+			}
+			else if (series != null)
+			{
+				series.font = null;
+			}
+			fontDescriptorFamily = familyName;
+			fontDescriptorSize = sizeInPoints;
+			fontDescriptorStyle = style;
+			Invalidate(invalidateLegend: false);
 		}
 
 		/// <summary>
@@ -778,13 +804,30 @@ namespace Microsoft.Reporting.Chart.WebForms
 				{
 					return chartGraph.ResourceFactory.WrapFont((Font)GetAttributeObject(CommonAttributes.Font));
 				}
+				if (fontDescriptorFamily != null)
+				{
+					return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+				}
 				if (emptyPoint)
 				{
 					Font attributeObject = (Font)series.EmptyPointStyle.GetAttributeObject(CommonAttributes.Font);
-					return (attributeObject != null) ? chartGraph.ResourceFactory.WrapFont(attributeObject) : chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
+					if (attributeObject != null)
+					{
+						return chartGraph.ResourceFactory.WrapFont(attributeObject);
+					}
+					return series.GetFontResource(chartGraph);
 				}
+				return series.GetFontResource(chartGraph);
 			}
-			return (series.font != null) ? chartGraph.ResourceFactory.WrapFont(series.font) : chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
+			if (series.font != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(series.font);
+			}
+			if (fontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(fontDescriptorFamily, fontDescriptorSize, fontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeLabelAppearance")]

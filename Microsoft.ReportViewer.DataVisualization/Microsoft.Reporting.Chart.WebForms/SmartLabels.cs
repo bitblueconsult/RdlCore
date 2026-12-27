@@ -22,12 +22,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 			smartLabelsPositions = new ArrayList();
 		}
 
-		internal PointF AdjustSmartLabelPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ref StringFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
+		internal PointF AdjustSmartLabelPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ref ITextFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
 		{
 			return AdjustSmartLabelPosition(common, graph, area, smartLabelsStyle, labelPosition, labelSize, ref format, markerPosition, markerSize, labelAlignment, checkCalloutLineOverlapping: false);
 		}
 
-		internal PointF AdjustSmartLabelPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ref StringFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
+		internal PointF AdjustSmartLabelPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ref ITextFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
 		{
 			if (smartLabelsStyle.Enabled)
 			{
@@ -46,7 +46,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			return labelPosition;
 		}
 
-		private bool FindNewPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, ref PointF labelPosition, SizeF labelSize, ref StringFormat format, PointF markerPosition, ref SizeF markerSize, ref LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
+		private bool FindNewPosition(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, ref PointF labelPosition, SizeF labelSize, ref ITextFormat format, PointF markerPosition, ref SizeF markerSize, ref LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
 		{
 			SizeF sizeF = SizeF.Empty;
 			PointF pointF = PointF.Empty;
@@ -106,7 +106,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			return true;
 		}
 
-		internal virtual void DrawCallout(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, StringFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
+		internal virtual void DrawCallout(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ITextFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
 		{
 			RectangleF absoluteRectangle = graph.GetAbsoluteRectangle(GetLabelPosition(graph, labelPosition, labelSize, format, adjustForDrawing: true));
 			// AdjustableArrowCap (below) has no IPen equivalent (documented gap, chart-gdi-type-abstraction.md
@@ -175,7 +175,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			graph.DrawLine(pen, absolutePoint2.X, absolutePoint2.Y, absolutePoint.X, absolutePoint.Y);
 		}
 
-		internal virtual bool IsSmartLabelCollide(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF position, SizeF size, PointF markerPosition, StringFormat format, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
+		internal virtual bool IsSmartLabelCollide(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF position, SizeF size, PointF markerPosition, ITextFormat format, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
 		{
 			bool flag = false;
 			RectangleF labelPosition = GetLabelPosition(graph, position, size, format, adjustForDrawing: false);
@@ -360,7 +360,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 		}
 
-		internal void AddSmartLabelPosition(ChartGraphics graph, ChartArea area, PointF position, SizeF size, StringFormat format)
+		internal void AddSmartLabelPosition(ChartGraphics graph, ChartArea area, PointF position, SizeF size, ITextFormat format)
 		{
 			RectangleF labelPosition = GetLabelPosition(graph, position, size, format, adjustForDrawing: false);
 			if (smartLabelsPositions == null)
@@ -370,7 +370,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			smartLabelsPositions.Add(labelPosition);
 		}
 
-		internal RectangleF GetLabelPosition(ChartGraphics graph, PointF position, SizeF size, StringFormat format, bool adjustForDrawing)
+		internal RectangleF GetLabelPosition(ChartGraphics graph, PointF position, SizeF size, ITextFormat format, bool adjustForDrawing)
 		{
 			RectangleF empty = RectangleF.Empty;
 			empty.Width = size.Width;
@@ -421,7 +421,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			return empty;
 		}
 
-		private PointF CalculatePosition(LabelAlignmentTypes labelAlignment, PointF markerPosition, SizeF sizeMarker, SizeF sizeFont, ref StringFormat format)
+		private PointF CalculatePosition(LabelAlignmentTypes labelAlignment, PointF markerPosition, SizeF sizeMarker, SizeF sizeFont, ref ITextFormat format)
 		{
 			format.Alignment = StringAlignment.Near;
 			format.LineAlignment = StringAlignment.Center;

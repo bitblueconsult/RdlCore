@@ -19,10 +19,41 @@ dotnet build RdlCore.sln
 
 ## Run the renderer-focused tests
 
-The targeted tests for the new abstraction work can be run with:
+On Windows:
 
 ```powershell
-dotnet test tests/RdlCore.LinuxRenderers.Tests/RdlCore.LinuxRenderers.Tests.csproj --filter "TestImageResourceAdapterCanWriteEmbeddedData|TestExcelGeneration|TestPdfGeneration|TestRendererFactoryUsesLinuxRenderers" -v minimal
+dotnet test tests/Microsoft.ReportViewer.Chart.Rdl.Tests/Microsoft.ReportViewer.Chart.Rdl.Tests.csproj -c Debug
+dotnet test tests/Microsoft.ReportViewer.DataVisualization.VisualRegressionTests/Microsoft.ReportViewer.DataVisualization.VisualRegressionTests.csproj -c Debug
+```
+
+The two `BoxPlotChartWithLabels` visual tests have a known pre-existing 1-2 pixel baseline difference; all other visual tests should pass.
+
+## Packaged Linux Chart/Sparkline tests (Docker)
+
+These tests consume the actual NuGet package from `artifacts/` rather than a project reference, so they validate ILRepack packaging, standalone dependencies, native Skia/HarfBuzz loading, and all public render paths.
+
+From the repository root:
+
+```powershell
+# 1. Build the local package (currently Cai.RdlCore 1.0.2)
+dotnet pack Microsoft.ReportViewer.NETCore/Microsoft.ReportViewer.NETCore.csproj -c Release -o artifacts
+
+# 2. If rebuilding the same version locally, clear the stale global-package copy
+if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\1.0.2") {
+    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\1.0.2"
+}
+
+# 3. Build the no-libgdiplus test image and run package tests (includes memory loop)
+docker build -f tests/RdlCore.Chart.PackageTests/Dockerfile -t rdlcore-chart-tests .
+docker run --rm --memory=768m --memory-swap=768m rdlcore-chart-tests
+```
+
+The test image is `mcr.microsoft.com/dotnet/sdk:10.0` (which includes the ASP.NET Core runtime) plus `libfontconfig1` and `fonts-dejavu-core`. It intentionally does **not** install `libgdiplus`. Tests assert decoded PNG pixels/colors, decompressed PDF image pixels, chart background/marker image colors, long/wrapped labels, Sparkline output, Gauge's explicit unsupported behavior, and process RSS stability over repeated renders.
+
+For direct Windows validation of the same package:
+
+```powershell
+dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -c Debug --filter "TestCategory!=Memory"
 ```
 
 ## Verifying cross-platform paths under WSL
@@ -30,11 +61,13 @@ dotnet test tests/RdlCore.LinuxRenderers.Tests/RdlCore.LinuxRenderers.Tests.cspr
 Building/testing under WSL (Ubuntu) is a real, low-cost way to exercise the actual non-Windows code paths (`OperatingSystem.IsWindows()` reads `false`) without a separate Linux box, and has caught real bugs that unit tests alone missed (see `docs/platform-support.md`'s PDF section, 2026-07-27). From the repo root, in a WSL shell:
 
 ```bash
-cd /mnt/c/Development/RdlcReportRenderer
+# from your checkout root under WSL
 dotnet build tests/Microsoft.ReportViewer.Chart.Rdl.Tests/Microsoft.ReportViewer.Chart.Rdl.Tests.csproj -c Debug
 dotnet test tests/Microsoft.ReportViewer.Chart.Rdl.Tests/Microsoft.ReportViewer.Chart.Rdl.Tests.csproj -c Debug
-dotnet test tests/RdlCore.LinuxRenderers.Tests/RdlCore.LinuxRenderers.Tests.csproj -c Debug
+dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -c Debug --filter "TestCategory!=Memory"
 ```
+
+Prefer the Docker package-test workflow above as the release gate: it validates the actual packed assembly, not a project reference.
 
 Building the whole solution (`RdlCore.sln`) fails under WSL with `NETSDK1100` — expected, since `Microsoft.ReportViewer.WinForms` targets `net10.0-windows7` and is intentionally Windows-only; build the individual cross-platform projects/test projects above instead.
 
@@ -42,13 +75,15 @@ A handful of test failures under WSL are environment artifacts, not product bugs
 
 `SimpleTextbox_RendersToWord`/`ImageReport_RendersToWord` (in `WordRendererRdlTests.cs`) previously failed under WSL with `MarshalDirectiveException` from `StructuredStorage.OLEStructuredStorage.StgCreateDocfile` (the binary Word 97 `.doc` container was built via real Windows COM interop) — **fixed 2026-07-30**, see `tasks/word-renderer-cross-platform.md`; both formats now pass under WSL.
 
-`SunburstChartWithCategoryHierarchy_MatchesBaseline` still fails — root-caused 2026-07-30 (not just "legacy path out of scope" as previously described here) to `MapperBase.FontCache.CreateSafeFont`'s raw `new System.Drawing.Font(...)` construction in the RDL-to-chart-model mapping layer, a new instance of the already-documented "Font construction is impossible on Linux" wall — see `tasks/chart-default-font-cross-platform.md`'s "MapperBase.FontCache" section. Not yet fixed (needs a larger, not-yet-scoped architectural change).
+`SunburstChartWithCategoryHierarchy_MatchesBaseline` is no longer blocked by `MapperBase.FontCache` GDI+ font construction: the non-Windows font cache now returns null without probing GDI+, ChartMapper records RDL font descriptors, and the Skia path builds fonts from them. The packaged Linux Docker suite renders Sunburst, other Chart types, and Sparkline reports to PDF/PNG with no GDI+ fallback exceptions.
 
 ## Recommended validation workflow
 
 1. Restore dependencies.
-2. Build the solution.
-3. Run the Linux renderer tests.
-4. If a change touches the HTML rendering path, verify that resource adaptation still behaves as expected.
-5. Record any new limitations in the troubleshooting guide.
-6. For changes touching PDF/RichText's cross-platform branches specifically, actually run the affected tests under WSL (see above) — unit tests that construct a fresh `TextRun`/shaping call directly can pass while a real end-to-end render still crashes, if the bug is in a reuse/caching path that only fresh construction skips.
+2. Build the individual cross-platform projects/tests (the whole solution includes the Windows-only WinForms project).
+3. Run the Windows chart RDL and visual-regression tests.
+4. Pack `Cai.RdlCore` and run the Linux Docker package tests, including the memory category.
+5. Confirm the format matrix in `docs/platform-support.md` still matches observed output.
+6. If a change touches the HTML rendering path, verify that resource adaptation still behaves as expected.
+7. Record any new limitations in `docs/platform-support.md`/`docs/troubleshooting.md`.
+8. For changes touching PDF/RichText's cross-platform branches specifically, actually run the affected tests under WSL or the Docker package tests — unit tests that construct a fresh `TextRun`/shaping call directly can pass while a real end-to-end render still crashes, if the bug is in a reuse/caching path that only fresh construction skips.

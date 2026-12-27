@@ -416,7 +416,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 					}
 					if (!point3.Empty && (item3.ShowLabelAsValue || point3.ShowLabelAsValue || point3.Label.Length > 0))
 					{
-						StringFormat stringFormat = new StringFormat();
+						ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 						stringFormat.Alignment = StringAlignment.Center;
 						stringFormat.LineAlignment = StringAlignment.Center;
 						string text;
@@ -444,12 +444,12 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 						empty2.X = pointF6.X;
 						empty2.Y = pointF6.Y - (pointF6.Y - num13) / 2f;
 						empty2 = graph.GetRelativePoint(empty2);
-						SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, point3.Font, new SizeF(1000f, 1000f), new StringFormat(StringFormat.GenericTypographic)));
+						SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, point3.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 						RectangleF empty3 = RectangleF.Empty;
 						SizeF sizeF = new SizeF(relativeSize.Width, relativeSize.Height);
 						sizeF.Height += relativeSize.Height / 8f;
 						sizeF.Width += sizeF.Width / (float)text.Length;
-						graph.DrawPointLabelStringRel(backPosition: new RectangleF(empty2.X - sizeF.Width / 2f, empty2.Y - sizeF.Height / 2f - relativeSize.Height / 10f, sizeF.Width, sizeF.Height), common: common, text: text, font: point3.Font, brush: new SolidBrush(point3.FontColor), position: empty2, format: stringFormat, angle: point3.FontAngle, backColor: point3.LabelBackColor, borderColor: point3.LabelBorderColor, borderWidth: point3.LabelBorderWidth, borderStyle: point3.LabelBorderStyle, series: item3, point: point3, pointIndex: num11);
+						graph.DrawPointLabelStringRel(backPosition: new RectangleF(empty2.X - sizeF.Width / 2f, empty2.Y - sizeF.Height / 2f - relativeSize.Height / 10f, sizeF.Width, sizeF.Height), common: common, text: text, font: point3.GetFontResource(graph), brush: graph.ResourceFactory.CreateSolidBrush(point3.FontColor), position: empty2, format: stringFormat, angle: point3.FontAngle, backColor: point3.LabelBackColor, borderColor: point3.LabelBorderColor, borderWidth: point3.LabelBorderWidth, borderStyle: point3.LabelBorderStyle, series: item3, point: point3, pointIndex: num11);
 						graph.StopAnimation();
 						graph.SetClipRegion(clip);
 					}
@@ -638,7 +638,7 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 			{
 				return;
 			}
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = graph.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Center;
 			string text;
@@ -664,13 +664,13 @@ namespace Microsoft.Reporting.Chart.WebForms.ChartTypes
 				new Point3D((float)pointEx.xPosition, (float)(pointEx.yPosition + pointEx.height) / 2f, positionZ + depth)
 			};
 			area.matrix3D.TransformPoints(array);
-			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, pointEx.dataPoint.Font, new SizeF(1000f, 1000f), new StringFormat(StringFormat.GenericTypographic)));
+			SizeF relativeSize = graph.GetRelativeSize(graph.MeasureString(text, pointEx.dataPoint.GetFontResource(graph), new SizeF(1000f, 1000f), graph.ResourceFactory.CreateTypographicTextFormat()));
 			RectangleF backPosition = RectangleF.Empty;
 			SizeF sizeF = new SizeF(relativeSize.Width, relativeSize.Height);
 			sizeF.Height += relativeSize.Height / 8f;
 			sizeF.Width += sizeF.Width / (float)text.Length;
 			backPosition = new RectangleF(array[0].PointF.X - sizeF.Width / 2f, array[0].PointF.Y - sizeF.Height / 2f - relativeSize.Height / 10f, sizeF.Width, sizeF.Height);
-			graph.DrawPointLabelStringRel(common, text, pointEx.dataPoint.Font, new SolidBrush(pointEx.dataPoint.FontColor), array[0].PointF, stringFormat, pointEx.dataPoint.FontAngle, backPosition, pointEx.dataPoint.LabelBackColor, pointEx.dataPoint.LabelBorderColor, pointEx.dataPoint.LabelBorderWidth, pointEx.dataPoint.LabelBorderStyle, pointEx.dataPoint.series, pointEx.dataPoint, pointEx.index - 1);
+			graph.DrawPointLabelStringRel(common, text, pointEx.dataPoint.GetFontResource(graph), graph.ResourceFactory.CreateSolidBrush(pointEx.dataPoint.FontColor), array[0].PointF, stringFormat, pointEx.dataPoint.FontAngle, backPosition, pointEx.dataPoint.LabelBackColor, pointEx.dataPoint.LabelBorderColor, pointEx.dataPoint.LabelBorderWidth, pointEx.dataPoint.LabelBorderStyle, pointEx.dataPoint.series, pointEx.dataPoint, pointEx.index - 1);
 		}
 
 		public override double GetYValue(CommonElements common, ChartArea area, Series series, DataPoint point, int pointIndex, int yValueIndex)

@@ -1,11 +1,11 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<AssemblyName>Microsoft.ReportViewer.NETCore</AssemblyName>
 		<RootNamespace>Microsoft.ReportViewer.NETCore</RootNamespace>
-		<PackageId>TCS.RdlCore</PackageId>
-		<Version>1.0.0</Version>
+		<PackageId>Cai.RdlCore</PackageId>
+		<Version>1.0.2</Version>
 		<Authors>Microsoft, lkosson, ShadowedMists, NicFT</Authors>
 		<Company>Microsoft</Company>
 		<Product>RdlCore</Product>
@@ -30,8 +30,11 @@
 		  <PrivateAssets>all</PrivateAssets>
 		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+		<PackageReference Include="Microsoft.CodeAnalysis.VisualBasic" Version="5.9.0" />
 		<PackageReference Include="System.ServiceModel.Http" Version="10.1.0" />
 		<PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" />
+		<PackageReference Include="System.Drawing.Common" Version="10.0.14" />
 		<PackageReference Include="SkiaSharp" Version="4.154.0" />
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.154.0" />
 		<PackageReference Include="SkiaSharp.HarfBuzz" Version="4.154.0" />
@@ -40,9 +43,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\Microsoft.ReportViewer.Common\Microsoft.ReportViewer.Common.csproj" />
-		<ProjectReference Include="..\Microsoft.ReportViewer.DataVisualization\Microsoft.ReportViewer.DataVisualization.csproj" />
-		<ProjectReference Include="..\Microsoft.ReportViewer.ProcessingObjectModel\Microsoft.ReportViewer.ProcessingObjectModel.csproj" />
+		<ProjectReference Include="..\Microsoft.ReportViewer.Common\Microsoft.ReportViewer.Common.csproj" PrivateAssets="all" />
+		<ProjectReference Include="..\Microsoft.ReportViewer.DataVisualization\Microsoft.ReportViewer.DataVisualization.csproj" PrivateAssets="all" />
+		<ProjectReference Include="..\Microsoft.ReportViewer.ProcessingObjectModel\Microsoft.ReportViewer.ProcessingObjectModel.csproj" PrivateAssets="all" />
 	</ItemGroup>
+
+
 	<Import Project="ILRepack.targets" />
 </Project>

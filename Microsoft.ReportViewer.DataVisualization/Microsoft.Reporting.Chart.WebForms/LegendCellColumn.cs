@@ -1,5 +1,6 @@
 using Microsoft.Reporting.Chart.WebForms.Design;
 using Microsoft.Reporting.Chart.WebForms.Utilities;
+using Microsoft.Reporting.Rendering;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -44,6 +45,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 		private Color headerBackColor = Color.Empty;
 
 		private Font headerFont;
+
+		private string headerFontDescriptorFamily;
+
+		private float headerFontDescriptorSize;
+
+		private FontStyle headerFontDescriptorStyle;
 
 		private int minimumCellWidth = -1;
 
@@ -327,8 +334,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 			set
 			{
 				headerFont = value;
+				headerFontDescriptorFamily = null;
 				Invalidate();
 			}
+		}
+
+		internal void SetHeaderFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			headerFont = null;
+			headerFontDescriptorFamily = familyName;
+			headerFontDescriptorSize = sizeInPoints;
+			headerFontDescriptorStyle = style;
+			Invalidate();
+		}
+
+		internal IChartFont GetHeaderFontResource(ChartGraphics chartGraph)
+		{
+			if (headerFont != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(headerFont);
+			}
+			if (headerFontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(headerFontDescriptorFamily, headerFontDescriptorSize, headerFontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f, FontStyle.Bold);
 		}
 
 		[SRCategory("CategoryAttributeHeader")]

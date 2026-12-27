@@ -58,6 +58,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		private Font titleFont;
 
+		private string titleFontDescriptorFamily;
+
+		private float titleFontDescriptorSize;
+
+		private FontStyle titleFontDescriptorStyle;
+
 		private StringAlignment titleAlignment = StringAlignment.Far;
 
 		private StringAlignment titleLineAlignment;
@@ -501,8 +507,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 			set
 			{
 				titleFont = value;
+				titleFontDescriptorFamily = null;
 				Invalidate();
 			}
+		}
+
+		internal void SetTitleFontDescriptor(string familyName, float sizeInPoints, FontStyle style)
+		{
+			titleFont = null;
+			titleFontDescriptorFamily = familyName;
+			titleFontDescriptorSize = sizeInPoints;
+			titleFontDescriptorStyle = style;
+			Invalidate();
+		}
+
+		private IChartFont GetTitleFontResource(ChartGraphics chartGraph)
+		{
+			if (titleFont != null)
+			{
+				return chartGraph.ResourceFactory.WrapFont(titleFont);
+			}
+			if (titleFontDescriptorFamily != null)
+			{
+				return chartGraph.ResourceFactory.CreateFont(titleFontDescriptorFamily, titleFontDescriptorSize, titleFontDescriptorStyle);
+			}
+			return chartGraph.ResourceFactory.CreateFont(ChartPicture.GetDefaultFontFamilyName(), 8f);
 		}
 
 		[SRCategory("CategoryAttributeMapArea")]
@@ -853,7 +882,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				num = 180;
 				break;
 			}
-			IChartFont bridgedTitleFont = graph.ResourceFactory.WrapFont(TitleFont);
+			IChartFont bridgedTitleFont = GetTitleFontResource(graph);
 			SizeF sizeF = graph.MeasureStringRel(text.Replace("\\n", "\n"), bridgedTitleFont, new SizeF(100f, 100f), stringFormat, GetTextOrientation());
 			float z = 0f;
 			if (axis.chartArea.Area3DStyle.Enable3D)

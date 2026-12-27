@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Rendering;
 using System.Drawing;
 
 namespace Microsoft.Reporting.Chart.WebForms
@@ -5,7 +6,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 	[SRDescription("DescriptionAttributeAnnotationSmartLabels_AnnotationSmartLabels")]
 	internal class AnnotationSmartLabels : SmartLabels
 	{
-		internal override bool IsSmartLabelCollide(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF position, SizeF size, PointF markerPosition, StringFormat format, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
+		internal override bool IsSmartLabelCollide(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF position, SizeF size, PointF markerPosition, ITextFormat format, LabelAlignmentTypes labelAlignment, bool checkCalloutLineOverlapping)
 		{
 			bool result = false;
 			if (common.Chart != null)
@@ -56,7 +57,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			}
 		}
 
-		internal override void DrawCallout(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, StringFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
+		internal override void DrawCallout(CommonElements common, ChartGraphics graph, ChartArea area, SmartLabelsStyle smartLabelsStyle, PointF labelPosition, SizeF labelSize, ITextFormat format, PointF markerPosition, SizeF markerSize, LabelAlignmentTypes labelAlignment)
 		{
 		}
 	}
