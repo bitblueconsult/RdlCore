@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 
 namespace Microsoft.ReportingServices.Rendering.RichText
 {
@@ -58,23 +58,36 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			{
 				return string.Empty;
 			}
-			StringBuilder stringBuilder = new StringBuilder();
-			bool flag = true;
-			foreach (char c in value)
+			bool hasTab = false;
+			for (int i = 0; i < value.Length; i++)
 			{
+				char c = value[i];
 				if (c == '\t')
 				{
-					stringBuilder.Append(' ');
-					continue;
+					hasTab = true;
 				}
-				if (flag && IsEastAsianChar(c))
+				else if (!hasEastAsianChars && IsEastAsianChar(c))
 				{
 					hasEastAsianChars = true;
-					flag = false;
 				}
-				stringBuilder.Append(c);
+				if (hasTab && hasEastAsianChars)
+				{
+					break;
+				}
 			}
-			return stringBuilder.ToString();
+			if (!hasTab)
+			{
+				return value;
+			}
+			char[] chars = value.ToCharArray();
+			for (int j = 0; j < chars.Length; j++)
+			{
+				if (chars[j] == '\t')
+				{
+					chars[j] = ' ';
+				}
+			}
+			return new string(chars);
 		}
 
 		internal static int GetEastAsianScriptIDFromText(string text)

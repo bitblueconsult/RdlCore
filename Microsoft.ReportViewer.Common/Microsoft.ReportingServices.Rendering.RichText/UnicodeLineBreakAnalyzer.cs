@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace Microsoft.ReportingServices.Rendering.RichText
 {
@@ -48,18 +48,15 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 	{
 		internal static SCRIPT_LOGATTR[] Analyze(string text)
 		{
-			LineBreakClass[] classes = new LineBreakClass[text.Length];
-			for (int i = 0; i < text.Length; i++)
-			{
-				classes[i] = Classify(text[i]);
-			}
-
 			SCRIPT_LOGATTR[] result = new SCRIPT_LOGATTR[text.Length];
+			LineBreakClass previous = LineBreakClass.AL;
 			for (int i = 0; i < text.Length; i++)
 			{
-				bool isWhiteSpace = classes[i] == LineBreakClass.SP;
-				bool isSoftBreak = i == 0 || CanBreakBefore(classes[i - 1], classes[i]);
+				LineBreakClass current = Classify(text[i]);
+				bool isWhiteSpace = current == LineBreakClass.SP;
+				bool isSoftBreak = i == 0 || CanBreakBefore(previous, current);
 				result[i] = SCRIPT_LOGATTR.FromFlags(isSoftBreak, isWhiteSpace);
+				previous = current;
 			}
 			return result;
 		}

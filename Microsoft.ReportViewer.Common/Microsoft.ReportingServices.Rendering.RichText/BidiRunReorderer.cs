@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Microsoft.ReportingServices.Rendering.RichText
@@ -29,45 +29,68 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			}
 
 			int baseLevel = isRtl(items[0]) ? 1 : 0;
-			int[] levels = new int[items.Count];
-			int maxLevel = baseLevel;
-			int minOddLevel = int.MaxValue;
-			for (int i = 0; i < items.Count; i++)
+			if (baseLevel == 0)
 			{
-				int itemDir = isRtl(items[i]) ? 1 : 0;
-				levels[i] = (itemDir == baseLevel % 2) ? baseLevel : baseLevel + 1;
-				if (levels[i] > maxLevel)
+				bool anyRtl = false;
+				for (int i = 1; i < items.Count; i++)
 				{
-					maxLevel = levels[i];
-				}
-				if (levels[i] % 2 == 1 && levels[i] < minOddLevel)
-				{
-					minOddLevel = levels[i];
-				}
-			}
-
-			if (minOddLevel == int.MaxValue)
-			{
-				return;
-			}
-
-			for (int level = maxLevel; level >= minOddLevel; level--)
-			{
-				int start = -1;
-				for (int i = 0; i <= items.Count; i++)
-				{
-					bool atOrAboveLevel = i < items.Count && levels[i] >= level;
-					if (atOrAboveLevel && start < 0)
+					if (isRtl(items[i]))
 					{
-						start = i;
-					}
-					else if (!atOrAboveLevel && start >= 0)
-					{
-						ReverseRange(items, start, i - 1);
-						ReverseRange(levels, start, i - 1);
-						start = -1;
+						anyRtl = true;
+						break;
 					}
 				}
+				if (!anyRtl)
+				{
+					return;
+				}
+			}
+			int[] levels = System.Buffers.ArrayPool<int>.Shared.Rent(items.Count);
+			try
+			{
+				int maxLevel = baseLevel;
+				int minOddLevel = int.MaxValue;
+				for (int i = 0; i < items.Count; i++)
+				{
+					int itemDir = isRtl(items[i]) ? 1 : 0;
+					levels[i] = (itemDir == baseLevel % 2) ? baseLevel : baseLevel + 1;
+					if (levels[i] > maxLevel)
+					{
+						maxLevel = levels[i];
+					}
+					if (levels[i] % 2 == 1 && levels[i] < minOddLevel)
+					{
+						minOddLevel = levels[i];
+					}
+				}
+
+				if (minOddLevel == int.MaxValue)
+				{
+					return;
+				}
+
+				for (int level = maxLevel; level >= minOddLevel; level--)
+				{
+					int start = -1;
+					for (int i = 0; i <= items.Count; i++)
+					{
+						bool atOrAboveLevel = i < items.Count && levels[i] >= level;
+						if (atOrAboveLevel && start < 0)
+						{
+							start = i;
+						}
+						else if (!atOrAboveLevel && start >= 0)
+						{
+							ReverseRange(items, start, i - 1);
+							ReverseRange(levels, start, i - 1);
+							start = -1;
+						}
+					}
+				}
+			}
+			finally
+			{
+				System.Buffers.ArrayPool<int>.Shared.Return(levels);
 			}
 		}
 

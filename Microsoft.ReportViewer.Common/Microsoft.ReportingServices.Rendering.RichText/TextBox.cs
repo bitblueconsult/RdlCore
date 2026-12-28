@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.RPLProcessing;
+﻿using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -53,14 +53,28 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		{
 			get
 			{
-				StringBuilder stringBuilder = new StringBuilder();
+				int count = 0;
+				int capacity = 0;
 				for (int i = 0; i < m_paragraphs.Count; i++)
 				{
 					Paragraph paragraph = m_paragraphs[i];
 					for (int j = 0; j < paragraph.Runs.Count; j++)
 					{
-						TextRun textRun = paragraph.Runs[j];
-						stringBuilder.Append(textRun.Text);
+						capacity += paragraph.Runs[j].Text.Length;
+						count++;
+					}
+				}
+				if (count == 0)
+				{
+					return string.Empty;
+				}
+				StringBuilder stringBuilder = new StringBuilder(capacity);
+				for (int k = 0; k < m_paragraphs.Count; k++)
+				{
+					Paragraph paragraph2 = m_paragraphs[k];
+					for (int l = 0; l < paragraph2.Runs.Count; l++)
+					{
+						stringBuilder.Append(paragraph2.Runs[l].Text);
 					}
 				}
 				return stringBuilder.ToString();

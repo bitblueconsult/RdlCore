@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace Microsoft.ReportingServices.Rendering.RichText
 {
@@ -9,6 +9,10 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		private int[] m_advances;
 
 		private GOFFSET[] m_gOffsets;
+
+		private int[] m_scaledAdvances;
+
+		private GOFFSET[] m_scaledGOffsets;
 
 		internal ABC ABC;
 
@@ -32,7 +36,12 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		{
 			set
 			{
-				m_scaleFactor = value;
+				if (m_scaleFactor != value)
+				{
+					m_scaleFactor = value;
+					m_scaledAdvances = null;
+					m_scaledGOffsets = null;
+				}
 			}
 		}
 
@@ -44,12 +53,16 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			{
 				if (m_scaleFactor != 1f)
 				{
-					int[] array = new int[m_advances.Length];
-					for (int i = 0; i < m_advances.Length; i++)
+					if (m_scaledAdvances == null)
 					{
-						array[i] = Scale(m_advances[i]);
+						int[] array = new int[m_advances.Length];
+						for (int i = 0; i < m_advances.Length; i++)
+						{
+							array[i] = Scale(m_advances[i]);
+						}
+						m_scaledAdvances = array;
 					}
-					return array;
+					return m_scaledAdvances;
 				}
 				return m_advances;
 			}
@@ -65,14 +78,18 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			{
 				if (m_scaleFactor != 1f)
 				{
-					GOFFSET[] array = new GOFFSET[m_gOffsets.Length];
-					for (int i = 0; i < m_gOffsets.Length; i++)
+					if (m_scaledGOffsets == null)
 					{
-						array[i] = default(GOFFSET);
-						array[i].du = Scale(m_gOffsets[i].du);
-						array[i].dv = Scale(m_gOffsets[i].dv);
+						GOFFSET[] array = new GOFFSET[m_gOffsets.Length];
+						for (int i = 0; i < m_gOffsets.Length; i++)
+						{
+							array[i] = default(GOFFSET);
+							array[i].du = Scale(m_gOffsets[i].du);
+							array[i].dv = Scale(m_gOffsets[i].dv);
+						}
+						m_scaledGOffsets = array;
 					}
-					return array;
+					return m_scaledGOffsets;
 				}
 				return m_gOffsets;
 			}
@@ -120,6 +137,8 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			GlyphScriptShapeData.TrimToGlyphCount();
 			m_advances = new int[GlyphScriptShapeData.GlyphCount];
 			m_gOffsets = new GOFFSET[GlyphScriptShapeData.GlyphCount];
+			m_scaledAdvances = null;
+			m_scaledGOffsets = null;
 			ABC = default(ABC);
 		}
 	}

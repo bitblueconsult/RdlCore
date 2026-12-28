@@ -1,4 +1,4 @@
-using System.Drawing;
+﻿using System.Drawing;
 using Microsoft.ReportingServices.Rendering.RichText;
 using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -267,6 +267,33 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
 
             Assert.IsTrue(height > 0);
             Assert.IsTrue(line.VisualRuns[0].UnderlineHeight > 0, "An underlined run's UnderlineHeight should be computed from real font metrics");
+        }
+
+        [TestMethod]
+        public void GetLogicalWidthsCrossPlatform_RepeatedCalls_ReuseCachedArray()
+        {
+            FontCache fontCache = new FontCache(96f);
+            TextRun run = new TextRun("Hello world", new FakeTextRunProps());
+            run.ShapeAndPlaceCrossPlatform(fontCache);
+
+            int[] first = run.GetLogicalWidthsCrossPlatform(run.GlyphData);
+            int[] second = run.GetLogicalWidthsCrossPlatform(run.GlyphData);
+
+            Assert.AreSame(first, second, "Repeated logical-width calls for the same shaped run should reuse the cached array");
+        }
+
+        [TestMethod]
+        public void FontCache_ReusesRunKeyStringForIdenticalStyles()
+        {
+            var firstProps = new FakeTextRunProps();
+            var secondProps = new FakeTextRunProps();
+            using var fontCache = new FontCache(96f);
+
+            fontCache.GetFontCrossPlatform(firstProps);
+            fontCache.GetFontCrossPlatform(secondProps);
+
+            Assert.IsNotNull(firstProps.FontKey);
+            Assert.AreSame(firstProps.FontKey, secondProps.FontKey, "Identical run styles should reuse the cached font-key string");
         }
     }
 }

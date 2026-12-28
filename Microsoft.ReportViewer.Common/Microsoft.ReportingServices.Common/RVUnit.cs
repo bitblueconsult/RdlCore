@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Threading;
@@ -67,7 +67,7 @@ namespace Microsoft.ReportingServices.Common
 			{
 				culture = CultureInfo.CurrentCulture;
 			}
-			string text = value.Trim().ToLower(culture);
+			ReadOnlySpan<char> text = value.AsSpan().Trim();
 			int length = text.Length;
 			int num = -1;
 			for (int i = 0; i < length; i++)
@@ -85,7 +85,7 @@ namespace Microsoft.ReportingServices.Common
 			}
 			if (num < length - 1)
 			{
-				m_type = GetTypeFromString(text.Substring(num + 1).Trim());
+				m_type = GetTypeFromSpan(text.Slice(num + 1).Trim());
 			}
 			else
 			{
@@ -95,25 +95,11 @@ namespace Microsoft.ReportingServices.Common
 				}
 				m_type = defaultType;
 			}
-			string text2 = text.Substring(0, num + 1);
-			try
+			if (!float.TryParse(text.Slice(0, num + 1), NumberStyles.Float | NumberStyles.AllowThousands, culture, out float parsed))
 			{
-				TypeConverter typeConverter = new SingleConverter();
-				m_value = (float)typeConverter.ConvertFromString(null, culture, text2);
-			}
-			catch (Exception ex)
-			{
-				Exception ex2 = FindStoppingException(ex);
-				if (ex2 == ex)
-				{
-					throw;
-				}
-				if (ex2 != null)
-				{
-					throw ex2;
-				}
 				throw new FormatException();
 			}
+			m_value = parsed;
 		}
 
 		private static Exception FindStoppingException(Exception e)
@@ -159,23 +145,32 @@ namespace Microsoft.ReportingServices.Common
 		{
 			if (value != null && value.Length > 0)
 			{
-				if (value.Equals("pt"))
+				return GetTypeFromSpan(value.AsSpan());
+			}
+			return DefaultType;
+		}
+
+		private static RVUnitType GetTypeFromSpan(ReadOnlySpan<char> value)
+		{
+			if (value.Length > 0)
+			{
+				if (value.Equals("pt", StringComparison.OrdinalIgnoreCase))
 				{
 					return RVUnitType.Point;
 				}
-				if (value.Equals("pc"))
+				if (value.Equals("pc", StringComparison.OrdinalIgnoreCase))
 				{
 					return RVUnitType.Pica;
 				}
-				if (value.Equals("in"))
+				if (value.Equals("in", StringComparison.OrdinalIgnoreCase))
 				{
 					return RVUnitType.Inch;
 				}
-				if (value.Equals("mm"))
+				if (value.Equals("mm", StringComparison.OrdinalIgnoreCase))
 				{
 					return RVUnitType.Mm;
 				}
-				if (value.Equals("cm"))
+				if (value.Equals("cm", StringComparison.OrdinalIgnoreCase))
 				{
 					return RVUnitType.Cm;
 				}

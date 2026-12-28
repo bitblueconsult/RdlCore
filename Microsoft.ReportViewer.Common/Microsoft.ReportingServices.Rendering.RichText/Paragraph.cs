@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.RPLProcessing;
+﻿using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -508,6 +508,13 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 				m_lastCharIndexInRun = 0;
 				m_lastRunIndex = 0;
 				return null;
+			}
+			TextRun firstRun = m_runs[m_lastRunIndex];
+			if (m_lastCharIndexInRun == 0 && firstRun.Text.Length <= 21845
+				&& (m_lastRunIndex + 1 >= m_runs.Count || firstRun.IsPlaceholderTextRun || m_runs[m_lastRunIndex + 1].IsPlaceholderTextRun))
+			{
+				m_lastRunIndex++;
+				return firstRun.Text;
 			}
 			StringBuilder stringBuilder = new StringBuilder();
 			bool flag = true;

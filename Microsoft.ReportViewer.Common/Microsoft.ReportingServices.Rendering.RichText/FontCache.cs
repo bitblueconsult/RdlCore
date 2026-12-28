@@ -1,6 +1,7 @@
-using Microsoft.ReportingServices.Rendering.RPLProcessing;
+﻿using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using SkiaSharp;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -17,6 +18,14 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		internal static Dictionary<int, int> ScriptFontMapping = PopulateScriptFontMapping();
 
 		private Dictionary<string, CachedFont> m_fontDict;
+
+		private readonly Dictionary<RunKey, string> m_runKeyCache = new Dictionary<RunKey, string>();
+
+		private readonly Dictionary<FullKey, string> m_fullKeyCache = new Dictionary<FullKey, string>();
+
+		private readonly record struct RunKey(string FontFamily, float FontSize, bool Bold, bool Italic, RPLFormat.TextDecorations Decoration, bool UseEmSquare);
+
+		private readonly record struct FullKey(string RunKey, int Charset, bool VerticalFont, string FontFamily, float? FontSize, RPLFormat.WritingModes WritingMode);
 
 		private readonly float m_dpi;
 
@@ -309,58 +318,115 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 
 		private string GetKey(string runKey, int charset, bool verticalFont, string fontFamily, float? fontSize)
 		{
-			StringBuilder stringBuilder = new StringBuilder(runKey);
-			stringBuilder.Append(fontFamily);
-			if (fontSize.HasValue)
+			FullKey cacheKey = new FullKey(runKey, charset, verticalFont, fontFamily, fontSize, m_writingMode);
+			if (m_fullKeyCache.TryGetValue(cacheKey, out string cached))
 			{
-				stringBuilder.Append(fontSize.Value.ToString(CultureInfo.InvariantCulture));
+				return cached;
 			}
-			switch (m_writingMode)
+			int maxLength = runKey.Length + (fontFamily?.Length ?? 0) + 32;
+			char[] rented = null;
+			Span<char> buffer = maxLength <= 256 ? stackalloc char[256] : (rented = ArrayPool<char>.Shared.Rent(maxLength));
+			try
 			{
-			case RPLFormat.WritingModes.Horizontal:
-				stringBuilder.Append('h');
-				break;
-			case RPLFormat.WritingModes.Vertical:
-				stringBuilder.Append('v');
-				break;
-			case RPLFormat.WritingModes.Rotate270:
-				stringBuilder.Append('r');
-				break;
+				int position = 0;
+				runKey.AsSpan().CopyTo(buffer);
+				position += runKey.Length;
+				if (!string.IsNullOrEmpty(fontFamily))
+				{
+					fontFamily.AsSpan().CopyTo(buffer.Slice(position));
+					position += fontFamily.Length;
+				}
+				if (fontSize.HasValue && fontSize.Value.TryFormat(buffer.Slice(position), out int sizeWritten, "G", CultureInfo.InvariantCulture))
+				{
+					position += sizeWritten;
+				}
+				switch (m_writingMode)
+				{
+				case RPLFormat.WritingModes.Horizontal:
+					buffer[position++] = 'h';
+					break;
+				case RPLFormat.WritingModes.Vertical:
+					buffer[position++] = 'v';
+					break;
+				case RPLFormat.WritingModes.Rotate270:
+					buffer[position++] = 'r';
+					break;
+				}
+				if (charset.TryFormat(buffer.Slice(position), out int charsetWritten, "G", CultureInfo.InvariantCulture))
+				{
+					position += charsetWritten;
+				}
+				buffer[position++] = verticalFont ? 't' : 'f';
+				string result = new string(buffer.Slice(0, position));
+				m_fullKeyCache[cacheKey] = result;
+				return result;
 			}
-			stringBuilder.Append(charset);
-			stringBuilder.Append(verticalFont ? 't' : 'f');
-			return stringBuilder.ToString();
+			finally
+			{
+				if (rented != null)
+				{
+					ArrayPool<char>.Shared.Return(rented);
+				}
+			}
 		}
 
 		private string GetKey(ITextRunProps textRunProps, out string fontFamily, out float fontSize)
 		{
 			fontSize = textRunProps.FontSize * m_dpi / 72f;
 			fontFamily = textRunProps.FontFamily;
-			StringBuilder stringBuilder = new StringBuilder(fontFamily);
-			stringBuilder.Append(fontSize.ToString(CultureInfo.InvariantCulture));
-			stringBuilder.Append(textRunProps.Bold ? 'b' : 'n');
-			stringBuilder.Append(textRunProps.Italic ? 'i' : 'n');
 			RPLFormat.TextDecorations textDecoration = textRunProps.TextDecoration;
-			if (UseEmSquare && textDecoration == RPLFormat.TextDecorations.Underline)
+			RunKey cacheKey = new RunKey(fontFamily, fontSize, textRunProps.Bold, textRunProps.Italic, textDecoration, UseEmSquare);
+			if (m_runKeyCache.TryGetValue(cacheKey, out string cached))
 			{
-				stringBuilder.Append('u');
+				return cached;
 			}
-			else
+			int maxLength = (fontFamily?.Length ?? 0) + 24;
+			char[] rented = null;
+			Span<char> buffer = maxLength <= 128 ? stackalloc char[128] : (rented = ArrayPool<char>.Shared.Rent(maxLength));
+			try
 			{
-				switch (textDecoration)
+				int position = 0;
+				if (!string.IsNullOrEmpty(fontFamily))
 				{
-				case RPLFormat.TextDecorations.Overline:
-					stringBuilder.Append('o');
-					break;
-				case RPLFormat.TextDecorations.LineThrough:
-					stringBuilder.Append('s');
-					break;
-				default:
-					stringBuilder.Append('n');
-					break;
+					fontFamily.AsSpan().CopyTo(buffer);
+					position += fontFamily.Length;
+				}
+				if (fontSize.TryFormat(buffer.Slice(position), out int sizeWritten, "G", CultureInfo.InvariantCulture))
+				{
+					position += sizeWritten;
+				}
+				buffer[position++] = textRunProps.Bold ? 'b' : 'n';
+				buffer[position++] = textRunProps.Italic ? 'i' : 'n';
+				if (UseEmSquare && textDecoration == RPLFormat.TextDecorations.Underline)
+				{
+					buffer[position++] = 'u';
+				}
+				else
+				{
+					switch (textDecoration)
+					{
+					case RPLFormat.TextDecorations.Overline:
+						buffer[position++] = 'o';
+						break;
+					case RPLFormat.TextDecorations.LineThrough:
+						buffer[position++] = 's';
+						break;
+					default:
+						buffer[position++] = 'n';
+						break;
+					}
+				}
+				string result = new string(buffer.Slice(0, position));
+				m_runKeyCache[cacheKey] = result;
+				return result;
+			}
+			finally
+			{
+				if (rented != null)
+				{
+					ArrayPool<char>.Shared.Return(rented);
 				}
 			}
-			return stringBuilder.ToString();
 		}
 
 		internal void SelectFontObject(Win32DCSafeHandle hdc, Win32ObjectSafeHandle hFont)

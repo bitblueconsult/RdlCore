@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 
@@ -13,6 +13,10 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		protected ITextRunProps m_textRunProps;
 
 		protected GlyphData m_cachedGlyphData;
+
+		private int[] m_cachedLogicalWidths;
+
+		private GlyphData m_cachedLogicalWidthsSource;
 
 		protected CachedFont m_cachedFont;
 
@@ -321,6 +325,10 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		/// </summary>
 		internal int[] GetLogicalWidthsCrossPlatform(GlyphData glyphData)
 		{
+			if (m_cachedLogicalWidths != null && ReferenceEquals(m_cachedLogicalWidthsSource, glyphData))
+			{
+				return m_cachedLogicalWidths;
+			}
 			int[] result = new int[m_text.Length];
 			if (m_text.Length == 0)
 			{
@@ -354,6 +362,8 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 					result[j] = glyphData.Scale(result[j]);
 				}
 			}
+			m_cachedLogicalWidths = result;
+			m_cachedLogicalWidthsSource = glyphData;
 			return result;
 		}
 
@@ -364,6 +374,8 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			Array.Copy(ScriptLogAttr, 0, array, 0, array.Length);
 			ScriptLogAttr = array;
 			m_cachedGlyphData = null;
+			m_cachedLogicalWidths = null;
+			m_cachedLogicalWidthsSource = null;
 		}
 
 		internal CachedFont GetCachedFont(Win32DCSafeHandle hdc, FontCache fontCache)

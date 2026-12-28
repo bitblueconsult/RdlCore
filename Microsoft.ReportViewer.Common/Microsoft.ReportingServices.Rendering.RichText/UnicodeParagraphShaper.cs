@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace Microsoft.ReportingServices.Rendering.RichText
 {
@@ -69,9 +69,18 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 
 			foreach (TextItem item in items)
 			{
-				string itemText = text.Substring(item.CharPos, item.Length);
-				SCRIPT_LOGATTR[] itemLogAttr = new SCRIPT_LOGATTR[item.Length];
-				System.Array.Copy(lineBreakAttrs, item.CharPos, itemLogAttr, 0, item.Length);
+				bool isWholeText = item.CharPos == 0 && item.Length == text.Length;
+				string itemText = isWholeText ? text : text.Substring(item.CharPos, item.Length);
+				SCRIPT_LOGATTR[] itemLogAttr;
+				if (isWholeText)
+				{
+					itemLogAttr = lineBreakAttrs;
+				}
+				else
+				{
+					itemLogAttr = new SCRIPT_LOGATTR[item.Length];
+					System.Array.Copy(lineBreakAttrs, item.CharPos, itemLogAttr, 0, item.Length);
+				}
 
 				GlyphData glyphData = HarfBuzzTextShaper.Shape(itemText, font);
 

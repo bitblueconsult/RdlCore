@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.RPLProcessing;
+﻿using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -38,10 +38,20 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 				{
 					return null;
 				}
-				StringBuilder stringBuilder = new StringBuilder();
-				for (int i = 0; i < m_visualRuns.Count; i++)
+				int count = m_visualRuns.Count;
+				if (count == 1)
 				{
-					stringBuilder.Append(m_visualRuns[i].Text);
+					return m_visualRuns[0].Text;
+				}
+				int capacity = 0;
+				for (int i = 0; i < count; i++)
+				{
+					capacity += m_visualRuns[i].Text.Length;
+				}
+				StringBuilder stringBuilder = new StringBuilder(capacity);
+				for (int j = 0; j < count; j++)
+				{
+					stringBuilder.Append(m_visualRuns[j].Text);
 				}
 				return stringBuilder.ToString();
 			}
