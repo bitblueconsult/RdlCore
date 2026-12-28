@@ -1267,7 +1267,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					BendingText bendingText = new BendingText();
 					if (pathPoints.Length > 1)
 					{
-						graphicsPath = g.ResourceFactory.WrapPath(bendingText.CreatePath(Font, pathPoints, text, 0, labelOffset));
+						graphicsPath = bendingText.CreatePath(g, g.ResourceFactory.WrapFont(Font), pathPoints, text, 0, labelOffset);
 						cachedLabelPaths[longestVisibleSegmentIndex] = graphicsPath;
 					}
 				}
@@ -1277,7 +1277,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				}
 				if (TextShadowOffset != 0)
 				{
-					using (IBrush brush = g.ResourceFactory.WrapBrush(g.GetShadowBrush()))
+					using (IBrush brush = g.GetShadowBrush())
 					{
 						graphicsPath.Transform(Matrix3x2.CreateTranslation(TextShadowOffset, TextShadowOffset));
 						g.FillPath(brush, graphicsPath);
@@ -1427,17 +1427,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			return (float)Math.Sqrt(num * num + num2 * num2);
 		}
 
-		internal static Brush GetBackBrush(MapGraphics g, GraphicsPath path, RectangleF pathBounds, Color fillColor, Color secondaryColor, GradientType gradientType, MapHatchStyle hatchStyle)
+		internal static IBrush GetBackBrush(MapGraphics g, IGraphicsPath path, RectangleF pathBounds, Color fillColor, Color secondaryColor, GradientType gradientType, MapHatchStyle hatchStyle)
 		{
 			if (hatchStyle != 0)
 			{
-				return MapGraphics.GetHatchBrush(hatchStyle, fillColor, secondaryColor);
+				return g.GetHatchBrush(hatchStyle, fillColor, secondaryColor);
 			}
 			if (gradientType != 0)
 			{
 				return g.GetGradientBrush(pathBounds, fillColor, secondaryColor, gradientType);
 			}
-			return new SolidBrush(fillColor);
+			return g.ResourceFactory.CreateSolidBrush(fillColor);
 		}
 
 		internal Pen GetBorderPen()
@@ -1449,30 +1449,45 @@ namespace Microsoft.Reporting.Map.WebForms
 			return pen;
 		}
 
-		internal static Pen GetColorPen(Color color, float width, float borderWidth)
+		internal IPen GetBorderPenResource(MapGraphics g)
+		{
+			IPen pen = g.ResourceFactory.CreatePen(ApplyLayerTransparency(BorderColorInt), WidthInt + (float)(BorderWidthInt * 2));
+			pen.Alignment = PenAlignment.Center;
+			pen.StartCap = LineCap.Round;
+			pen.EndCap = LineCap.Round;
+			pen.DashCap = DashCap.Round;
+			pen.LineJoin = LineJoin.Round;
+			return pen;
+		}
+
+		internal static IPen GetColorPen(MapGraphics g, Color color, float width, float borderWidth)
 		{
 			if (width + borderWidth * 2f == 0f)
 			{
 				return null;
 			}
-			Pen pen = new Pen(color, width + borderWidth * 2f);
+			IPen pen = g.ResourceFactory.CreatePen(color, width + borderWidth * 2f);
 			pen.Alignment = PenAlignment.Center;
-			pen.SetLineCap(LineCap.Round, LineCap.Round, DashCap.Round);
+			pen.StartCap = LineCap.Round;
+			pen.EndCap = LineCap.Round;
+			pen.DashCap = DashCap.Round;
 			pen.LineJoin = LineJoin.Round;
 			return pen;
 		}
 
-		internal static Pen GetFillPen(MapGraphics g, GraphicsPath path, RectangleF pathBounds, float width, MapDashStyle lineStyle, Color fillColor, Color secondaryColor, GradientType gradientType, MapHatchStyle hatchStyle)
+		internal static IPen GetFillPen(MapGraphics g, IGraphicsPath path, RectangleF pathBounds, float width, MapDashStyle lineStyle, Color fillColor, Color secondaryColor, GradientType gradientType, MapHatchStyle hatchStyle)
 		{
 			if (width == 0f)
 			{
 				return null;
 			}
-			Pen pen = new Pen(GetBackBrush(g, path, pathBounds, fillColor, secondaryColor, gradientType, hatchStyle));
+			IPen pen = g.ResourceFactory.CreatePen(GetBackBrush(g, path, pathBounds, fillColor, secondaryColor, gradientType, hatchStyle), width);
 			pen.Width = width;
 			pen.DashStyle = MapGraphics.GetPenStyle(lineStyle);
 			pen.Alignment = PenAlignment.Center;
-			pen.SetLineCap(LineCap.Round, LineCap.Round, DashCap.Round);
+			pen.StartCap = LineCap.Round;
+			pen.EndCap = LineCap.Round;
+			pen.DashCap = DashCap.Round;
 			pen.LineJoin = LineJoin.Round;
 			return pen;
 		}
@@ -1544,17 +1559,14 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					continue;
 				}
-				using (Pen nativePen = GetColorPen(g.GetShadowColor(), WidthInt, BorderWidthInt))
+				using (IPen pen = GetColorPen(g, g.GetShadowColor(), WidthInt, BorderWidthInt))
 				{
-					if (nativePen != null)
+					if (pen != null)
 					{
-						using (IPen pen = g.ResourceFactory.WrapPen(nativePen))
-						{
-							int shadowOffsetInt = ShadowOffsetInt;
-							graphicsPath.Transform(Matrix3x2.CreateTranslation(shadowOffsetInt, shadowOffsetInt));
-							g.DrawPath(pen, graphicsPath);
-							graphicsPath.Transform(Matrix3x2.CreateTranslation(-shadowOffsetInt, -shadowOffsetInt));
-						}
+						int shadowOffsetInt = ShadowOffsetInt;
+						graphicsPath.Transform(Matrix3x2.CreateTranslation(shadowOffsetInt, shadowOffsetInt));
+						g.DrawPath(pen, graphicsPath);
+						graphicsPath.Transform(Matrix3x2.CreateTranslation(-shadowOffsetInt, -shadowOffsetInt));
 					}
 				}
 			}
@@ -1576,14 +1588,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						continue;
 					}
-					using (Pen nativePen = GetBorderPen())
+					using (IPen pen = GetBorderPenResource(g))
 					{
-						if (nativePen != null && BorderWidthInt != 0 && BorderColorInt.A != 0)
+						if (pen != null && BorderWidthInt != 0 && BorderColorInt.A != 0)
 						{
-							using (IPen pen = g.ResourceFactory.WrapPen(nativePen))
-							{
-								g.DrawPath(pen, graphicsPath);
-							}
+							g.DrawPath(pen, graphicsPath);
 						}
 					}
 				}
@@ -1611,18 +1620,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						continue;
 					}
-					using (Pen nativePen = GetFillPen(g, null, cachedUnionRectangle, WidthInt, LineStyle, ApplyLayerTransparency(ColorInt), ApplyLayerTransparency(SecondaryColorInt), GradientTypeInt, HatchStyleInt))
+					using (IPen pen = GetFillPen(g, null, cachedUnionRectangle, WidthInt, LineStyle, ApplyLayerTransparency(ColorInt), ApplyLayerTransparency(SecondaryColorInt), GradientTypeInt, HatchStyleInt))
 					{
-						if (nativePen != null)
+						if (pen != null)
 						{
-							using (IPen pen = g.ResourceFactory.WrapPen(nativePen))
-							{
-								g.DrawPath(pen, graphicsPath);
-							}
-							if (nativePen.Brush != null)
-							{
-								nativePen.Brush.Dispose();
-							}
+							g.DrawPath(pen, graphicsPath);
 						}
 					}
 				}

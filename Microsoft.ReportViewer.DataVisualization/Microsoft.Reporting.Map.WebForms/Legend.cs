@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
 using System.ComponentModel;
 using System.ComponentModel.Design.Serialization;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 using System.Globalization;
 
 namespace Microsoft.Reporting.Map.WebForms
@@ -1011,8 +1013,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (IsVisible())
 			{
-				singleWCharacterSize = g.MeasureStringAbs("W", Font);
-				Size size2 = g.MeasureStringAbs("WW", Font);
+				singleWCharacterSize = g.MeasureStringAbs("W", g.ResourceFactory.WrapFont(Font));
+				Size size2 = g.MeasureStringAbs("WW", g.ResourceFactory.WrapFont(Font));
 				singleWCharacterSize.Width = size2.Width - singleWCharacterSize.Width;
 				FillLegendItemsCollection(singleWCharacterSize);
 				if (legendItems.Count > 0)
@@ -1394,8 +1396,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			int maximumNumberOfRows = GetMaximumNumberOfRows(numberOfRowsPerColumn);
 			int[,,] array = new int[numberOfColumns, maximumNumberOfRows, num];
 			cellHeights = new int[numberOfColumns, maximumNumberOfRows];
-			singleWCharacterSize = graph.MeasureStringAbs("W", (autofitFont == null) ? Font : autofitFont);
-			Size size = graph.MeasureStringAbs("WW", (autofitFont == null) ? Font : autofitFont);
+				singleWCharacterSize = graph.MeasureStringAbs("W", graph.ResourceFactory.WrapFont((autofitFont == null) ? Font : autofitFont));
+				Size size = graph.MeasureStringAbs("WW", graph.ResourceFactory.WrapFont((autofitFont == null) ? Font : autofitFont));
 			singleWCharacterSize.Width = size.Width - singleWCharacterSize.Width;
 			int num2 = 0;
 			int num3 = 0;
@@ -1494,7 +1496,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						continue;
 					}
-					Size size3 = graph.MeasureStringAbs(legendCellColumn2.HeaderText + "I", legendCellColumn2.HeaderFont);
+					Size size3 = graph.MeasureStringAbs(legendCellColumn2.HeaderText + "I", graph.ResourceFactory.WrapFont(legendCellColumn2.HeaderFont));
 					if (size3.Width > subColumnSizes[num2, l])
 					{
 						subColumnSizes[num2, l] = size3.Width;
@@ -1650,8 +1652,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			numberOfCells = -1;
 			numberOfLegendItemsToProcess = -1;
 			RectangleF relative = new RectangleF(0f, 0f, 100f, 100f);
-			singleWCharacterSize = g.MeasureStringAbs("W", Font);
-			Size size = g.MeasureStringAbs("WW", Font);
+				singleWCharacterSize = g.MeasureStringAbs("W", g.ResourceFactory.WrapFont(Font));
+				Size size = g.MeasureStringAbs("WW", g.ResourceFactory.WrapFont(Font));
 			singleWCharacterSize.Width = size.Width - singleWCharacterSize.Width;
 			FillLegendItemsCollection(singleWCharacterSize);
 			foreach (LegendItem legendItem3 in legendItems)
@@ -1757,7 +1759,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(Title))
 			{
 				titleMaxSize.Width -= GetBorderSize() * 2 + offset.Width;
-				result = chartGraph.MeasureStringAbs(Title.Replace("\\n", "\n"), TitleFont, titleMaxSize, new StringFormat());
+				result = chartGraph.MeasureStringAbs(Title.Replace("\\n", "\n"), chartGraph.ResourceFactory.WrapFont(TitleFont), titleMaxSize, chartGraph.ResourceFactory.CreateTextFormat());
 				result.Height += offset.Height;
 				result.Width += offset.Width;
 				result.Height += GetSeparatorSize(chartGraph, TitleSeparator).Height;
@@ -1770,7 +1772,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			Size result = System.Drawing.Size.Empty;
 			if (!string.IsNullOrEmpty(legendColumn.HeaderText))
 			{
-				result = chartGraph.MeasureStringAbs(legendColumn.HeaderText.Replace("\\n", "\n") + "I", legendColumn.HeaderFont);
+				result = chartGraph.MeasureStringAbs(legendColumn.HeaderText.Replace("\\n", "\n") + "I", chartGraph.ResourceFactory.WrapFont(legendColumn.HeaderFont));
 				result.Height += offset.Height;
 				result.Width += offset.Width;
 				result.Height += GetSeparatorSize(chartGraph, HeaderSeparator).Height;
@@ -1885,14 +1887,14 @@ namespace Microsoft.Reporting.Map.WebForms
 						r.Intersect(rect);
 						g.FillRectangleRel(g.GetRelativeRectangle(r), legendCellColumn.HeaderBackColor, MapHatchStyle.None, string.Empty, MapImageWrapMode.Tile, Color.Empty, MapImageAlign.Center, GradientType.None, Color.Empty, Color.Empty, 0, MapDashStyle.None, Color.Empty, 0, PenAlignment.Inset);
 					}
-					using (SolidBrush brush = new SolidBrush(legendCellColumn.HeaderColor))
+					using (IBrush brush = g.ResourceFactory.CreateSolidBrush(legendCellColumn.HeaderColor))
 					{
-						StringFormat stringFormat = new StringFormat();
+						ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 						stringFormat.Alignment = legendCellColumn.HeaderTextAlignment;
 						stringFormat.LineAlignment = StringAlignment.Center;
 						stringFormat.FormatFlags = StringFormatFlags.LineLimit;
 						stringFormat.Trimming = StringTrimming.EllipsisCharacter;
-						g.DrawStringRel(legendCellColumn.HeaderText, legendCellColumn.HeaderFont, brush, g.GetRelativeRectangle(rectangle), stringFormat);
+						g.DrawStringRel(legendCellColumn.HeaderText, g.ResourceFactory.WrapFont(legendCellColumn.HeaderFont), brush, g.GetRelativeRectangle(rectangle), stringFormat);
 					}
 				}
 				Rectangle position = headerPosition;
@@ -1929,9 +1931,9 @@ namespace Microsoft.Reporting.Map.WebForms
 					r.Intersect(rect);
 					g.FillRectangleRel(g.GetRelativeRectangle(r), TitleBackColor, MapHatchStyle.None, string.Empty, MapImageWrapMode.Tile, Color.Empty, MapImageAlign.Center, GradientType.None, Color.Empty, Color.Empty, 0, MapDashStyle.None, Color.Empty, 0, PenAlignment.Inset);
 				}
-				using (SolidBrush brush = new SolidBrush(TitleColor))
+				using (IBrush brush = g.ResourceFactory.CreateSolidBrush(TitleColor))
 				{
-					StringFormat stringFormat = new StringFormat();
+					ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 					stringFormat.Alignment = TitleAlignment;
 					Rectangle r2 = titlePosition;
 					r2.Y += offset.Height;
@@ -1939,7 +1941,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					r2.X += GetBorderSize();
 					r2.Width -= GetBorderSize() * 2 + offset.Width;
 					r2.Intersect(rect);
-					g.DrawStringRel(Title.Replace("\\n", "\n"), TitleFont, brush, g.GetRelativeRectangle(r2), stringFormat);
+					g.DrawStringRel(Title.Replace("\\n", "\n"), g.ResourceFactory.WrapFont(TitleFont), brush, g.GetRelativeRectangle(r2), stringFormat);
 				}
 				Rectangle position = titlePosition;
 				if (TitleSeparator == LegendSeparatorType.Line || TitleSeparator == LegendSeparatorType.DoubleLine)

@@ -969,11 +969,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			MapHatchStyle hatchStyle = swatchColor.HatchStyle;
 			if (hatchStyle != 0)
 			{
-				return g.ResourceFactory.WrapBrush(MapGraphics.GetHatchBrush(hatchStyle, color, secondaryColor));
+				return g.GetHatchBrush(hatchStyle, color, secondaryColor);
 			}
 			if (gradientType != 0)
 			{
-				return g.ResourceFactory.WrapBrush(g.GetGradientBrush(colorBoxBoundsAbs, color, secondaryColor, gradientType));
+				return g.GetGradientBrush(colorBoxBoundsAbs, color, secondaryColor, gradientType);
 			}
 			return g.ResourceFactory.CreateSolidBrush(color);
 		}

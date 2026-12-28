@@ -4,6 +4,8 @@ using System.Drawing;
 using System.Drawing.Design;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Numerics;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -571,7 +573,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				g.EndHotRegion();
 				return;
 			}
-			Pen pen = new Pen(BorderColor, BorderWidth);
+			using IPen pen = g.ResourceFactory.CreatePen(BorderColor, BorderWidth);
 			pen.DashStyle = MapGraphics.GetPenStyle(BorderStyle);
 			if (pen.DashStyle != 0)
 			{
@@ -596,7 +598,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (markerStyleAttrib.path != null)
 			{
-				Common.MapCore.HotRegionList.SetHotRegion(g, this, markerStyleAttrib.path);
+				Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(markerStyleAttrib.path));
 			}
 			g.EndHotRegion();
 		}
@@ -627,27 +629,23 @@ namespace Microsoft.Reporting.Map.WebForms
 			PointF pointF = Point.Empty;
 			pointF = ((GetGauge().GetOrientation() != 0) ? g.GetAbsolutePoint(new PointF(num3, positionFromValue)) : g.GetAbsolutePoint(new PointF(positionFromValue, num3)));
 			Rectangle rectangle = new Rectangle((int)(pointF.X - (float)point.X * num) + 1, (int)(pointF.Y - (float)point.Y * num2) + 1, (int)((float)image.Width * num) + 1, (int)((float)image.Height * num2) + 1);
-			ImageAttributes imageAttributes = new ImageAttributes();
+			IChartImage chartImage = g.ResourceFactory.WrapImage(image);
+			using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTransColor != Color.Empty)
 			{
-				imageAttributes.SetColorKey(ImageTransColor, ImageTransColor, ColorAdjustType.Default);
+				imageAttributes.SetTransparentColor(ImageTransColor);
 			}
 			if (drawShadow)
 			{
-				ColorMatrix colorMatrix = new ColorMatrix();
-				colorMatrix.Matrix00 = 0f;
-				colorMatrix.Matrix11 = 0f;
-				colorMatrix.Matrix22 = 0f;
-				colorMatrix.Matrix33 = Common.MapCore.ShadowIntensity / 100f;
-				imageAttributes.SetColorMatrix(colorMatrix);
+				imageAttributes.SetChannelScale(0f, 0f, 0f, Common.MapCore.ShadowIntensity / 100f);
 			}
-			g.DrawImage(image, rectangle, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+			g.DrawImage(chartImage, rectangle, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			if (!drawShadow)
 			{
-				using (GraphicsPath graphicsPath = new GraphicsPath())
+				using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 				{
 					graphicsPath.AddRectangle(rectangle);
-					Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
+					Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
 				}
 			}
 		}
@@ -673,11 +671,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (num > 0f)
 			{
-				using (Matrix matrix = new Matrix())
-				{
-					matrix.Rotate(num);
-					markerStyleAttrib.path.Transform(matrix);
-				}
+				markerStyleAttrib.path.Transform(Matrix3x2.CreateRotation(num * (float)(Math.PI / 180.0)));
 			}
 			float num2 = CalculateMarkerDistance();
 			LinearScale scale = GetScale();
@@ -685,12 +679,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			PointF pointF = Point.Empty;
 			pointF = ((GetGauge().GetOrientation() != 0) ? g.GetAbsolutePoint(new PointF(num2, positionFromValue)) : g.GetAbsolutePoint(new PointF(positionFromValue, num2)));
 			markerStyleAttrib.brush = g.GetMarkerBrush(markerStyleAttrib.path, MarkerStyle, pointF, 0f, FillColor, FillGradientType, FillSecondaryColor, FillHatchStyle);
-			using (Matrix matrix2 = new Matrix())
-			{
-				matrix2.Translate(pointF.X, pointF.Y, MatrixOrder.Append);
-				markerStyleAttrib.path.Transform(matrix2);
-				return markerStyleAttrib;
-			}
+			markerStyleAttrib.path.Transform(Matrix3x2.CreateTranslation(pointF.X, pointF.Y));
+			return markerStyleAttrib;
 		}
 
 		internal float CalculateMarkerDistance()
@@ -706,13 +696,13 @@ namespace Microsoft.Reporting.Map.WebForms
 			return GetScale().Position + GetScale().Width / 2f + DistanceFromScale + MarkerLength / 2f;
 		}
 
-		internal GraphicsPath GetPointerPath(MapGraphics g)
+		internal IGraphicsPath GetPointerPath(MapGraphics g)
 		{
 			if (!Visible)
 			{
 				return null;
 			}
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 			LinearScale scale = GetScale();
 			scale.GetPositionFromValue(scale.GetValueLimit(Position));
 			if (Type == LinearPointerType.Marker)
@@ -726,7 +716,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return graphicsPath;
 		}
 
-		internal GraphicsPath GetShadowPath(MapGraphics g)
+		internal IGraphicsPath GetShadowPath(MapGraphics g)
 		{
 			if (ShadowOffset == 0f || GetScale() == null)
 			{
@@ -736,17 +726,13 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				DrawImage(g, drawShadow: true);
 			}
-			GraphicsPath pointerPath = GetPointerPath(g);
+			IGraphicsPath pointerPath = GetPointerPath(g);
 			if (pointerPath == null || pointerPath.PointCount == 0)
 			{
 				return null;
 			}
-			using (Matrix matrix = new Matrix())
-			{
-				matrix.Translate(ShadowOffset, ShadowOffset);
-				pointerPath.Transform(matrix);
-				return pointerPath;
-			}
+			pointerPath.Transform(Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset));
+			return pointerPath;
 		}
 
 		public ZoomPanel GetGauge()

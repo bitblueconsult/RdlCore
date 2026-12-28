@@ -112,6 +112,8 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Gdi
 
 		public bool IsVisible(PointF point) => NativePath.IsVisible(point);
 
+		public bool IsOutlineVisible(PointF point, IPen pen) => NativePath.IsOutlineVisible(point, ((GdiPen)pen).NativePen);
+
 		public void Reset() => NativePath.Reset();
 
 		public void Dispose() => NativePath.Dispose();

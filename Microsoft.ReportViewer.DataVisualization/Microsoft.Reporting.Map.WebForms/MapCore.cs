@@ -16,6 +16,7 @@ using System.Net.Cache;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -3254,7 +3255,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			if (!IsLocaleAllowedToAccessBing())
 			{
-				RenderTileImageError(g.Graphics, SR.Map_BackgroundNotAvailable, Rectangle.Round(clipRect));
+				RenderTileImageError(g, SR.Map_BackgroundNotAvailable, Rectangle.Round(clipRect));
 				return;
 			}
 			if (!layer.IsVirtualEarthServiceQueried())
@@ -3278,7 +3279,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				return;
 			}
 			GraphicsState gstate = g.Save();
-			using (GraphicsPath graphicsPath = new GraphicsPath())
+			using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 			{
 				graphicsPath.AddRectangle(clipRect);
 				g.SetClip(graphicsPath, CombineMode.Replace);
@@ -3408,7 +3409,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						{
 							Rectangle rect3 = new Rectangle(n * num5, m * num5, num5, num5);
 							rect3.Offset((int)num12, (int)num13);
-							RenderTileImageError(g.Graphics, imageCustomProperty, rect3);
+							RenderTileImageError(g, imageCustomProperty, rect3);
 						}
 					}
 				}
@@ -3609,19 +3610,20 @@ namespace Microsoft.Reporting.Map.WebForms
 		private void RenderTileLayerAttributions(MapGraphics g)
 		{
 			string tileLayerAttributions = GetTileLayerAttributions();
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Far;
 			RectangleF layoutRectangle = new RectangleF(Viewport.GetAbsoluteLocation(), Viewport.GetAbsoluteSize());
-			using (Font font = new Font("Tahoma", 7f))
+			IChartFont font = g.ResourceFactory.CreateFont("Tahoma", 7f);
+			layoutRectangle.Offset(1f, 1f);
+			using (IBrush blackBrush = g.ResourceFactory.CreateSolidBrush(Color.Black))
 			{
-				layoutRectangle.Offset(1f, 1f);
-				g.DrawStringAbs(tileLayerAttributions, font, Brushes.Black, layoutRectangle, stringFormat);
-				layoutRectangle.Offset(-1f, -1f);
-				using (Brush brush = new SolidBrush(Color.FromArgb(128, Color.White)))
-				{
-					g.DrawStringAbs(tileLayerAttributions, font, brush, layoutRectangle, stringFormat);
-				}
+				g.DrawStringAbs(tileLayerAttributions, font, blackBrush, layoutRectangle, stringFormat);
+			}
+			layoutRectangle.Offset(-1f, -1f);
+			using (IBrush brush = g.ResourceFactory.CreateSolidBrush(Color.FromArgb(128, Color.White)))
+			{
+				g.DrawStringAbs(tileLayerAttributions, font, brush, layoutRectangle, stringFormat);
 			}
 		}
 
@@ -3641,19 +3643,23 @@ namespace Microsoft.Reporting.Map.WebForms
 			return stringBuilder.ToString().Trim();
 		}
 
-		internal static void RenderTileImageError(Graphics graphics, string error, Rectangle rect)
+		internal static void RenderTileImageError(MapGraphics g, string error, Rectangle rect)
 		{
 			rect.Width++;
 			rect.Height++;
-			graphics.FillRectangle(Brushes.White, rect);
+			using (IBrush whiteBrush = g.ResourceFactory.CreateSolidBrush(Color.White))
+			{
+				g.FillRectangle(whiteBrush, rect);
+			}
 			rect.Inflate(-10, -10);
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Center;
-			using (Font font = new Font("Tahoma", 10f))
+			IChartFont font = g.ResourceFactory.CreateFont("Tahoma", 10f);
+			g.MeasureString(error, font, rect.Size, stringFormat);
+			using (IBrush blackBrush = g.ResourceFactory.CreateSolidBrush(Color.Black))
 			{
-				graphics.MeasureString(error, font, rect.Width, stringFormat);
-				graphics.DrawString(error, font, Brushes.Black, rect, stringFormat);
+				g.DrawStringAbs(error, font, blackBrush, rect, stringFormat);
 			}
 		}
 
@@ -3666,19 +3672,20 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			string text = Viewport.ErrorMessage + "\n" + tileLayerError;
 			text = text.Trim();
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Near;
 			stringFormat.LineAlignment = StringAlignment.Near;
 			RectangleF layoutRectangle = new RectangleF(Viewport.GetAbsoluteLocation(), Viewport.GetAbsoluteSize());
-			using (Font font = new Font("Tahoma", 10f))
+			IChartFont font = g.ResourceFactory.CreateFont("Tahoma", 10f);
+			layoutRectangle.Offset(1f, 1f);
+			using (IBrush blackBrush = g.ResourceFactory.CreateSolidBrush(Color.Black))
 			{
-				layoutRectangle.Offset(1f, 1f);
-				g.DrawStringAbs(text, font, Brushes.Black, layoutRectangle, stringFormat);
-				layoutRectangle.Offset(-1f, -1f);
-				using (Brush brush = new SolidBrush(Color.FromArgb(128, Color.White)))
-				{
-					g.DrawStringAbs(text, font, brush, layoutRectangle, stringFormat);
-				}
+				g.DrawStringAbs(text, font, blackBrush, layoutRectangle, stringFormat);
+			}
+			layoutRectangle.Offset(-1f, -1f);
+			using (IBrush brush = g.ResourceFactory.CreateSolidBrush(Color.FromArgb(128, Color.White)))
+			{
+				g.DrawStringAbs(text, font, brush, layoutRectangle, stringFormat);
 			}
 		}
 
@@ -3712,9 +3719,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			HotRegionList.ScaleFactorX = g.ScaleFactorX;
 			HotRegionList.ScaleFactorY = g.ScaleFactorY;
 			RenderFrame(g);
-			using (GraphicsPath graphicsPath = Viewport.GetHotRegionPath(g))
+			using (IGraphicsPath graphicsPath = Viewport.GetHotRegionPath(g))
 			{
-				HotRegionList.SetHotRegion(g, Viewport, graphicsPath);
+				HotRegionList.SetHotRegion(g, Viewport, g.ResourceFactory.UnwrapPath(graphicsPath));
 			}
 			Viewport.Render(g);
 			GraphicsState gstate = g.Save();
@@ -3727,7 +3734,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				rect.Height = (float)Math.Round(rect.Height);
 				if (rect.Width > 0f && rect.Height > 0f)
 				{
-					g.Graphics.IntersectClip(rect);
+					g.SetClip(rect, CombineMode.Intersect);
 					Common.InvokePrePaint(Viewport);
 					if (UseGridSectionRendering())
 					{
@@ -3868,7 +3875,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			try
 			{
 				g.CreateContentDrawRegion(Viewport, gridSectionOffset);
-				RectangleF bounds = g.Clip.GetBounds(g.Graphics);
+				RectangleF bounds = g.GetClipBounds();
 				ResetGeographicClipRectangles();
 				Hashtable hashtable = new Hashtable();
 				RenderLayer(g, null, allLayers: false, bounds, hotRegions, hashtable);
@@ -3905,9 +3912,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			try
 			{
-				using (GraphicsPath graphicsPath = PanelToRender.GetHotRegionPath(g))
+				using (IGraphicsPath graphicsPath = PanelToRender.GetHotRegionPath(g))
 				{
-					HotRegionList.SetHotRegion(g, PanelToRender, graphicsPath);
+					HotRegionList.SetHotRegion(g, PanelToRender, g.ResourceFactory.UnwrapPath(graphicsPath));
 				}
 				RectangleF rect = new RectangleF((float)(-PanelToRender.Margins.Left) / (float)GetWidth() * 100f, (float)(-PanelToRender.Margins.Top) / (float)GetHeight() * 100f, absoluteSize.Width / (float)GetWidth() * 100f, absoluteSize.Height / (float)GetHeight() * 100f);
 				g.CreateDrawRegion(rect);
@@ -3923,7 +3930,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void RenderPanels(MapGraphics g)
 		{
-			RectangleF bounds = g.Clip.GetBounds(g.Graphics);
+			RectangleF bounds = g.GetClipBounds();
 			Panel[] array = GetSortedPanels();
 			foreach (Panel panel in array)
 			{
@@ -3939,9 +3946,9 @@ namespace Microsoft.Reporting.Map.WebForms
 				}
 				try
 				{
-					using (GraphicsPath graphicsPath = panel.GetHotRegionPath(g))
+					using (IGraphicsPath graphicsPath = panel.GetHotRegionPath(g))
 					{
-						HotRegionList.SetHotRegion(g, panel, graphicsPath);
+						HotRegionList.SetHotRegion(g, panel, g.ResourceFactory.UnwrapPath(graphicsPath));
 					}
 					g.CreateDrawRegion(boundRect);
 					Common.InvokePrePaint(panel);
@@ -3974,7 +3981,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					return;
 				}
-				using (Pen pen = new Pen(BorderLineColor, BorderLineWidth))
+				using (IPen pen = g.ResourceFactory.CreatePen(BorderLineColor, BorderLineWidth))
 				{
 					pen.DashStyle = MapGraphics.GetPenStyle(BorderLineStyle);
 					pen.Alignment = PenAlignment.Inset;
@@ -4719,13 +4726,13 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					graphicsState = g.Save();
 				}
-				RectangleF bounds = g.Clip.GetBounds(g.Graphics);
+				RectangleF bounds = g.GetClipBounds();
 				if (flag)
 				{
 					Parallels.GridLines = GetParallels(g);
 					if (DrawParallelLabels())
 					{
-						GraphicsPath graphicsPath = new GraphicsPath();
+						using IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 						graphicsPath.FillMode = FillMode.Winding;
 						GridLine[] gridLines = Parallels.GridLines;
 						for (int i = 0; i < gridLines.Length; i++)
@@ -4745,7 +4752,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					Meridians.GridLines = GetMeridians(g, Parallels.GridLines);
 					if (DrawMeridianLabels())
 					{
-						GraphicsPath graphicsPath2 = new GraphicsPath();
+						using IGraphicsPath graphicsPath2 = g.ResourceFactory.CreatePath();
 						graphicsPath2.FillMode = FillMode.Winding;
 						GridLine[] gridLines = Meridians.GridLines;
 						for (int i = 0; i < gridLines.Length; i++)
@@ -4810,7 +4817,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			g.StartHotRegion(Parallels);
 			GraphicsPath[] array = new GraphicsPath[parallels.Length];
-			using (Pen pen = Parallels.GetPen())
+			using (IPen pen = Parallels.GetPen(g))
 			{
 				int num = 0;
 				for (int i = 0; i < parallels.Length; i++)
@@ -4819,7 +4826,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (gridLine.Path != null)
 					{
 						g.DrawPath(pen, gridLine.Path);
-						array[num++] = gridLine.Path;
+						array[num++] = g.ResourceFactory.UnwrapPath(gridLine.Path);
 					}
 				}
 			}
@@ -4837,7 +4844,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			g.StartHotRegion(Meridians);
 			GraphicsPath[] array = new GraphicsPath[meridians.Length];
-			using (Pen pen = Meridians.GetPen())
+			using (IPen pen = Meridians.GetPen(g))
 			{
 				int num = 0;
 				for (int i = 0; i < meridians.Length; i++)
@@ -4846,7 +4853,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (gridLine.Path != null)
 					{
 						g.DrawPath(pen, gridLine.Path);
-						array[num++] = gridLine.Path;
+						array[num++] = g.ResourceFactory.UnwrapPath(gridLine.Path);
 					}
 				}
 			}
@@ -4872,11 +4879,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					array2[j] = g.GetAbsolutePoint(array2[j]);
 					num3 += num2;
 				}
-				GraphicsPath graphicsPath = new GraphicsPath();
+				IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 				graphicsPath.StartFigure();
 				if (flag)
 				{
-					graphicsPath.AddCurve(array2);
+					graphicsPath.AddCurve(array2, 0.5f);
 				}
 				else
 				{
@@ -4893,16 +4900,17 @@ namespace Microsoft.Reporting.Map.WebForms
 				string[] array3 = new string[parallelPositions.Length];
 				SizeF[] array4 = new SizeF[parallelPositions.Length];
 				float num4 = 0f;
+				IChartFont font = g.ResourceFactory.WrapFont(Parallels.Font);
 				for (int k = 0; k < parallelPositions.Length; k++)
 				{
 					array3[k] = FormatParallelLabel(parallelPositions[k]);
-					array4[k] = g.MeasureString(array3[k], Parallels.Font);
+					array4[k] = g.MeasureString(array3[k], font);
 					num4 = Math.Max(num4, array4[k].Width);
 				}
 				MapPoint mapPoint = CalculateIdealLabelPointForParallels(g, num4);
 				for (int l = 0; l < parallelPositions.Length; l++)
 				{
-					StringFormat stringFormat = new StringFormat();
+					ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 					stringFormat.Alignment = StringAlignment.Center;
 					stringFormat.LineAlignment = StringAlignment.Center;
 					MapPoint mapPoint2 = new MapPoint(mapPoint.X, parallelPositions[l]);
@@ -4921,9 +4929,9 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (!flag2)
 					{
 						array[l].LabelRect = rectangleF;
-						using (Brush brush = new SolidBrush(Parallels.LabelColor))
+						using (IBrush brush = g.ResourceFactory.CreateSolidBrush(Parallels.LabelColor))
 						{
-							g.DrawString(array3[l], Parallels.Font, brush, absolutePoint, stringFormat);
+							g.DrawString(array3[l], font, brush, absolutePoint, stringFormat);
 						}
 					}
 				}
@@ -5184,11 +5192,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					array2[j] = g.GetAbsolutePoint(array2[j]);
 					num3 += num2;
 				}
-				GraphicsPath graphicsPath = new GraphicsPath();
+				IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 				graphicsPath.StartFigure();
 				if (flag)
 				{
-					graphicsPath.AddCurve(array2);
+					graphicsPath.AddCurve(array2, 0.5f);
 				}
 				else
 				{
@@ -5202,17 +5210,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			CalculateSelectionMarkerPositions(g, array);
 			if (DrawMeridianLabels())
 			{
-				float height = g.MeasureString("5", Meridians.Font).Height;
+				IChartFont meridianFont = g.ResourceFactory.WrapFont(Meridians.Font);
+				float height = g.MeasureString("5", meridianFont).Height;
 				MapPoint mapPoint = CalculateIdealLabelPointForMeridians(g, height);
 				for (int k = 0; k < meridianPositions.Length; k++)
 				{
-					StringFormat stringFormat = new StringFormat();
+					ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 					stringFormat.Alignment = StringAlignment.Center;
 					stringFormat.LineAlignment = StringAlignment.Center;
 					MapPoint mapPoint2 = new MapPoint(meridianPositions[k], mapPoint.Y);
 					PointF absolutePoint = g.GetAbsolutePoint(GeographicToPercents(mapPoint2).ToPointF());
 					string text = FormatMeridianLabel(meridianPositions[k]);
-					SizeF sizeF = g.MeasureString(text, Parallels.Font);
+					SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(Parallels.Font));
 					RectangleF rectangleF = new RectangleF(absolutePoint.X, absolutePoint.Y, 0f, 0f);
 					rectangleF.Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 					bool flag2 = false;
@@ -5243,9 +5252,9 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (!flag3)
 					{
 						array[k].LabelRect = rectangleF;
-						using (Brush brush = new SolidBrush(Meridians.LabelColor))
+						using (IBrush brush = g.ResourceFactory.CreateSolidBrush(Meridians.LabelColor))
 						{
-							g.DrawString(text, Meridians.Font, brush, absolutePoint, stringFormat);
+							g.DrawString(text, meridianFont, brush, absolutePoint, stringFormat);
 						}
 					}
 				}

@@ -31,6 +31,12 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering
 
 		IPathGradientBrush CreatePathGradientBrush(IGraphicsPath path);
 
+		ITextureBrush CreateTextureBrush(IChartImage image, RectangleF destinationRect, IImageDrawOptions imageAttributes);
+
+		IImageDrawOptions CreateImageDrawOptions();
+
+		IChartImage WrapImage(Image image);
+
 		IChartFont CreateFont(string familyName, float sizeInPoints);
 
 		IChartFont CreateFont(string familyName, float size, FontStyle style);
@@ -42,6 +48,11 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering
 		ITextFormat CreateTextFormat();
 
 		ITextFormat CreateTypographicTextFormat();
+
+		ITextFormat CreateDefaultTextFormat();
+
+		/// <summary>Bridges an already-constructed concrete <see cref="StringFormat"/> (legacy overloads) into an <see cref="ITextFormat"/>; only meaningful on the GDI backend.</summary>
+		ITextFormat WrapTextFormat(StringFormat format);
 
 		IGraphicsPath CreatePath();
 

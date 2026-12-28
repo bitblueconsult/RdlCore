@@ -49,6 +49,12 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Gdi
 			set => NativePen.EndCap = value;
 		}
 
+		public DashCap DashCap
+		{
+			get => NativePen.DashCap;
+			set => NativePen.DashCap = value;
+		}
+
 		public LineJoin LineJoin
 		{
 			get => NativePen.LineJoin;

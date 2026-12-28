@@ -4,8 +4,10 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
+using System.Numerics;
 using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Map.WebForms.Rendering.Gdi;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -13,12 +15,12 @@ namespace Microsoft.Reporting.Map.WebForms
 	{
 		internal CommonElements common;
 
-		/// <summary>Milestone A (tasks/map-engine-cross-platform.md) — the port for Map's own drawing-resource creation. Gdi-only for now, no Skia backend yet.</summary>
-		internal IMapDrawingResourceFactory ResourceFactory { get; } = new GdiMapResourceFactory();
+		/// <summary>Milestone A (tasks/map-engine-cross-platform.md) - the port for Map's own drawing-resource creation.</summary>
+		internal IMapDrawingResourceFactory ResourceFactory { get; }
 
-		private Pen pen;
+		private IPen pen;
 
-		private SolidBrush solidBrush;
+		private ISolidBrush solidBrush;
 
 		private Matrix myMatrix;
 
@@ -84,14 +86,20 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal float ScaleFactorY => Graphics.Transform.Elements[3];
 
 		internal MapGraphics(CommonElements common)
+			: this(common, null)
 		{
+		}
+
+		internal MapGraphics(CommonElements common, IMapDrawingResourceFactory resourceFactory)
+		{
+			ResourceFactory = resourceFactory ?? new GdiMapResourceFactory();
 			if (common != null)
 			{
 				this.common = common;
 				common.Graph = this;
 			}
-			pen = new Pen(Color.Black);
-			solidBrush = new SolidBrush(Color.Black);
+			pen = ResourceFactory.CreatePen(Color.Black, 1f);
+			solidBrush = ResourceFactory.CreateSolidBrush(Color.Black);
 		}
 
 		internal void DrawLineRel(Color color, int width, MapDashStyle style, PointF firstPointF, PointF secondPointF)
@@ -141,26 +149,27 @@ namespace Microsoft.Reporting.Map.WebForms
 			DrawLineAbs(color, width, style, firstPoint, secondPoint);
 		}
 
-		internal static Brush GetHatchBrush(MapHatchStyle hatchStyle, Color backColor, Color foreColor)
+		internal IHatchBrush GetHatchBrush(MapHatchStyle hatchStyle, Color backColor, Color foreColor)
 		{
-			return new HatchBrush((HatchStyle)Enum.Parse(typeof(HatchStyle), hatchStyle.ToString()), foreColor, backColor);
+			return ResourceFactory.CreateHatchBrush((HatchStyle)Enum.Parse(typeof(HatchStyle), hatchStyle.ToString()), foreColor, backColor);
 		}
 
-		internal Brush GetTextureBrush(string name, Color backImageTranspColor, MapImageWrapMode mode)
+		internal ITextureBrush GetTextureBrush(string name, Color backImageTranspColor, MapImageWrapMode mode)
 		{
 			Image image = common.ImageLoader.LoadImage(name);
-			ImageAttributes imageAttributes = new ImageAttributes();
+			IChartImage chartImage = ResourceFactory.WrapImage(image);
+			IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 			imageAttributes.SetWrapMode((WrapMode)((mode == MapImageWrapMode.Unscaled) ? MapImageWrapMode.Scaled : mode));
 			if (backImageTranspColor != Color.Empty)
 			{
-				imageAttributes.SetColorKey(backImageTranspColor, backImageTranspColor, ColorAdjustType.Default);
+				imageAttributes.SetTransparentColor(backImageTranspColor);
 			}
-			return new TextureBrush(image, new RectangleF(0f, 0f, image.Width, image.Height), imageAttributes);
+			return ResourceFactory.CreateTextureBrush(chartImage, new RectangleF(0f, 0f, image.Width, image.Height), imageAttributes);
 		}
 
-		internal Brush GetShadowBrush()
+		internal IBrush GetShadowBrush()
 		{
-			return new SolidBrush(GetShadowColor());
+			return ResourceFactory.CreateSolidBrush(GetShadowColor());
 		}
 
 		internal Color GetShadowColor()
@@ -168,14 +177,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			return Color.FromArgb((int)(255f * common.MapCore.ShadowIntensity / 100f), Color.Black);
 		}
 
-		internal Brush GetGradientBrush(RectangleF rectangle, Color firstColor, Color secondColor, GradientType type)
+		internal IBrush GetGradientBrush(RectangleF rectangle, Color firstColor, Color secondColor, GradientType type)
 		{
 			rectangle.Inflate(1f, 1f);
-			Brush brush = null;
+			IBrush brush = null;
 			float angle = 0f;
 			if (rectangle.Height == 0f || rectangle.Width == 0f)
 			{
-				return new SolidBrush(Color.Black);
+				return ResourceFactory.CreateSolidBrush(Color.Black);
 			}
 			switch (type)
 			{
@@ -255,59 +264,58 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (type == GradientType.TopBottom || type == GradientType.LeftRight || type == GradientType.DiagonalLeft || type == GradientType.DiagonalRight || type == GradientType.HorizontalCenter || type == GradientType.VerticalCenter)
 			{
-				LinearGradientBrush linearGradientBrush = null;
+				ILinearGradientBrush linearGradientBrush = null;
 				RectangleF rect = new RectangleF(0f, 0f, rectangle.Width, rectangle.Height);
 				switch (type)
 				{
 				case GradientType.HorizontalCenter:
 					rect.Height /= 2f;
-					linearGradientBrush = new LinearGradientBrush(rect, firstColor, secondColor, angle);
+					linearGradientBrush = ResourceFactory.CreateLinearGradientBrush(rect, firstColor, secondColor, angle);
 					linearGradientBrush.WrapMode = WrapMode.TileFlipX;
 					break;
 				case GradientType.VerticalCenter:
 					rect.Width /= 2f;
-					linearGradientBrush = new LinearGradientBrush(rect, firstColor, secondColor, angle);
+					linearGradientBrush = ResourceFactory.CreateLinearGradientBrush(rect, firstColor, secondColor, angle);
 					linearGradientBrush.WrapMode = WrapMode.TileFlipX;
 					break;
 				default:
-					linearGradientBrush = new LinearGradientBrush(rect, firstColor, secondColor, angle);
+					linearGradientBrush = ResourceFactory.CreateLinearGradientBrush(rect, firstColor, secondColor, angle);
 					break;
 				}
 				linearGradientBrush.TranslateTransform(rectangle.X, rectangle.Y, MatrixOrder.Append);
 				return linearGradientBrush;
 			}
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			graphicsPath.AddRectangle(rectangle);
-			brush = new PathGradientBrush(graphicsPath);
-			((PathGradientBrush)brush).CenterColor = firstColor;
-			((PathGradientBrush)brush).CenterPoint = new PointF(rectangle.X + rectangle.Width / 2f, rectangle.Y + rectangle.Height / 2f);
-			Color[] surroundColors = new Color[1]
+			IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
+			pathGradientBrush.CenterColor = firstColor;
+			pathGradientBrush.CenterPoint = new PointF(rectangle.X + rectangle.Width / 2f, rectangle.Y + rectangle.Height / 2f);
+			pathGradientBrush.SurroundColors = new Color[1]
 			{
 				secondColor
 			};
-			((PathGradientBrush)brush).SurroundColors = surroundColors;
-			graphicsPath?.Dispose();
+			graphicsPath.Dispose();
+			brush = pathGradientBrush;
 			return brush;
 		}
 
-		internal Brush GetPieGradientBrush(RectangleF rectangle, Color firstColor, Color secondColor)
+		internal IPathGradientBrush GetPieGradientBrush(RectangleF rectangle, Color firstColor, Color secondColor)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			graphicsPath.AddEllipse(rectangle);
-			PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath);
+			IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
 			pathGradientBrush.CenterColor = firstColor;
 			pathGradientBrush.CenterPoint = new PointF(rectangle.X + rectangle.Width / 2f, rectangle.Y + rectangle.Height / 2f);
-			Color[] array2 = pathGradientBrush.SurroundColors = new Color[1]
+			pathGradientBrush.SurroundColors = new Color[1]
 			{
 				secondColor
 			};
-			graphicsPath?.Dispose();
+			graphicsPath.Dispose();
 			return pathGradientBrush;
 		}
 
-		internal Brush CreateBrush(RectangleF rect, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor)
+		internal IBrush CreateBrush(RectangleF rect, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor)
 		{
-			Brush brush = new SolidBrush(backColor);
 			if (!string.IsNullOrEmpty(backImage) && backImageMode != MapImageWrapMode.Unscaled && backImageMode != MapImageWrapMode.Scaled)
 			{
 				return GetTextureBrush(backImage, backImageTranspColor, backImageMode);
@@ -320,7 +328,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return GetGradientBrush(rect, backColor, backSecondaryColor, backGradientType);
 			}
-			return new SolidBrush(backColor);
+			return ResourceFactory.CreateSolidBrush(backColor);
 		}
 
 		internal static DashStyle GetPenStyle(MapDashStyle style)
@@ -451,9 +459,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return -1;
 		}
 
-		internal Brush GetMarkerBrush(GraphicsPath path, MarkerStyle markerStyle, PointF pointOrigin, float angle, Color fillColor, GradientType fillGradientType, Color fillSecondaryColor, MapHatchStyle fillHatchStyle)
+		internal IBrush GetMarkerBrush(IGraphicsPath path, MarkerStyle markerStyle, PointF pointOrigin, float angle, Color fillColor, GradientType fillGradientType, Color fillSecondaryColor, MapHatchStyle fillHatchStyle)
 		{
-			Brush brush = null;
+			IBrush brush = null;
 			if (fillHatchStyle != 0)
 			{
 				brush = GetHatchBrush(fillHatchStyle, fillSecondaryColor, fillColor);
@@ -464,24 +472,20 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (markerStyle == MarkerStyle.Circle && fillGradientType == GradientType.DiagonalLeft)
 				{
 					brush = GetGradientBrush(bounds, fillColor, fillSecondaryColor, GradientType.LeftRight);
-					Matrix matrix = new Matrix();
-					matrix.RotateAt(45f, new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f));
-					((LinearGradientBrush)brush).Transform = matrix;
+					((ILinearGradientBrush)brush).SetRotationTransform(45f, new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f));
 				}
 				else if (markerStyle == MarkerStyle.Circle && fillGradientType == GradientType.DiagonalRight)
 				{
 					brush = GetGradientBrush(bounds, fillColor, fillSecondaryColor, GradientType.TopBottom);
-					Matrix matrix2 = new Matrix();
-					matrix2.RotateAt(135f, new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f));
-					((LinearGradientBrush)brush).Transform = matrix2;
+					((ILinearGradientBrush)brush).SetRotationTransform(135f, new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f));
 				}
 				else if (markerStyle == MarkerStyle.Circle && fillGradientType == GradientType.Center)
 				{
 					bounds.Inflate(1f, 1f);
-					using (GraphicsPath graphicsPath = new GraphicsPath())
+					using (IGraphicsPath graphicsPath = ResourceFactory.CreatePath())
 					{
-						graphicsPath.AddArc(bounds, 0f, 360f);
-						PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath);
+						graphicsPath.AddArc(bounds.X, bounds.Y, bounds.Width, bounds.Height, 0f, 360f);
+						IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
 						pathGradientBrush.CenterColor = fillColor;
 						pathGradientBrush.CenterPoint = new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
 						pathGradientBrush.SurroundColors = new Color[1]
@@ -495,27 +499,27 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					brush = GetGradientBrush(path.GetBounds(), fillColor, fillSecondaryColor, fillGradientType);
 				}
-				if (brush is LinearGradientBrush)
+				if (brush is ILinearGradientBrush linearGradientBrush)
 				{
-					((LinearGradientBrush)brush).RotateTransform(angle, MatrixOrder.Append);
-					((LinearGradientBrush)brush).TranslateTransform(pointOrigin.X, pointOrigin.Y, MatrixOrder.Append);
+					linearGradientBrush.RotateTransform(angle, MatrixOrder.Append);
+					linearGradientBrush.TranslateTransform(pointOrigin.X, pointOrigin.Y, MatrixOrder.Append);
 				}
-				else if (brush is PathGradientBrush)
+				else if (brush is IPathGradientBrush pathGradientBrush2)
 				{
-					((PathGradientBrush)brush).RotateTransform(angle, MatrixOrder.Append);
-					((PathGradientBrush)brush).TranslateTransform(pointOrigin.X, pointOrigin.Y, MatrixOrder.Append);
+					pathGradientBrush2.RotateTransform(angle, MatrixOrder.Append);
+					pathGradientBrush2.TranslateTransform(pointOrigin.X, pointOrigin.Y, MatrixOrder.Append);
 				}
 			}
 			else
 			{
-				brush = new SolidBrush(fillColor);
+				brush = ResourceFactory.CreateSolidBrush(fillColor);
 			}
 			return brush;
 		}
 
-		internal GraphicsPath CreateMarker(PointF point, float markerWidth, float markerHeight, MarkerStyle markerStyle)
+		internal IGraphicsPath CreateMarker(PointF point, float markerWidth, float markerHeight, MarkerStyle markerStyle)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			RectangleF empty = RectangleF.Empty;
 			empty.X = point.X - markerWidth / 2f;
 			empty.Y = point.Y - markerHeight / 2f;
@@ -731,6 +735,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(markerImage))
 			{
 				Image image = common.ImageLoader.LoadImage(markerImage);
+				IChartImage chartImage = ResourceFactory.WrapImage(image);
 				RectangleF empty = RectangleF.Empty;
 				if (imageScaleRect == RectangleF.Empty)
 				{
@@ -741,27 +746,21 @@ namespace Microsoft.Reporting.Map.WebForms
 				empty.Y = point.Y - imageScaleRect.Height / 2f;
 				empty.Width = imageScaleRect.Width;
 				empty.Height = imageScaleRect.Height;
-				ImageAttributes imageAttributes = new ImageAttributes();
+				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (markerImageTranspColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(markerImageTranspColor, markerImageTranspColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(markerImageTranspColor);
 				}
 				if (shadowSize != 0 && shadowColor != Color.Empty)
 				{
-					ImageAttributes imageAttributes2 = new ImageAttributes();
-					imageAttributes2.SetColorKey(markerImageTranspColor, markerImageTranspColor, ColorAdjustType.Default);
-					ColorMatrix colorMatrix = new ColorMatrix();
-					colorMatrix.Matrix00 = 0.25f;
-					colorMatrix.Matrix11 = 0.25f;
-					colorMatrix.Matrix22 = 0.25f;
-					colorMatrix.Matrix33 = 0.5f;
-					colorMatrix.Matrix44 = 1f;
-					imageAttributes2.SetColorMatrix(colorMatrix);
+					using IImageDrawOptions imageAttributes2 = ResourceFactory.CreateImageDrawOptions();
+					imageAttributes2.SetTransparentColor(markerImageTranspColor);
+					imageAttributes2.SetChannelScale(0.25f, 0.25f, 0.25f, 0.5f);
 					shadowDrawingMode = true;
-					DrawImage(image, new Rectangle((int)empty.X + shadowSize, (int)empty.Y + shadowSize, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes2);
+					DrawImage(chartImage, new Rectangle((int)empty.X + shadowSize, (int)empty.Y + shadowSize, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes2);
 					shadowDrawingMode = false;
 				}
-				DrawImage(image, new Rectangle((int)empty.X, (int)empty.Y, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)empty.X, (int)empty.Y, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -779,16 +778,16 @@ namespace Microsoft.Reporting.Map.WebForms
 				empty2.Y = point.Y - (float)markerSize / 2f;
 				empty2.Width = markerSize;
 				empty2.Height = markerSize;
-				Brush brush = null;
-				GraphicsPath graphicsPath = null;
-				Pen pen = null;
-				Brush brush2 = null;
+				IBrush brush = null;
+				IGraphicsPath graphicsPath = null;
+				IPen pen = null;
+				IBrush brush2 = null;
 				try
 				{
 					brush = CreateBrush(empty2, markerColor, markerHatchStyle, string.Empty, MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, markerGradientType, markerSecondaryColor);
 					if (markerBorderSize > 0)
 					{
-						pen = new Pen(markerBorderColor, markerBorderSize);
+						pen = ResourceFactory.CreatePen(markerBorderColor, markerBorderSize);
 						pen.DashStyle = GetPenStyle(markerBorderStyle);
 						pen.Alignment = PenAlignment.Center;
 						pen.LineJoin = LineJoin.Round;
@@ -800,15 +799,9 @@ namespace Microsoft.Reporting.Map.WebForms
 					graphicsPath = CreateMarker(point, markerSize, markerSize, markerStyle);
 					if (brush2 != null)
 					{
-						using (Matrix matrix = new Matrix())
-						{
-							matrix.Translate(shadowSize, shadowSize);
-							graphicsPath.Transform(matrix);
-							FillPath(brush2, graphicsPath);
-							matrix.Reset();
-							matrix.Translate(-shadowSize, -shadowSize);
-							graphicsPath.Transform(matrix);
-						}
+						graphicsPath.Transform(Matrix3x2.CreateTranslation(shadowSize, shadowSize));
+						FillPath(brush2, graphicsPath);
+						graphicsPath.Transform(Matrix3x2.CreateTranslation(-shadowSize, -shadowSize));
 					}
 					FillPath(brush, graphicsPath);
 					if (pen != null)
@@ -832,17 +825,37 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal Size MeasureStringAbs(string text, Font font)
 		{
+			return MeasureStringAbs(text, ResourceFactory.WrapFont(font));
+		}
+
+		internal Size MeasureStringAbs(string text, Font font, SizeF layoutArea, StringFormat stringFormat)
+		{
+			return MeasureStringAbs(text, ResourceFactory.WrapFont(font), layoutArea, ResourceFactory.WrapTextFormat(stringFormat));
+		}
+
+		internal Size MeasureStringAbs(string text, IChartFont font)
+		{
 			SizeF sizeF = MeasureString(text, font);
 			return new Size((int)Math.Ceiling(sizeF.Width), (int)Math.Ceiling(sizeF.Height));
 		}
 
-		internal Size MeasureStringAbs(string text, Font font, SizeF layoutArea, StringFormat stringFormat)
+		internal Size MeasureStringAbs(string text, IChartFont font, SizeF layoutArea, ITextFormat stringFormat)
 		{
 			SizeF sizeF = MeasureString(text, font, layoutArea, stringFormat);
 			return new Size((int)Math.Ceiling(sizeF.Width), (int)Math.Ceiling(sizeF.Height));
 		}
 
 		internal void DrawStringAbs(string text, Font font, Brush brush, PointF absPosition, StringFormat format, int angle)
+		{
+			DrawStringAbs(text, ResourceFactory.WrapFont(font), ResourceFactory.WrapBrush(brush), absPosition, ResourceFactory.WrapTextFormat(format), angle);
+		}
+
+		internal void DrawStringAbs(string text, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format)
+		{
+			DrawStringAbs(text, ResourceFactory.WrapFont(font), ResourceFactory.WrapBrush(brush), layoutRectangle, ResourceFactory.WrapTextFormat(format));
+		}
+
+		internal void DrawStringAbs(string text, IChartFont font, IBrush brush, PointF absPosition, ITextFormat format, int angle)
 		{
 			myMatrix = base.Transform.Clone();
 			myMatrix.RotateAt(angle, absPosition);
@@ -852,7 +865,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			Restore(gstate);
 		}
 
-		internal void DrawStringAbs(string text, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format)
+		internal void DrawStringAbs(string text, IChartFont font, IBrush brush, RectangleF layoutRectangle, ITextFormat format)
 		{
 			if (layoutRectangle.Width != 0f && layoutRectangle.Height != 0f)
 			{
@@ -862,11 +875,21 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal SizeF MeasureStringRel(string text, Font font)
 		{
+			return MeasureStringRel(text, ResourceFactory.WrapFont(font));
+		}
+
+		internal SizeF MeasureStringRel(string text, Font font, SizeF layoutArea, StringFormat stringFormat)
+		{
+			return MeasureStringRel(text, ResourceFactory.WrapFont(font), layoutArea, ResourceFactory.WrapTextFormat(stringFormat));
+		}
+
+		internal SizeF MeasureStringRel(string text, IChartFont font)
+		{
 			SizeF size = MeasureString(text, font);
 			return GetRelativeSize(size);
 		}
 
-		internal SizeF MeasureStringRel(string text, Font font, SizeF layoutArea, StringFormat stringFormat)
+		internal SizeF MeasureStringRel(string text, IChartFont font, SizeF layoutArea, ITextFormat stringFormat)
 		{
 			SizeF absoluteSize = GetAbsoluteSize(layoutArea);
 			SizeF size = MeasureString(text, font, absoluteSize, stringFormat);
@@ -875,10 +898,25 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void DrawStringRel(string text, Font font, Brush brush, PointF position, StringFormat format, int angle)
 		{
-			DrawStringAbs(text, font, brush, GetAbsolutePoint(position), format, angle);
+			DrawStringRel(text, ResourceFactory.WrapFont(font), ResourceFactory.WrapBrush(brush), position, ResourceFactory.WrapTextFormat(format), angle);
 		}
 
 		internal void DrawStringRel(string text, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format)
+		{
+			DrawStringRel(text, ResourceFactory.WrapFont(font), ResourceFactory.WrapBrush(brush), layoutRectangle, ResourceFactory.WrapTextFormat(format));
+		}
+
+		internal void DrawStringRel(string text, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format, int angle)
+		{
+			DrawStringRel(text, ResourceFactory.WrapFont(font), ResourceFactory.WrapBrush(brush), layoutRectangle, ResourceFactory.WrapTextFormat(format), angle);
+		}
+
+		internal void DrawStringRel(string text, IChartFont font, IBrush brush, PointF position, ITextFormat format, int angle)
+		{
+			DrawStringAbs(text, font, brush, GetAbsolutePoint(position), format, angle);
+		}
+
+		internal void DrawStringRel(string text, IChartFont font, IBrush brush, RectangleF layoutRectangle, ITextFormat format)
 		{
 			if (layoutRectangle.Width != 0f && layoutRectangle.Height != 0f)
 			{
@@ -887,7 +925,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal void DrawStringRel(string text, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format, int angle)
+		internal void DrawStringRel(string text, IChartFont font, IBrush brush, RectangleF layoutRectangle, ITextFormat format, int angle)
 		{
 			PointF empty = PointF.Empty;
 			if (layoutRectangle.Width != 0f && layoutRectangle.Height != 0f)
@@ -925,8 +963,8 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void FillRectangleRel(RectangleF rectF, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor, Color borderColor, int borderWidth, MapDashStyle borderStyle, Color shadowColor, int shadowOffset, PenAlignment penAlignment, bool circular, int circularSectorsCount, bool circle3D)
 		{
-			Brush brush = null;
-			Brush brush2 = null;
+			IBrush brush = null;
+			IBrush brush2 = null;
 			SmoothingMode smoothingMode = base.SmoothingMode;
 			if (!circular)
 			{
@@ -957,7 +995,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			RectangleF rectangleF = (penAlignment != PenAlignment.Inset || borderWidth <= 0) ? absoluteRectangle : ((base.ActiveRenderingType != RenderingType.Svg && !IsMetafile) ? new RectangleF(absoluteRectangle.X + (float)borderWidth, absoluteRectangle.Y + (float)borderWidth, absoluteRectangle.Width - (float)borderWidth * 2f + 1f, absoluteRectangle.Height - (float)borderWidth * 2f + 1f) : new RectangleF(absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height));
 			if (string.IsNullOrEmpty(backImage) || backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled)
 			{
-				brush = ((backHatchStyle != 0) ? GetHatchBrush(backHatchStyle, backColor, backSecondaryColor) : ((backGradientType != 0) ? GetGradientBrush(absoluteRectangle, backColor, backSecondaryColor, backGradientType) : ((!(backColor == Color.Empty) && !(backColor == Color.Transparent)) ? new SolidBrush(backColor) : null)));
+				brush = ((backHatchStyle != 0) ? GetHatchBrush(backHatchStyle, backColor, backSecondaryColor) : ((backGradientType != 0) ? GetGradientBrush(absoluteRectangle, backColor, backSecondaryColor, backGradientType) : ((!(backColor == Color.Empty) && !(backColor == Color.Transparent)) ? ResourceFactory.CreateSolidBrush(backColor) : null)));
 			}
 			else
 			{
@@ -968,10 +1006,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
 				Image image = common.ImageLoader.LoadImage(backImage);
-				ImageAttributes imageAttributes = new ImageAttributes();
+				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(backImageTranspColor, backImageTranspColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(backImageTranspColor);
 				}
 				RectangleF rectangleF2 = default(RectangleF);
 				rectangleF2.X = rectangleF.X;
@@ -1026,7 +1065,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						FillRectangle(brush, rectangleF);
 					}
 				}
-				DrawImage(image, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0f, 0f, (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Width : ((float)image.Width), (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Height : ((float)image.Height), GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0f, 0f, (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Width : ((float)image.Width), (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Height : ((float)image.Height), GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -1055,37 +1094,25 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (borderWidth > 0 && borderStyle != 0)
 			{
-				if (pen.Color != borderColor)
-				{
-					pen.Color = borderColor;
-				}
-				if (pen.Width != (float)borderWidth)
-				{
-					pen.Width = borderWidth;
-				}
-				if (pen.Alignment != penAlignment)
-				{
-					pen.Alignment = penAlignment;
-				}
-				if (pen.DashStyle != GetPenStyle(borderStyle))
-				{
-					pen.DashStyle = GetPenStyle(borderStyle);
-				}
+				using IPen borderPen = ResourceFactory.CreatePen(borderColor, borderWidth);
+				borderPen.Alignment = penAlignment;
+				borderPen.DashStyle = GetPenStyle(borderStyle);
 				if (circular)
 				{
-					DrawCircleAbs(pen, null, absoluteRectangle, circularSectorsCount, circle3D: false);
+					DrawCircleAbs(borderPen, null, absoluteRectangle, circularSectorsCount, circle3D: false);
 				}
 				else
 				{
-					if (pen.Alignment == PenAlignment.Inset && pen.Width > 1f)
+					if (borderPen.Alignment == PenAlignment.Inset && borderPen.Width > 1f)
 					{
 						absoluteRectangle.Width += 1f;
 						absoluteRectangle.Height += 1f;
 					}
-					DrawRectangle(pen, absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height);
+					DrawRectangle(borderPen, absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height);
 				}
 			}
 			brush?.Dispose();
+			brush2?.Dispose();
 			base.SmoothingMode = smoothingMode;
 		}
 
@@ -1106,7 +1133,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (shadowOffset != 0f && !(shadowColor == Color.Empty))
 				{
 					RectangleF rectangleF = Round(rect);
-					SolidBrush brush = new SolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)backColor.A / 2, shadowColor));
+					using ISolidBrush brush = ResourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)backColor.A / 2, shadowColor));
 					empty.X = rectangleF.X + shadowOffset;
 					empty.Y = rectangleF.Y + shadowOffset;
 					empty.Width = rectangleF.Width;
@@ -1141,7 +1168,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					val = empty2.Width / 2f;
 				}
-				GraphicsPath graphicsPath = new GraphicsPath();
+				using IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 				graphicsPath.AddLine(empty2.X + val, empty2.Y, empty2.Right - val, empty2.Y);
 				graphicsPath.AddArc(empty2.Right - 2f * val, empty2.Y, 2f * val, 2f * val, 270f, 90f);
 				graphicsPath.AddLine(empty2.Right, empty2.Y + val, empty2.Right, empty2.Bottom - val);
@@ -1150,9 +1177,9 @@ namespace Microsoft.Reporting.Map.WebForms
 				graphicsPath.AddArc(empty2.X, empty2.Bottom - 2f * val, 2f * val, 2f * val, 90f, 90f);
 				graphicsPath.AddLine(empty2.X, empty2.Bottom - val, empty2.X, empty2.Y + val);
 				graphicsPath.AddArc(empty2.X, empty2.Y, 2f * val, 2f * val, 180f, 90f);
-				PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath);
+				using IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
 				pathGradientBrush.CenterColor = shadowColor;
-				Color[] array2 = pathGradientBrush.SurroundColors = new Color[1]
+				pathGradientBrush.SurroundColors = new Color[1]
 				{
 					Color.Transparent
 				};
@@ -1173,7 +1200,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal void DrawCircleAbs(Pen pen, Brush brush, RectangleF position, int polygonSectorsNumber, bool circle3D)
+		internal void DrawCircleAbs(IPen pen, IBrush brush, RectangleF position, int polygonSectorsNumber, bool circle3D)
 		{
 			bool flag = circle3D && brush != null;
 			if (polygonSectorsNumber <= 2 && !flag)
@@ -1191,7 +1218,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			PointF pointF = new PointF(position.X + position.Width / 2f, position.Y);
 			PointF pointF2 = new PointF(position.X + position.Width / 2f, position.Y + position.Height / 2f);
 			float num = 0f;
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			PointF pointF3 = PointF.Empty;
 			float num2 = 0f;
 			SmoothingMode smoothingMode = base.SmoothingMode;
@@ -1202,7 +1229,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			num = ((polygonSectorsNumber > 2) ? (360f / (float)polygonSectorsNumber) : 1f);
 			for (num2 = 0f; num2 < 360f; num2 += num)
 			{
-				Matrix matrix = new Matrix();
+				using Matrix matrix = new Matrix();
 				matrix.RotateAt(num2, pointF2);
 				PointF[] array = new PointF[1]
 				{
@@ -1216,7 +1243,8 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						graphicsPath.AddLine(array[0], pointF2);
 						graphicsPath.AddLine(pointF2, pointF3);
-						FillPath(GetSector3DBrush(brush, num2, num), graphicsPath);
+						using IBrush sectorBrush = GetSector3DBrush(brush, num2, num);
+						FillPath(sectorBrush, graphicsPath);
 						graphicsPath.Reset();
 					}
 				}
@@ -1228,7 +1256,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				graphicsPath.AddLine(pointF3, pointF);
 				graphicsPath.AddLine(pointF, pointF2);
 				graphicsPath.AddLine(pointF2, pointF3);
-				FillPath(GetSector3DBrush(brush, num2, num), graphicsPath);
+				using IBrush sectorBrush2 = GetSector3DBrush(brush, num2, num);
+				FillPath(sectorBrush2, graphicsPath);
 				graphicsPath.Reset();
 			}
 			if (flag)
@@ -1243,32 +1272,33 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				DrawPath(pen, graphicsPath);
 			}
+			graphicsPath.Dispose();
 		}
 
-		internal void DrawRectangleRel(Pen pen, RectangleF rect)
+		internal void DrawRectangleRel(IPen pen, RectangleF rect)
 		{
 			RectangleF absoluteRectangle = GetAbsoluteRectangle(rect);
 			DrawRectangle(pen, absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height);
 		}
 
-		internal Brush GetSector3DBrush(Brush brush, float curentSector, float sectorSize)
+		internal IBrush GetSector3DBrush(IBrush brush, float curentSector, float sectorSize)
 		{
 			Color beginColor = Color.Gray;
-			if (brush is HatchBrush)
+			if (brush is IHatchBrush hatchBrush)
 			{
-				beginColor = ((HatchBrush)brush).BackgroundColor;
+				beginColor = hatchBrush.BackgroundColor;
 			}
-			else if (brush is LinearGradientBrush)
+			else if (brush is ILinearGradientBrush linearGradientBrush)
 			{
-				beginColor = ((LinearGradientBrush)brush).LinearColors[0];
+				beginColor = linearGradientBrush.LinearColors[0];
 			}
-			else if (brush is PathGradientBrush)
+			else if (brush is IPathGradientBrush pathGradientBrush)
 			{
-				beginColor = ((PathGradientBrush)brush).CenterColor;
+				beginColor = pathGradientBrush.CenterColor;
 			}
-			else if (brush is SolidBrush)
+			else if (brush is ISolidBrush solidBrush2)
 			{
-				beginColor = ((SolidBrush)brush).Color;
+				beginColor = solidBrush2.Color;
 			}
 			curentSector -= sectorSize / 2f;
 			if (sectorSize == 72f && curentSector == 180f)
@@ -1281,7 +1311,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			curentSector /= 180f;
 			beginColor = GetBrightGradientColor(beginColor, curentSector);
-			return new SolidBrush(beginColor);
+			return ResourceFactory.CreateSolidBrush(beginColor);
 		}
 
 		internal Color GetBrightGradientColor(Color beginColor, double position)
@@ -1300,8 +1330,8 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void FillRectangleAbs(RectangleF rect, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor, Color borderColor, int borderWidth, MapDashStyle borderStyle, PenAlignment penAlignment)
 		{
-			Brush brush = null;
-			Brush brush2 = null;
+			IBrush brush = null;
+			IBrush brush2 = null;
 			SmoothingMode smoothingMode = base.SmoothingMode;
 			base.SmoothingMode = SmoothingMode.None;
 			if (backColor.IsEmpty)
@@ -1317,10 +1347,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				borderColor = Color.White;
 				borderWidth = 0;
 			}
-			pen.Color = borderColor;
-			pen.Width = borderWidth;
-			pen.Alignment = penAlignment;
-			pen.DashStyle = GetPenStyle(borderStyle);
+			using IPen borderPen = ResourceFactory.CreatePen(borderColor, borderWidth);
+			borderPen.Alignment = penAlignment;
+			borderPen.DashStyle = GetPenStyle(borderStyle);
+			bool ownsBrush = false;
 			if (backGradientType == GradientType.None)
 			{
 				solidBrush.Color = backColor;
@@ -1329,15 +1359,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			else
 			{
 				brush = GetGradientBrush(rect, backColor, backSecondaryColor, backGradientType);
+				ownsBrush = true;
 			}
 			if (backHatchStyle != 0)
 			{
 				brush = GetHatchBrush(backHatchStyle, backColor, backSecondaryColor);
+				ownsBrush = true;
 			}
 			if (!string.IsNullOrEmpty(backImage) && backImageMode != MapImageWrapMode.Unscaled && backImageMode != MapImageWrapMode.Scaled)
 			{
 				brush2 = brush;
 				brush = GetTextureBrush(backImage, backImageTranspColor, backImageMode);
+				ownsBrush = true;
 			}
 			RectangleF rectangleF = new RectangleF(rect.X + (float)borderWidth, rect.Y + (float)borderWidth, rect.Width - (float)(borderWidth * 2), rect.Height - (float)(borderWidth * 2));
 			rectangleF.Width += 1f;
@@ -1345,10 +1378,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
 				Image image = common.ImageLoader.LoadImage(backImage);
-				ImageAttributes imageAttributes = new ImageAttributes();
+				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(backImageTranspColor, backImageTranspColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(backImageTranspColor);
 				}
 				RectangleF rectangleF2 = default(RectangleF);
 				rectangleF2.X = rectangleF.X;
@@ -1393,7 +1427,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 				}
 				FillRectangle(brush, rect.X, rect.Y, rect.Width + 1f, rect.Height + 1f);
-				DrawImage(image, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -1407,29 +1441,21 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				if (borderWidth > 1)
 				{
-					DrawRectangle(pen, rect.X, rect.Y, rect.Width + 1f, rect.Height + 1f);
+					DrawRectangle(borderPen, rect.X, rect.Y, rect.Width + 1f, rect.Height + 1f);
 				}
 				else if (borderWidth == 1)
 				{
-					DrawRectangle(pen, rect.X, rect.Y, rect.Width, rect.Height);
+					DrawRectangle(borderPen, rect.X, rect.Y, rect.Width, rect.Height);
 				}
 			}
-			if (backGradientType != 0)
-			{
-				brush.Dispose();
-			}
-			if (!string.IsNullOrEmpty(backImage) && backImageMode != MapImageWrapMode.Unscaled && backImageMode != MapImageWrapMode.Scaled)
-			{
-				brush.Dispose();
-			}
-			if (backHatchStyle != 0)
+			if (ownsBrush)
 			{
 				brush.Dispose();
 			}
 			base.SmoothingMode = smoothingMode;
 		}
 
-		internal void DrawPathShadowAbs(GraphicsPath path, Color shadowColor, float shadowWidth)
+		internal void DrawPathShadowAbs(IGraphicsPath path, Color shadowColor, float shadowWidth)
 		{
 			if (shadowWidth != 0f)
 			{
@@ -1441,23 +1467,19 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					shadowColor = Color.FromArgb((int)shadowColor.A / 2, shadowColor);
 				}
-				Matrix matrix = new Matrix();
-				matrix.Translate(shadowWidth, shadowWidth);
-				path.Transform(matrix);
-				using (Brush brush = new SolidBrush(shadowColor))
+				path.Transform(Matrix3x2.CreateTranslation(shadowWidth, shadowWidth));
+				using (IBrush brush = ResourceFactory.CreateSolidBrush(shadowColor))
 				{
 					FillPath(brush, path);
 				}
-				matrix.Reset();
-				matrix.Translate(0f - shadowWidth, 0f - shadowWidth);
-				path.Transform(matrix);
+				path.Transform(Matrix3x2.CreateTranslation(0f - shadowWidth, 0f - shadowWidth));
 			}
 		}
 
-		internal void DrawPathAbs(GraphicsPath path, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor, Color borderColor, int borderWidth, MapDashStyle borderStyle, PenAlignment penAlignment)
+		internal void DrawPathAbs(IGraphicsPath path, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor, Color borderColor, int borderWidth, MapDashStyle borderStyle, PenAlignment penAlignment)
 		{
-			Brush brush = null;
-			Brush brush2 = null;
+			IBrush brush = null;
+			IBrush brush2 = null;
 			if (backColor.IsEmpty)
 			{
 				backColor = Color.White;
@@ -1471,10 +1493,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				borderColor = Color.White;
 				borderWidth = 0;
 			}
-			pen.Color = borderColor;
-			pen.Width = borderWidth;
-			pen.Alignment = penAlignment;
-			pen.DashStyle = GetPenStyle(borderStyle);
+			using IPen borderPen = ResourceFactory.CreatePen(borderColor, borderWidth);
+			borderPen.Alignment = penAlignment;
+			borderPen.DashStyle = GetPenStyle(borderStyle);
+			bool ownsBrush = false;
 			if (backGradientType == GradientType.None)
 			{
 				solidBrush.Color = backColor;
@@ -1485,24 +1507,28 @@ namespace Microsoft.Reporting.Map.WebForms
 				RectangleF bounds = path.GetBounds();
 				bounds.Inflate(new SizeF(2f, 2f));
 				brush = GetGradientBrush(bounds, backColor, backSecondaryColor, backGradientType);
+				ownsBrush = true;
 			}
 			if (backHatchStyle != 0)
 			{
 				brush = GetHatchBrush(backHatchStyle, backColor, backSecondaryColor);
+				ownsBrush = true;
 			}
 			if (!string.IsNullOrEmpty(backImage) && backImageMode != MapImageWrapMode.Unscaled && backImageMode != MapImageWrapMode.Scaled)
 			{
 				brush2 = brush;
 				brush = GetTextureBrush(backImage, backImageTranspColor, backImageMode);
+				ownsBrush = true;
 			}
 			RectangleF bounds2 = path.GetBounds();
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
 				Image image = common.ImageLoader.LoadImage(backImage);
-				ImageAttributes imageAttributes = new ImageAttributes();
+				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(backImageTranspColor, backImageTranspColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(backImageTranspColor);
 				}
 				RectangleF rectangleF = default(RectangleF);
 				rectangleF.X = bounds2.X;
@@ -1547,10 +1573,10 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 				}
 				FillPath(brush, path);
-				Region clip = base.Clip;
-				base.Clip = new Region(path);
-				DrawImage(image, new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
-				base.Clip = clip;
+				GraphicsState clipState = Save();
+				SetClip(path, CombineMode.Replace);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				Restore(clipState);
 			}
 			else
 			{
@@ -1562,7 +1588,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (borderColor != Color.Empty && borderWidth > 0 && borderStyle != 0)
 			{
-				DrawPath(pen, path);
+				DrawPath(borderPen, path);
+			}
+			if (ownsBrush)
+			{
+				brush.Dispose();
 			}
 		}
 
@@ -1713,9 +1743,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return absoluteRectangle;
 		}
 
-		internal GraphicsPath CreateRoundedRectPath(RectangleF rect, float[] cornerRadius)
+		internal IGraphicsPath CreateRoundedRectPath(RectangleF rect, float[] cornerRadius)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			graphicsPath.AddLine(rect.X + cornerRadius[0], rect.Y, rect.Right - cornerRadius[1], rect.Y);
 			graphicsPath.AddArc(rect.Right - 2f * cornerRadius[1], rect.Y, 2f * cornerRadius[1], 2f * cornerRadius[2], 270f, 90f);
 			graphicsPath.AddLine(rect.Right, rect.Y + cornerRadius[2], rect.Right, rect.Bottom - cornerRadius[3]);
@@ -1729,17 +1759,16 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void DrawRoundedRectShadowAbs(RectangleF rect, float[] cornerRadius, float radius, Color centerColor, Color surroundColor, float shadowScale)
 		{
-			GraphicsPath graphicsPath = CreateRoundedRectPath(rect, cornerRadius);
-			PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath);
+			using IGraphicsPath graphicsPath = CreateRoundedRectPath(rect, cornerRadius);
+			using IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
 			pathGradientBrush.CenterColor = centerColor;
-			Color[] array2 = pathGradientBrush.SurroundColors = new Color[1]
+			pathGradientBrush.SurroundColors = new Color[1]
 			{
 				surroundColor
 			};
 			pathGradientBrush.CenterPoint = new PointF(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
-			PointF pointF2 = pathGradientBrush.FocusScales = new PointF(1f - shadowScale * radius / rect.Width, 1f - shadowScale * radius / rect.Height);
+			pathGradientBrush.FocusScales = new PointF(1f - shadowScale * radius / rect.Width, 1f - shadowScale * radius / rect.Height);
 			FillPath(pathGradientBrush, graphicsPath);
-			graphicsPath?.Dispose();
 		}
 
 		internal void Draw3DBorderRel(Frame borderSkin, RectangleF rect, Color borderColor, Color backColor)
@@ -1775,7 +1804,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void DrawPieRel(RectangleF rect, float startAngle, float sweepAngle, Color backColor, MapHatchStyle backHatchStyle, string backImage, MapImageWrapMode backImageMode, Color backImageTranspColor, MapImageAlign backImageAlign, GradientType backGradientType, Color backSecondaryColor, Color borderColor, int borderWidth, MapDashStyle borderStyle, PenAlignment penAlignment, bool shadow, double shadowOffset, bool doughnut, float doughnutRadius, bool explodedShadow)
 		{
-			Pen pen = null;
+			IPen pen = null;
 			RectangleF absoluteRectangle = GetAbsoluteRectangle(rect);
 			if ((double)doughnutRadius == 100.0)
 			{
@@ -1785,14 +1814,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			Brush brush;
+			IBrush brush;
 			if (backHatchStyle != 0)
 			{
 				brush = GetHatchBrush(backHatchStyle, backColor, backSecondaryColor);
 			}
 			else if (backSecondaryColor.IsEmpty || backGradientType == GradientType.None)
 			{
-				brush = ((string.IsNullOrEmpty(backImage) || backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled) ? new SolidBrush(backColor) : GetTextureBrush(backImage, backImageTranspColor, backImageMode));
+				brush = ((string.IsNullOrEmpty(backImage) || backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled) ? ResourceFactory.CreateSolidBrush(backColor) : GetTextureBrush(backImage, backImageTranspColor, backImageMode));
 			}
 			else if (backGradientType == GradientType.Center)
 			{
@@ -1800,16 +1829,15 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			else
 			{
-				GraphicsPath graphicsPath = new GraphicsPath();
+				using IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 				graphicsPath.AddPie(absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height, startAngle, sweepAngle);
 				brush = GetGradientBrush(graphicsPath.GetBounds(), backColor, backSecondaryColor, backGradientType);
-				graphicsPath?.Dispose();
 			}
-			pen = new Pen(borderColor, borderWidth);
+			pen = ResourceFactory.CreatePen(borderColor, borderWidth);
 			pen.DashStyle = GetPenStyle(borderStyle);
 			if (doughnut)
 			{
-				GraphicsPath graphicsPath2 = new GraphicsPath();
+				using IGraphicsPath graphicsPath2 = ResourceFactory.CreatePath();
 				graphicsPath2.AddArc(absoluteRectangle.X + absoluteRectangle.Width * doughnutRadius / 200f - 1f, absoluteRectangle.Y + absoluteRectangle.Height * doughnutRadius / 200f - 1f, absoluteRectangle.Width - absoluteRectangle.Width * doughnutRadius / 100f + 2f, absoluteRectangle.Height - absoluteRectangle.Height * doughnutRadius / 100f + 2f, startAngle, sweepAngle);
 				graphicsPath2.AddArc(absoluteRectangle.X, absoluteRectangle.Y, absoluteRectangle.Width, absoluteRectangle.Height, startAngle + sweepAngle, 0f - sweepAngle);
 				graphicsPath2.CloseFigure();
@@ -1818,7 +1846,6 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					DrawPath(pen, graphicsPath2);
 				}
-				graphicsPath2?.Dispose();
 			}
 			else
 			{
@@ -1843,9 +1870,9 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private void DrawPieSoftShadow(double shadowOffset, float startAngle, float sweepAngle, bool explodedShadow, RectangleF absRect, Color backColor)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			using IGraphicsPath graphicsPath = ResourceFactory.CreatePath();
 			graphicsPath.AddEllipse(absRect.X, absRect.Y, absRect.Width, absRect.Height);
-			PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath);
+			using IPathGradientBrush pathGradientBrush = ResourceFactory.CreatePathGradientBrush(graphicsPath);
 			Color[] colors = new Color[3]
 			{
 				Color.FromArgb(0, backColor),
@@ -1871,7 +1898,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			RectangleF absoluteRectangle = GetAbsoluteRectangle(position);
 			Image image = common.ImageLoader.LoadImage(name);
-			DrawImage(image, absoluteRectangle);
+			DrawImage(ResourceFactory.WrapImage(image), absoluteRectangle);
 		}
 
 		internal static RectangleF Round(RectangleF rect)
@@ -1986,12 +2013,12 @@ namespace Microsoft.Reporting.Map.WebForms
 			return Color.FromArgb(beginColor.A, (int)num, (int)num2, (int)num3);
 		}
 
-		internal Pen GetSelectionPen(bool designTimeSelection, Color borderColor)
+		internal IPen GetSelectionPen(bool designTimeSelection, Color borderColor)
 		{
-			Pen pen = null;
+			IPen pen = null;
 			if (designTimeSelection)
 			{
-				pen = new Pen(Color.Black, 1f);
+				pen = ResourceFactory.CreatePen(Color.Black, 1f);
 				pen.DashStyle = DashStyle.Dot;
 				pen.DashPattern = new float[2]
 				{
@@ -2002,7 +2029,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			else
 			{
-				pen = new Pen(borderColor, 1f);
+				pen = ResourceFactory.CreatePen(borderColor, 1f);
 				pen.DashStyle = DashStyle.Dot;
 				pen.DashPattern = new float[2]
 				{
@@ -2013,17 +2040,16 @@ namespace Microsoft.Reporting.Map.WebForms
 			return pen;
 		}
 
-		internal Brush GetDesignTimeSelectionFillBrush()
+		internal IBrush GetDesignTimeSelectionFillBrush()
 		{
-			return new SolidBrush(Color.White);
+			return ResourceFactory.CreateSolidBrush(Color.White);
 		}
 
-		internal Pen GetDesignTimeSelectionBorderPen()
+		internal IPen GetDesignTimeSelectionBorderPen()
 		{
-			return new Pen(Color.Black)
-			{
-				Width = 1f / ScaleFactorX
-			};
+			IPen pen = ResourceFactory.CreatePen(Color.Black, 1f);
+			pen.Width = 1f / ScaleFactorX;
+			return pen;
 		}
 
 		internal void DrawSelection(RectangleF rect, bool designTimeSelection, Color borderColor, Color markerColor)
@@ -2040,7 +2066,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			visibleClipBounds.Height -= 1f;
 			rect = RectangleF.Intersect(rect, visibleClipBounds);
 			PointF pointF = new PointF(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
-			using (Pen pen = GetSelectionPen(designTimeSelection, borderColor))
+			using (IPen pen = GetSelectionPen(designTimeSelection, borderColor))
 			{
 				DrawLine(pen, new PointF(rect.Left, rect.Top), new PointF(rect.Right, rect.Top));
 				DrawLine(pen, new PointF(rect.Left, rect.Bottom), new PointF(rect.Right, rect.Bottom));
@@ -2075,8 +2101,8 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			float num = 6f / ScaleFactorX;
 			float num2 = 6f / ScaleFactorY;
-			Brush brush;
-			Pen pen;
+			IBrush brush;
+			IPen pen;
 			if (designTimeSelection)
 			{
 				brush = GetDesignTimeSelectionFillBrush();
@@ -2084,8 +2110,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			else
 			{
-				brush = new SolidBrush(markerColor);
-				pen = new Pen(borderColor, 1f);
+				brush = ResourceFactory.CreateSolidBrush(markerColor);
+				pen = ResourceFactory.CreatePen(borderColor, 1f);
 			}
 			for (int i = 0; i < markerPositions.Length; i++)
 			{

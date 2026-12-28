@@ -94,6 +94,14 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 			set => endCap = value;
 		}
 
+		private DashCap dashCap;
+
+		public DashCap DashCap
+		{
+			get => dashCap;
+			set => dashCap = value;
+		}
+
 		public LineJoin LineJoin
 		{
 			get => lineJoin;

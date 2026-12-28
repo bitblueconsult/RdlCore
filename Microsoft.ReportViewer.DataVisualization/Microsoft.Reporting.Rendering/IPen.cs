@@ -21,6 +21,8 @@ namespace Microsoft.Reporting.Rendering
 
 		LineCap EndCap { get; set; }
 
+		DashCap DashCap { get; set; }
+
 		LineJoin LineJoin { get; set; }
 
 		PenAlignment Alignment { get; set; }

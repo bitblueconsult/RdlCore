@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -113,7 +114,10 @@ namespace Microsoft.Reporting.Map.WebForms
 			val = Math.Min(val, rect.Width / 2f);
 			val = Math.Min(val, rect.Height / 2f);
 			val = (float)Math.Ceiling(val);
-			graph.FillRectangle(new SolidBrush(borderSkin.PageColor), rect);
+			using (IBrush pageBrush = graph.ResourceFactory.CreateSolidBrush(borderSkin.PageColor))
+			{
+				graph.FillRectangle(pageBrush, rect);
+			}
 			if (drawOutsideTopLeftShadow)
 			{
 				rectangleF2 = rectangleF;
@@ -132,7 +136,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			rectangleF2 = rectangleF;
 			rectangleF2.Width -= val * 0.3f;
 			rectangleF2.Height -= val * 0.3f;
-			GraphicsPath graphicsPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius);
+			IGraphicsPath graphicsPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius);
 			graph.DrawPathAbs(graphicsPath, backColor, backHatchStyle, backImage, backImageMode, backImageTranspColor, backImageAlign, backGradientType, backSecondaryColor, borderColor, borderWidth, borderStyle, PenAlignment.Inset);
 			graphicsPath?.Dispose();
 			if (drawScrews)
@@ -158,9 +162,13 @@ namespace Microsoft.Reporting.Map.WebForms
 				rectangleF2 = rectangleF;
 				rectangleF2.Width -= val * 0.3f;
 				rectangleF2.Height -= val * 0.3f;
-				using (Region region = new Region(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + 0.5f * val, rectangleF2.Height + 0.5f * val), cornerRadius)))
+				using (GraphicsPath outerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + 0.5f * val, rectangleF2.Height + 0.5f * val), cornerRadius)))
+				using (Region region = new Region(outerPath))
 				{
-					region.Complement(graph.CreateRoundedRectPath(rectangleF2, cornerRadius));
+					using (GraphicsPath innerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
+					{
+						region.Complement(innerPath);
+					}
 					Region clip = graph.Clip;
 					graph.Clip = region;
 					rectangleF2.X -= 0.5f * val;
@@ -174,13 +182,20 @@ namespace Microsoft.Reporting.Map.WebForms
 			rectangleF2 = rectangleF;
 			rectangleF2.Width -= val * 0.3f;
 			rectangleF2.Height -= val * 0.3f;
-			using (Region region2 = new Region(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X + val * 0.5f, rectangleF2.Y + val * 0.5f, rectangleF2.Width - 0.2f * val, rectangleF2.Height - 0.2f * val), cornerRadius)))
+			using (GraphicsPath outerPath2 = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X + val * 0.5f, rectangleF2.Y + val * 0.5f, rectangleF2.Width - 0.2f * val, rectangleF2.Height - 0.2f * val), cornerRadius)))
+			using (Region region2 = new Region(outerPath2))
 			{
 				RectangleF rect2 = rectangleF2;
 				rect2.Width += val;
 				rect2.Height += val;
-				region2.Complement(graph.CreateRoundedRectPath(rect2, cornerRadius));
-				region2.Intersect(graph.CreateRoundedRectPath(rectangleF2, cornerRadius));
+				using (GraphicsPath complementPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rect2, cornerRadius)))
+				{
+					region2.Complement(complementPath);
+				}
+				using (GraphicsPath intersectPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
+				{
+					region2.Intersect(intersectPath);
+				}
 				Region clip2 = graph.Clip;
 				graph.Clip = region2;
 				graph.DrawRoundedRectShadowAbs(rect2, cornerRadius, val, Color.Transparent, Color.FromArgb(175, sunken ? color : Color.White), 1f);
@@ -197,12 +212,16 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private void DrawScrew(MapGraphics graph, RectangleF rect)
 		{
-			Pen pen = new Pen(Color.FromArgb(128, 255, 255, 255), 1f);
-			graph.DrawEllipse(pen, rect.X, rect.Y, rect.Width, rect.Height);
-			graph.DrawLine(pen, rect.X + 2f, rect.Y + rect.Height - 2f, rect.Right - 2f, rect.Y + 2f);
-			pen = new Pen(Color.FromArgb(128, Color.Black), 1f);
-			graph.DrawEllipse(pen, rect.X + 1f, rect.Y + 1f, rect.Width, rect.Height);
-			graph.DrawLine(pen, rect.X + 3f, rect.Y + rect.Height - 1f, rect.Right - 1f, rect.Y + 3f);
+			using (IPen pen = graph.ResourceFactory.CreatePen(Color.FromArgb(128, 255, 255, 255), 1f))
+			{
+				graph.DrawEllipse(pen, rect.X, rect.Y, rect.Width, rect.Height);
+				graph.DrawLine(pen, rect.X + 2f, rect.Y + rect.Height - 2f, rect.Right - 2f, rect.Y + 2f);
+			}
+			using (IPen pen2 = graph.ResourceFactory.CreatePen(Color.FromArgb(128, Color.Black), 1f))
+			{
+				graph.DrawEllipse(pen2, rect.X + 1f, rect.Y + 1f, rect.Width, rect.Height);
+				graph.DrawLine(pen2, rect.X + 3f, rect.Y + rect.Height - 1f, rect.Right - 1f, rect.Y + 3f);
+			}
 		}
 	}
 }

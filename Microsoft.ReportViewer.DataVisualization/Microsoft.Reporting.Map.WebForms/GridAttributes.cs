@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -241,6 +242,14 @@ namespace Microsoft.Reporting.Map.WebForms
 				Width = LineWidth,
 				DashStyle = MapGraphics.GetPenStyle(LineStyle)
 			};
+		}
+
+		internal IPen GetPen(MapGraphics g)
+		{
+			IPen pen = g.ResourceFactory.CreatePen(LineColor, LineWidth);
+			pen.Width = LineWidth;
+			pen.DashStyle = MapGraphics.GetPenStyle(LineStyle);
+			return pen;
 		}
 
 		void ISelectable.DrawSelection(MapGraphics g, RectangleF clipRect, bool designTimeSelection)

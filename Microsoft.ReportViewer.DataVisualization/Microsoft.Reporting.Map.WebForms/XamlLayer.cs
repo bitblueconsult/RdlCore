@@ -1,6 +1,6 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -8,11 +8,11 @@ namespace Microsoft.Reporting.Map.WebForms
 	{
 		private PointF origin = PointF.Empty;
 
-		private GraphicsPath[] paths;
+		private IGraphicsPath[] paths;
 
-		private Brush[] brushes;
+		private IBrush[] brushes;
 
-		private Pen[] pens;
+		private IPen[] pens;
 
 		private XamlLayer[] innerLayers;
 
@@ -20,7 +20,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public PointF Origin => origin;
 
-		public GraphicsPath[] Paths
+		public IGraphicsPath[] Paths
 		{
 			get
 			{
@@ -30,7 +30,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				if (paths != value && paths != null)
 				{
-					GraphicsPath[] array = paths;
+					IGraphicsPath[] array = paths;
 					for (int i = 0; i < array.Length; i++)
 					{
 						array[i]?.Dispose();
@@ -40,7 +40,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		public Brush[] Brushes
+		public IBrush[] Brushes
 		{
 			get
 			{
@@ -50,7 +50,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				if (brushes != value && brushes != null)
 				{
-					Brush[] array = brushes;
+					IBrush[] array = brushes;
 					for (int i = 0; i < array.Length; i++)
 					{
 						array[i]?.Dispose();
@@ -60,7 +60,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		public Pen[] Pens
+		public IPen[] Pens
 		{
 			get
 			{
@@ -70,7 +70,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				if (pens != value && pens != null)
 				{
-					Pen[] array = pens;
+					IPen[] array = pens;
 					for (int i = 0; i < array.Length; i++)
 					{
 						array[i]?.Dispose();

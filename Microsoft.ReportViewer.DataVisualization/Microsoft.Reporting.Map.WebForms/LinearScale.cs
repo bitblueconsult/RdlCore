@@ -8,6 +8,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
+using System.Numerics;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -731,10 +732,10 @@ namespace Microsoft.Reporting.Map.WebForms
 			return (ZoomPanel)Parent;
 		}
 
-		private GraphicsPath GetBarPath(float barOffsetInside, float barOffsetOutside)
+		private IGraphicsPath GetBarPath(float barOffsetInside, float barOffsetOutside)
 		{
 			MapGraphics graph = Common.Graph;
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = graph.ResourceFactory.CreatePath();
 			float num = 0f;
 			if (MajorTickMark.Visible)
 			{
@@ -788,30 +789,26 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				gap.SetOffsetBase(MinorTickMark.Placement, MinorTickMark.Length);
 			}
-			using (GraphicsPath graphicsPath = GetBarPath(gap.Inside, gap.Outside))
+			using (IGraphicsPath graphicsPath = GetBarPath(gap.Inside, gap.Outside))
 			{
-				Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
+				Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
 			}
 		}
 
-		internal GraphicsPath GetShadowPath()
+		internal IGraphicsPath GetShadowPath()
 		{
 			if (Visible && ShadowOffset != 0f && Width > 0f)
 			{
-				GraphicsPath barPath = GetBarPath(Width / 2f, Width / 2f);
-				using (Matrix matrix = new Matrix())
-				{
-					matrix.Translate(ShadowOffset, ShadowOffset);
-					barPath.Transform(matrix);
-					return barPath;
-				}
+				IGraphicsPath barPath = GetBarPath(Width / 2f, Width / 2f);
+				barPath.Transform(Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset));
+				return barPath;
 			}
 			return null;
 		}
 
 		private void RenderBar(MapGraphics g)
 		{
-			using (GraphicsPath path = GetBarPath(Width / 2f, Width / 2f))
+			using (IGraphicsPath path = GetBarPath(Width / 2f, Width / 2f))
 			{
 				g.DrawPathAbs(path, FillColor, FillHatchStyle, "", MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, FillGradientType, FillSecondaryColor, BorderColor, BorderWidth, BorderStyle, PenAlignment.Outset);
 			}
@@ -902,7 +899,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						{
 							if (ShadowOffset != 0f)
 							{
-								using (IBrush brush = graph.ResourceFactory.WrapBrush(graph.GetShadowBrush()))
+								using (IBrush brush = graph.GetShadowBrush())
 								{
 									RectangleF layoutRectangle = rectangleF;
 									layoutRectangle.Offset(ShadowOffset, ShadowOffset);
@@ -921,7 +918,7 @@ namespace Microsoft.Reporting.Map.WebForms
 							}
 							if (ShadowOffset != 0f)
 							{
-								using (IBrush brush3 = graph.ResourceFactory.WrapBrush(graph.GetShadowBrush()))
+								using (IBrush brush3 = graph.GetShadowBrush())
 								{
 									using (Matrix matrix2 = matrix.Clone())
 									{
@@ -1128,9 +1125,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return Reversed;
 		}
 
-		internal Brush GetLightBrush(MapGraphics g, CustomTickMark tickMark, Color fillColor, GraphicsPath path)
+		internal IBrush GetLightBrush(MapGraphics g, CustomTickMark tickMark, Color fillColor, IGraphicsPath path)
 		{
-			Brush brush = null;
+			IBrush brush = null;
 			if (tickMark.EnableGradient)
 			{
 				HSV hsv = ColorHandler.ColorToHSV(fillColor);
@@ -1141,10 +1138,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				float num = 1f - tickMark.GradientDensity / 100f;
 				if (tickMark.Shape == MarkerStyle.Circle)
 				{
-					brush = new PathGradientBrush(path);
-					((PathGradientBrush)brush).CenterColor = fillColor;
-					((PathGradientBrush)brush).CenterPoint = new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
-					((PathGradientBrush)brush).SurroundColors = new Color[1]
+					IPathGradientBrush pathGradientBrush = g.ResourceFactory.CreatePathGradientBrush(path);
+					pathGradientBrush.CenterColor = fillColor;
+					pathGradientBrush.CenterPoint = new PointF(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
+					pathGradientBrush.SurroundColors = new Color[1]
 					{
 						color
 					};
@@ -1159,11 +1156,12 @@ namespace Microsoft.Reporting.Map.WebForms
 						0f,
 						1f
 					};
-					((PathGradientBrush)brush).Blend = blend;
+					pathGradientBrush.Blend = blend;
+					brush = pathGradientBrush;
 				}
 				else
 				{
-					brush = new LinearGradientBrush(path.GetBounds(), color, fillColor, LinearGradientMode.Vertical);
+					ILinearGradientBrush linearGradientBrush = g.ResourceFactory.CreateLinearGradientBrush(path.GetBounds(), color, fillColor, 90f);
 					Blend blend2 = new Blend();
 					blend2.Factors = new float[3]
 					{
@@ -1177,12 +1175,13 @@ namespace Microsoft.Reporting.Map.WebForms
 						0.5f,
 						1f
 					};
-					((LinearGradientBrush)brush).Blend = blend2;
+					linearGradientBrush.Blend = blend2;
+					brush = linearGradientBrush;
 				}
 			}
 			else
 			{
-				brush = new SolidBrush(fillColor);
+				brush = g.ResourceFactory.CreateSolidBrush(fillColor);
 			}
 			return brush;
 		}
@@ -1208,20 +1207,21 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			SizeF sizeF = new SizeF(g.GetAbsoluteDimension(tickMark.Width), g.GetAbsoluteDimension(tickMark.Length));
 			Color color = tickMark.FillColor;
-			using (GraphicsPath graphicsPath = g.CreateMarker(absolutePoint, sizeF.Width, sizeF.Height, tickMark.Shape))
+			using (IGraphicsPath graphicsPath = g.CreateMarker(absolutePoint, sizeF.Width, sizeF.Height, tickMark.Shape))
 			{
-				using (Brush brush = GetLightBrush(g, tickMark, color, graphicsPath))
+				using (IBrush brush = GetLightBrush(g, tickMark, color, graphicsPath))
 				{
-					graphicsPath.Transform(matrix);
+					Matrix3x2 matrix3x2 = matrix == null ? Matrix3x2.Identity : new Matrix3x2(matrix.Elements[0], matrix.Elements[1], matrix.Elements[2], matrix.Elements[3], matrix.Elements[4], matrix.Elements[5]);
+					graphicsPath.Transform(matrix3x2);
 					if (tickMark.EnableGradient)
 					{
-						if (brush is LinearGradientBrush)
+						if (brush is ILinearGradientBrush linearGradientBrush)
 						{
-							((LinearGradientBrush)brush).Transform = matrix;
+							linearGradientBrush.MultiplyTransform(matrix3x2, MatrixOrder.Prepend);
 						}
-						else if (brush is PathGradientBrush)
+						else if (brush is IPathGradientBrush pathGradientBrush)
 						{
-							((PathGradientBrush)brush).Transform = matrix;
+							pathGradientBrush.MultiplyTransform(matrix3x2, MatrixOrder.Prepend);
 						}
 					}
 					if (ShadowOffset != 0f)
@@ -1231,7 +1231,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					g.FillPath(brush, graphicsPath, 0f, useBrushOffset: false, circularFill: false);
 					if (tickMark.BorderWidth > 0)
 					{
-						using (Pen pen = new Pen(tickMark.BorderColor, tickMark.BorderWidth))
+						using (IPen pen = g.ResourceFactory.CreatePen(tickMark.BorderColor, tickMark.BorderWidth))
 						{
 							pen.Alignment = PenAlignment.Outset;
 							g.DrawPath(pen, graphicsPath);
@@ -1251,28 +1251,24 @@ namespace Microsoft.Reporting.Map.WebForms
 				float num = image.Height;
 				float num2 = absoluteDimension / num;
 				Rectangle destRect = new Rectangle(0, 0, (int)((float)image.Width * num2), (int)((float)image.Height * num2));
-				ImageAttributes imageAttributes = new ImageAttributes();
+				IChartImage chartImage = g.ResourceFactory.WrapImage(image);
+				using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 				if (tickMark.ImageTransColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(tickMark.ImageTransColor, tickMark.ImageTransColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(tickMark.ImageTransColor);
 				}
 				Matrix transform = g.Transform;
 				Matrix matrix2 = g.Transform.Clone();
 				matrix2.Multiply(matrix, MatrixOrder.Prepend);
 				if (drawShadow)
 				{
-					ColorMatrix colorMatrix = new ColorMatrix();
-					colorMatrix.Matrix00 = 0f;
-					colorMatrix.Matrix11 = 0f;
-					colorMatrix.Matrix22 = 0f;
-					colorMatrix.Matrix33 = Common.MapCore.ShadowIntensity / 100f;
-					imageAttributes.SetColorMatrix(colorMatrix);
+					imageAttributes.SetChannelScale(0f, 0f, 0f, Common.MapCore.ShadowIntensity / 100f);
 					matrix2.Translate(ShadowOffset, ShadowOffset, MatrixOrder.Append);
 				}
 				destRect.X = (int)(centerPoint.X - (float)(destRect.Width / 2));
 				destRect.Y = (int)(centerPoint.Y - (float)(destRect.Height / 2));
 				g.Transform = matrix2;
-				g.DrawImage(image, destRect, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, destRect, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 				g.Transform = transform;
 			}
 		}

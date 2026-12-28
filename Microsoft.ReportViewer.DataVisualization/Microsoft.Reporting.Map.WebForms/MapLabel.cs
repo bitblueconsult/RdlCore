@@ -376,7 +376,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
 			IBrush brush = null;
-			brush = ((!drawShadow) ? g.ResourceFactory.CreateSolidBrush(TextColor) : g.ResourceFactory.WrapBrush(g.GetShadowBrush()));
+			brush = ((!drawShadow) ? g.ResourceFactory.CreateSolidBrush(TextColor) : g.GetShadowBrush());
 			try
 			{
 				if (num != 0f)
@@ -413,7 +413,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				brush?.Dispose();
 			}
-			g.Graphics.TextRenderingHint = textRenderingHint;
+			g.TextRenderingHint = textRenderingHint;
 		}
 
 		private RectangleF DetermineTextRectangle(MapGraphics g, ITextFormat stringFormat)
@@ -515,28 +515,23 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (num != 0f)
 			{
 				PointF point = new PointF(absoluteRectangle.X + absoluteRectangle.Width / 2f, absoluteRectangle.Y + absoluteRectangle.Height / 2f);
-				using (Matrix nativeMatrix = new Matrix())
-				{
-					nativeMatrix.RotateAt(num, point);
-					float[] elements = nativeMatrix.Elements;
-					graphicsPath.Transform(new Matrix3x2(elements[0], elements[1], elements[2], elements[3], elements[4], elements[5]));
-				}
+				graphicsPath.Transform(Matrix3x2.CreateRotation(num * (float)(Math.PI / 180.0), new Vector2(point.X, point.Y)));
 				return graphicsPath;
 			}
 			return graphicsPath;
 		}
 
-		internal Brush GetBackBrush(MapGraphics g)
+		internal IBrush GetBackBrush(MapGraphics g)
 		{
 			RectangleF absoluteRectangle = g.GetAbsoluteRectangle(new RectangleF(0f, 0f, 100f, 100f));
-			Brush brush = null;
+			IBrush brush = null;
 			Color backColor = BackColor;
 			Color backSecondaryColor = BackSecondaryColor;
 			GradientType backGradientType = BackGradientType;
 			MapHatchStyle backHatchStyle = BackHatchStyle;
 			if (backHatchStyle != 0)
 			{
-				brush = MapGraphics.GetHatchBrush(backHatchStyle, backColor, backSecondaryColor);
+				brush = g.GetHatchBrush(backHatchStyle, backColor, backSecondaryColor);
 			}
 			else if (backGradientType != 0)
 			{
@@ -545,28 +540,28 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (num != 0f)
 				{
 					PointF pointF = new PointF(absoluteRectangle.X + absoluteRectangle.Width / 2f, absoluteRectangle.Y + absoluteRectangle.Height / 2f);
-					if (brush is LinearGradientBrush)
+					if (brush is ILinearGradientBrush linearGradientBrush)
 					{
-						((LinearGradientBrush)brush).TranslateTransform(0f - pointF.X, 0f - pointF.Y, MatrixOrder.Append);
-						((LinearGradientBrush)brush).RotateTransform(num, MatrixOrder.Append);
-						((LinearGradientBrush)brush).TranslateTransform(pointF.X, pointF.Y, MatrixOrder.Append);
+						linearGradientBrush.TranslateTransform(0f - pointF.X, 0f - pointF.Y, MatrixOrder.Append);
+						linearGradientBrush.RotateTransform(num, MatrixOrder.Append);
+						linearGradientBrush.TranslateTransform(pointF.X, pointF.Y, MatrixOrder.Append);
 					}
-					else if (brush is PathGradientBrush)
+					else if (brush is IPathGradientBrush pathGradientBrush)
 					{
-						((PathGradientBrush)brush).TranslateTransform(0f - pointF.X, 0f - pointF.Y, MatrixOrder.Append);
-						((PathGradientBrush)brush).RotateTransform(num, MatrixOrder.Append);
-						((PathGradientBrush)brush).TranslateTransform(pointF.X, pointF.Y, MatrixOrder.Append);
+						pathGradientBrush.TranslateTransform(0f - pointF.X, 0f - pointF.Y, MatrixOrder.Append);
+						pathGradientBrush.RotateTransform(num, MatrixOrder.Append);
+						pathGradientBrush.TranslateTransform(pointF.X, pointF.Y, MatrixOrder.Append);
 					}
 				}
 			}
 			else
 			{
-				brush = new SolidBrush(backColor);
+				brush = g.ResourceFactory.CreateSolidBrush(backColor);
 			}
 			return brush;
 		}
 
-		internal Pen GetPen()
+		internal IPen GetPen(MapGraphics g)
 		{
 			if (BorderWidth <= 0 || BorderStyle == MapDashStyle.None)
 			{
@@ -575,11 +570,10 @@ namespace Microsoft.Reporting.Map.WebForms
 			_ = BorderColor;
 			_ = BorderWidth;
 			_ = BorderStyle;
-			return new Pen(BorderColor, BorderWidth)
-			{
-				DashStyle = MapGraphics.GetPenStyle(BorderStyle),
-				Alignment = PenAlignment.Center
-			};
+			IPen pen = g.ResourceFactory.CreatePen(BorderColor, BorderWidth);
+			pen.DashStyle = MapGraphics.GetPenStyle(BorderStyle);
+			pen.Alignment = PenAlignment.Center;
+			return pen;
 		}
 
 		internal override object GetDefaultPropertyValue(string prop, object currentValue)

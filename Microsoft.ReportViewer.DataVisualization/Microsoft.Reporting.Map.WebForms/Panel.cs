@@ -710,9 +710,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return result;
 		}
 
-		internal virtual GraphicsPath GetHotRegionPath(MapGraphics g)
+		internal virtual IGraphicsPath GetHotRegionPath(MapGraphics g)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 			RectangleF rect = new RectangleF(GetAbsoluteLocation(), GetAbsoluteSize());
 			graphicsPath.AddRectangle(rect);
 			return graphicsPath;
@@ -752,7 +752,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					RectangleF rect = absoluteRectangle;
 					rect.Offset(BackShadowOffset, BackShadowOffset);
-					g.FillRectangle(g.ResourceFactory.WrapBrush(g.GetShadowBrush()), rect);
+					using (IBrush shadowBrush = g.GetShadowBrush())
+					{
+						g.FillRectangle(shadowBrush, rect);
+					}
 				}
 				if (IsMakeTransparentRequired())
 				{
@@ -761,7 +764,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						g.FillRectangle(brush, absoluteRectangle);
 					}
 				}
-				using (IBrush brush2 = g.ResourceFactory.WrapBrush(g.CreateBrush(absoluteRectangle, BackColor, BackHatchStyle, "", MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, BackGradientType, BackSecondaryColor)))
+				using (IBrush brush2 = g.CreateBrush(absoluteRectangle, BackColor, BackHatchStyle, "", MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, BackGradientType, BackSecondaryColor))
 				{
 					g.FillRectangle(brush2, absoluteRectangle);
 				}

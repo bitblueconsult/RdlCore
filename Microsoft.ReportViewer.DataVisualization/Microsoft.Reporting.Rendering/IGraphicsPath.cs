@@ -89,6 +89,9 @@ namespace Microsoft.Reporting.Rendering
 
 		bool IsVisible(PointF point);
 
+		/// <summary>Abstracts <c>GraphicsPath.IsOutlineVisible(PointF, Pen)</c> - tests whether a point lies on the stroked outline of this path.</summary>
+		bool IsOutlineVisible(PointF point, IPen pen);
+
 		void Reset();
 	}
 }

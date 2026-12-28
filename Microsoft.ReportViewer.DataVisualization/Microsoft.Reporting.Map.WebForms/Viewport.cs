@@ -519,9 +519,12 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					RectangleF rect = rectangleF;
 					rect.Offset(BackShadowOffset, BackShadowOffset);
-					g.FillRectangle(g.ResourceFactory.WrapBrush(g.GetShadowBrush()), rect);
+					using (IBrush shadowBrush = g.GetShadowBrush())
+					{
+						g.FillRectangle(shadowBrush, rect);
+					}
 				}
-				using (IBrush brush = g.ResourceFactory.WrapBrush(g.CreateBrush(rectangleF, BackColor, BackHatchStyle, "", MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, BackGradientType, BackSecondaryColor)))
+				using (IBrush brush = g.CreateBrush(rectangleF, BackColor, BackHatchStyle, "", MapImageWrapMode.Unscaled, Color.Empty, MapImageAlign.Center, BackGradientType, BackSecondaryColor))
 				{
 					g.FillRectangle(brush, rectangleF);
 				}

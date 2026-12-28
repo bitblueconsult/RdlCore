@@ -76,6 +76,30 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		public CompositingQuality CompositingQuality
+		{
+			get
+			{
+				return RenderingObject.CompositingQuality;
+			}
+			set
+			{
+				RenderingObject.CompositingQuality = value;
+			}
+		}
+
+		public InterpolationMode InterpolationMode
+		{
+			get
+			{
+				return RenderingObject.InterpolationMode;
+			}
+			set
+			{
+				RenderingObject.InterpolationMode = value;
+			}
+		}
+
 		public Region Clip
 		{
 			get
@@ -275,6 +299,16 @@ namespace Microsoft.Reporting.Map.WebForms
 			RenderingObject.SetClip(rect);
 		}
 
+		public void SetClip(RectangleF rect, CombineMode combineMode)
+		{
+			RenderingObject.SetClip(rect, combineMode);
+		}
+
+		public RectangleF GetClipBounds()
+		{
+			return RenderingObject.GetClipBounds();
+		}
+
 		public void SetTitle(string title)
 		{
 			if (activeRenderingType == RenderingType.Svg)
@@ -353,5 +387,13 @@ namespace Microsoft.Reporting.Map.WebForms
 		public SizeF MeasureString(string text, IChartFont font) => RenderingObject.MeasureString(text, font);
 
 		public void SetClip(IGraphicsPath path, CombineMode combineMode) => RenderingObject.SetClip(path, combineMode);
+
+		public void DrawImage(IChartImage image, Rectangle destRect, int srcX, int srcY, int srcWidth, int srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttr) =>
+			RenderingObject.DrawImage(image, destRect, srcX, srcY, srcWidth, srcHeight, srcUnit, imageAttr);
+
+		public void DrawImage(IChartImage image, Rectangle destRect, float srcX, float srcY, float srcWidth, float srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttrs) =>
+			RenderingObject.DrawImage(image, destRect, srcX, srcY, srcWidth, srcHeight, srcUnit, imageAttrs);
+
+		public void DrawImage(IChartImage image, RectangleF rect) => RenderingObject.DrawImage(image, rect);
 	}
 }

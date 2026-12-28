@@ -578,6 +578,19 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		public bool IsVisible(PointF point) => NativePath.Contains(point.X, point.Y);
 
+		public bool IsOutlineVisible(PointF point, IPen pen)
+		{
+			using SKPaint stroke = new SKPaint
+			{
+				Style = SKPaintStyle.Stroke,
+				StrokeWidth = pen is SkiaPen skiaPen ? skiaPen.NativePaint.StrokeWidth : 1f,
+				IsAntialias = true,
+			};
+			using SKPath widened = new SKPath();
+			stroke.GetFillPath(NativePath, widened);
+			return widened.Contains(point.X, point.Y);
+		}
+
 		public void Reset()
 		{
 			NativePath.Reset();

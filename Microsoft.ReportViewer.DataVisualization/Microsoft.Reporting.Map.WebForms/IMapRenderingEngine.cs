@@ -26,6 +26,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			set;
 		}
 
+		CompositingQuality CompositingQuality
+		{
+			get;
+			set;
+		}
+
+		InterpolationMode InterpolationMode
+		{
+			get;
+			set;
+		}
+
 		Region Clip
 		{
 			get;
@@ -105,6 +117,10 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		void SetClip(RectangleF rect);
 
+		void SetClip(RectangleF rect, CombineMode combineMode);
+
+		RectangleF GetClipBounds();
+
 		void SetClip(GraphicsPath path, CombineMode combineMode);
 
 		void TranslateTransform(float dx, float dy);
@@ -165,5 +181,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		SizeF MeasureString(string text, IChartFont font);
 
 		void SetClip(IGraphicsPath path, CombineMode combineMode);
+
+		void DrawImage(IChartImage image, Rectangle destRect, int srcX, int srcY, int srcWidth, int srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttr);
+
+		void DrawImage(IChartImage image, Rectangle destRect, float srcX, float srcY, float srcWidth, float srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttrs);
+
+		void DrawImage(IChartImage image, RectangleF rect);
 	}
 }

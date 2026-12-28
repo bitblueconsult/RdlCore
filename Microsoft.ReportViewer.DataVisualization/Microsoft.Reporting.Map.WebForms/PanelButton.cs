@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Numerics;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -181,23 +183,23 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public void Render(MapGraphics g)
 		{
-			using (GraphicsPath graphicsPath = GetButtonPath(g))
+			using (IGraphicsPath graphicsPath = GetButtonPath(g))
 			{
 				g.DrawPathAbs(graphicsPath, BackColor, MapHatchStyle.None, string.Empty, MapImageWrapMode.Unscaled, Color.Black, MapImageAlign.Center, GradientType.None, Color.White, BorderColor, 1, MapDashStyle.Solid, PenAlignment.Center);
 				if (Common != null)
 				{
-					Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
+					Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
 				}
 			}
-			using (GraphicsPath path = GetButtonFacePath(g))
+			using (IGraphicsPath path = GetButtonFacePath(g))
 			{
 				g.DrawPathAbs(path, SymbolColor, MapHatchStyle.None, string.Empty, MapImageWrapMode.Unscaled, Color.Black, MapImageAlign.Center, GradientType.None, Color.White, SymbolBorderColor, 1, MapDashStyle.Solid, PenAlignment.Center);
 			}
 		}
 
-		private GraphicsPath GetButtonPath(MapGraphics g)
+		private IGraphicsPath GetButtonPath(MapGraphics g)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 			switch (Style)
 			{
 			case PanelButtonStyle.Rectangle:
@@ -273,9 +275,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return graphicsPath;
 		}
 
-		private GraphicsPath GetButtonFacePath(MapGraphics g)
+		private IGraphicsPath GetButtonFacePath(MapGraphics g)
 		{
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 			RectangleF rectangleF = RectangleF.Inflate(g.GetAbsoluteRectangle(Bounds), -4f, -4f);
 			if (rectangleF.Width < 1f || rectangleF.Height < 1f)
 			{
@@ -324,7 +326,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return graphicsPath;
 		}
 
-		private void CreateArrowPath(MapGraphics g, GraphicsPath path)
+		private void CreateArrowPath(MapGraphics g, IGraphicsPath path)
 		{
 			if (Type != PanelButtonType.NaviagateCenter && (Style == PanelButtonStyle.Rectangle || Style == PanelButtonStyle.RoundedRectangle))
 			{
@@ -350,20 +352,23 @@ namespace Microsoft.Reporting.Map.WebForms
 					new PointF(left, y)
 				});
 				path.CloseAllFigures();
-				Matrix matrix = new Matrix();
+				float angle = 0f;
 				switch (Type)
 				{
 				case PanelButtonType.NaviagateSouth:
-					matrix.RotateAt(180f, new PointF(x, y2));
+					angle = 180f;
 					break;
 				case PanelButtonType.NaviagateEast:
-					matrix.RotateAt(90f, new PointF(x, y2));
+					angle = 90f;
 					break;
 				case PanelButtonType.NaviagateWest:
-					matrix.RotateAt(270f, new PointF(x, y2));
+					angle = 270f;
 					break;
 				}
-				path.Transform(matrix);
+				if (angle != 0f)
+				{
+					path.Transform(Matrix3x2.CreateRotation(angle * (float)(Math.PI / 180.0), new Vector2(x, y2)));
+				}
 			}
 		}
 

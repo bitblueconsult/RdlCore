@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Numerics;
 using Microsoft.Reporting.Rendering;
 
@@ -96,6 +97,29 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 	}
 
 	/// <summary>Map engine Milestone A adapter — wraps <see cref="System.Drawing.Drawing2D.HatchBrush"/> behind <see cref="IHatchBrush"/>.</summary>
+	internal sealed class GdiTextureBrush : ITextureBrush
+	{
+		internal TextureBrush NativeBrush { get; }
+
+		internal GdiTextureBrush(Image image, RectangleF rect, ImageAttributes attributes)
+		{
+			NativeBrush = new TextureBrush(image, rect, attributes);
+		}
+
+		internal GdiTextureBrush(TextureBrush existingBrush)
+		{
+			NativeBrush = existingBrush;
+		}
+
+		public WrapMode WrapMode
+		{
+			get => NativeBrush.WrapMode;
+			set => NativeBrush.WrapMode = value;
+		}
+
+		public void Dispose() => NativeBrush.Dispose();
+	}
+
 	internal sealed class GdiHatchBrush : IHatchBrush
 	{
 		internal HatchBrush NativeBrush { get; }

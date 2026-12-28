@@ -8,15 +8,17 @@ using System.Drawing.Design;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
+using System.Numerics;
 using System.Text;
 using System.Xml;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
 	[TypeConverter(typeof(ShapeConverter))]
 	internal class Shape : NamedElement, IContentElement, ILayerElement, IToolTipProvider, ISelectable, ISpatialElement, IImageMapProvider
 	{
-		private GraphicsPath[] cachedPaths;
+		private IGraphicsPath[] cachedPaths;
 
 		private RectangleF[] cachedPathBounds;
 
@@ -1492,7 +1494,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			string text = (TextInt.IndexOf("#", StringComparison.Ordinal) == -1) ? TextInt : GetMapCore().ResolveAllKeywords(TextInt, this);
 			text = text.Replace("\\n", "\n");
-			StringFormat stringFormat = new StringFormat();
+			ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 			if (TextAlignment == ContentAlignment.BottomRight)
 			{
 				stringFormat.Alignment = StringAlignment.Near;
@@ -1538,7 +1540,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				stringFormat.Alignment = StringAlignment.Far;
 				stringFormat.LineAlignment = StringAlignment.Far;
 			}
-			SizeF sizeF = g.MeasureString(text, Font, new SizeF(0f, 0f), StringFormat.GenericTypographic);
+			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
+			SizeF sizeF = g.MeasureString(text, bridgedFont, new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
 			if (TextVisibility == TextVisibility.Auto && sizeF.Width > cachedPathBounds[largestPathIndex].Width)
 			{
 				return;
@@ -1547,14 +1550,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y - 1f, 0f, 0f).Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 			if (TextShadowOffset != 0)
 			{
-				using (Brush brush = g.GetShadowBrush())
+				using (IBrush brush = g.GetShadowBrush())
 				{
-					g.DrawString(point: new PointF(centerPointInContentPixels.X + (float)TextShadowOffset, centerPointInContentPixels.Y + (float)TextShadowOffset), s: text, font: Font, brush: brush, format: stringFormat);
+					g.DrawString(point: new PointF(centerPointInContentPixels.X + (float)TextShadowOffset, centerPointInContentPixels.Y + (float)TextShadowOffset), s: text, font: bridgedFont, brush: brush, format: stringFormat);
 				}
 			}
-			using (Brush brush2 = new SolidBrush(TextColor))
+			using (IBrush brush2 = g.ResourceFactory.CreateSolidBrush(TextColor))
 			{
-				g.DrawString(text, Font, brush2, centerPointInContentPixels, stringFormat);
+				g.DrawString(text, bridgedFont, brush2, centerPointInContentPixels, stringFormat);
 			}
 		}
 
@@ -1580,14 +1583,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			string text = (TextInt.IndexOf("#", StringComparison.Ordinal) == -1) ? TextInt : GetMapCore().ResolveAllKeywords(TextInt, this);
 			text = text.Replace("\\n", "\n");
-			SizeF sizeF = g.MeasureString(text, Font, new SizeF(0f, 0f), StringFormat.GenericTypographic);
+			SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(Font), new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
 			PointF centerPointInContentPixels = GetCenterPointInContentPixels(g);
 			cachedTextBounds = new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y, sizeF.Width, sizeF.Height);
 			cachedTextBounds.Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 			return cachedTextBounds;
 		}
 
-		internal GraphicsPath[] GetPaths(MapGraphics g)
+		internal IGraphicsPath[] GetPaths(MapGraphics g)
 		{
 			if (!VisibleInt || ShapeData.Points == null)
 			{
@@ -1629,7 +1632,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					continue;
 				}
-				GraphicsPath graphicsPath = new GraphicsPath();
+				IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 				graphicsPath.StartFigure();
 				graphicsPath.AddPolygon(array);
 				graphicsPath.CloseFigure();
@@ -1648,14 +1651,16 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 					else
 					{
-						((GraphicsPath)arrayList[index]).AddPath(graphicsPath, connect: false);
-						arrayList2[index] = RectangleF.Union((RectangleF)arrayList2[index], graphicsPath.GetBounds());
+						((IGraphicsPath)arrayList[index]).AddPath(graphicsPath, connect: false);
+						graphicsPath.Dispose();
+						arrayList2[index] = RectangleF.Union((RectangleF)arrayList2[index], ((IGraphicsPath)arrayList[index]).GetBounds());
 					}
 				}
 				else if (ShapeData.Segments[i].PolygonSignedArea > 0.0 && arrayList.Count > 0)
 				{
-					((GraphicsPath)arrayList[index]).AddPath(graphicsPath, connect: false);
-					arrayList2[index] = RectangleF.Union((RectangleF)arrayList2[index], graphicsPath.GetBounds());
+					((IGraphicsPath)arrayList[index]).AddPath(graphicsPath, connect: false);
+					graphicsPath.Dispose();
+					arrayList2[index] = RectangleF.Union((RectangleF)arrayList2[index], ((IGraphicsPath)arrayList[index]).GetBounds());
 				}
 				else
 				{
@@ -1668,7 +1673,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 				}
 			}
-			cachedPaths = (GraphicsPath[])arrayList.ToArray(typeof(GraphicsPath));
+			cachedPaths = (IGraphicsPath[])arrayList.ToArray(typeof(IGraphicsPath));
 			cachedPathBounds = (RectangleF[])arrayList2.ToArray(typeof(RectangleF));
 			return cachedPaths;
 		}
@@ -1768,7 +1773,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			if (cachedPaths != null)
 			{
-				GraphicsPath[] array = cachedPaths;
+				IGraphicsPath[] array = cachedPaths;
 				for (int i = 0; i < array.Length; i++)
 				{
 					array[i]?.Dispose();
@@ -1804,7 +1809,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return (PointF[])arrayList.ToArray(typeof(PointF));
 		}
 
-		internal Brush GetBackBrush(MapGraphics g, GraphicsPath path, RectangleF pathBounds)
+		internal IBrush GetBackBrush(MapGraphics g, IGraphicsPath path, RectangleF pathBounds)
 		{
 			Color color = ApplyLayerTransparency(ColorInt);
 			Color color2 = ApplyLayerTransparency(SecondaryColorInt);
@@ -1812,26 +1817,26 @@ namespace Microsoft.Reporting.Map.WebForms
 			MapHatchStyle mapHatchStyle = HatchStyleInt;
 			if (mapHatchStyle != 0)
 			{
-				return MapGraphics.GetHatchBrush(mapHatchStyle, color, color2);
+				return g.GetHatchBrush(mapHatchStyle, color, color2);
 			}
 			if (gradientType != 0)
 			{
 				return g.GetGradientBrush(pathBounds, color, color2, gradientType);
 			}
-			return new SolidBrush(color);
+			return g.ResourceFactory.CreateSolidBrush(color);
 		}
 
-		internal Pen GetPen(Brush backBrush)
+		internal IPen GetPen(MapGraphics g, IBrush backBrush)
 		{
-			Pen pen = null;
+			IPen pen = null;
 			if (BorderWidthInt <= 0)
 			{
-				pen = new Pen(backBrush);
+				pen = g.ResourceFactory.CreatePen(backBrush, 1f);
 				pen.Width = 1f;
 			}
 			else
 			{
-				pen = new Pen(ApplyLayerTransparency(BorderColorInt), BorderWidthInt);
+				pen = g.ResourceFactory.CreatePen(ApplyLayerTransparency(BorderColorInt), BorderWidthInt);
 				pen.DashStyle = MapGraphics.GetPenStyle(BorderStyleInt);
 			}
 			pen.Alignment = PenAlignment.Center;
@@ -1898,7 +1903,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return false;
 			}
-			GraphicsPath[] paths = GetPaths(g);
+			IGraphicsPath[] paths = GetPaths(g);
 			if (paths == null)
 			{
 				return false;
@@ -1924,21 +1929,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			GraphicsPath[] paths = GetPaths(g);
+			IGraphicsPath[] paths = GetPaths(g);
 			for (int i = 0; i < paths.Length; i++)
 			{
 				if (paths[i] != null)
 				{
-					using (Brush brush = g.GetShadowBrush())
+					using (IBrush brush = g.GetShadowBrush())
 					{
-						Matrix matrix = new Matrix();
 						int shadowOffsetInt = ShadowOffsetInt;
-						matrix.Translate(shadowOffsetInt, shadowOffsetInt, MatrixOrder.Append);
-						paths[i].Transform(matrix);
+						paths[i].Transform(Matrix3x2.CreateTranslation(shadowOffsetInt, shadowOffsetInt));
 						g.FillPath(brush, paths[i]);
-						matrix.Reset();
-						matrix.Translate(-shadowOffsetInt, -shadowOffsetInt, MatrixOrder.Append);
-						paths[i].Transform(matrix);
+						paths[i].Transform(Matrix3x2.CreateTranslation(-shadowOffsetInt, -shadowOffsetInt));
 					}
 				}
 			}
@@ -1953,17 +1954,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			g.StartHotRegion(this);
 			try
 			{
-				GraphicsPath[] paths = GetPaths(g);
+				IGraphicsPath[] paths = GetPaths(g);
 				for (int i = 0; i < paths.Length; i++)
 				{
 					if (paths[i] == null)
 					{
 						continue;
 					}
-					using (Brush brush = GetBackBrush(g, paths[i], cachedPathBounds[i]))
+					using (IBrush brush = GetBackBrush(g, paths[i], cachedPathBounds[i]))
 					{
 						g.FillPath(brush, paths[i]);
-						using (Pen pen = GetPen(brush))
+						using (IPen pen = GetPen(g, brush))
 						{
 							if (pen != null)
 							{
@@ -1972,7 +1973,12 @@ namespace Microsoft.Reporting.Map.WebForms
 						}
 					}
 				}
-				hotRegions.SetHotRegion(g, this, paths);
+				GraphicsPath[] nativePaths = new GraphicsPath[paths.Length];
+				for (int j = 0; j < paths.Length; j++)
+				{
+					nativePaths[j] = (paths[j] != null) ? g.ResourceFactory.UnwrapPath(paths[j]) : null;
+				}
+				hotRegions.SetHotRegion(g, this, nativePaths);
 			}
 			finally
 			{
@@ -2040,8 +2046,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					PointF centerPointInContentPixels = GetCenterPointInContentPixels(g);
 					AntiAliasing antiAliasing = g.AntiAliasing;
 					g.AntiAliasing = AntiAliasing.None;
-					g.DrawLine(Pens.Red, centerPointInContentPixels.X - 8f, centerPointInContentPixels.Y, centerPointInContentPixels.X + 8f, centerPointInContentPixels.Y);
-					g.DrawLine(Pens.Red, centerPointInContentPixels.X, centerPointInContentPixels.Y - 8f, centerPointInContentPixels.X, centerPointInContentPixels.Y + 8f);
+					using (IPen redPen = g.ResourceFactory.CreatePen(Color.Red, 1f))
+					{
+						g.DrawLine(redPen, centerPointInContentPixels.X - 8f, centerPointInContentPixels.Y, centerPointInContentPixels.X + 8f, centerPointInContentPixels.Y);
+						g.DrawLine(redPen, centerPointInContentPixels.X, centerPointInContentPixels.Y - 8f, centerPointInContentPixels.X, centerPointInContentPixels.Y + 8f);
+					}
 					g.AntiAliasing = antiAliasing;
 				}
 			}
@@ -2050,7 +2059,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		RectangleF ISelectable.GetSelectionRectangle(MapGraphics g, RectangleF clipRect)
 		{
 			RectangleF rectangleF = RectangleF.Empty;
-			GraphicsPath[] paths = GetPaths(g);
+			IGraphicsPath[] paths = GetPaths(g);
 			if (paths == null || paths.Length == 0)
 			{
 				return RectangleF.Empty;

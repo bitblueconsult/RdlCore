@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Numerics;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -9,30 +11,30 @@ namespace Microsoft.Reporting.Map.WebForms
 	{
 		protected char WHITESPACE_SUBSTITUTE = '-';
 
-		public GraphicsPath CreatePath(Font font, PointF[] points, string text, int startIndex, int labelOffset)
+		public IGraphicsPath CreatePath(MapGraphics g, IChartFont font, PointF[] points, string text, int startIndex, int labelOffset)
 		{
-			GraphicsPath gBendedText;
-			int num = BendText(out gBendedText, points, text, font, startIndex, backward: false, calculateOnly: true, labelOffset);
+			IGraphicsPath gBendedText;
+			int num = BendText(g, out gBendedText, points, text, font, startIndex, backward: false, calculateOnly: true, labelOffset);
 			if (num != -1)
 			{
 				if (points[num].X < points[startIndex].X)
 				{
-					BendText(out gBendedText, points, text, font, startIndex, backward: true, calculateOnly: false, labelOffset);
+					BendText(g, out gBendedText, points, text, font, startIndex, backward: true, calculateOnly: false, labelOffset);
 				}
 				else
 				{
-					BendText(out gBendedText, points, text, font, startIndex, backward: false, calculateOnly: false, labelOffset);
+					BendText(g, out gBendedText, points, text, font, startIndex, backward: false, calculateOnly: false, labelOffset);
 				}
 			}
 			return gBendedText;
 		}
 
-		protected int BendText(out GraphicsPath gBendedText, PointF[] points, string text, Font font, int startIndex, bool backward, bool calculateOnly, int labelOffset)
+		protected int BendText(MapGraphics g, out IGraphicsPath gBendedText, PointF[] points, string text, IChartFont font, int startIndex, bool backward, bool calculateOnly, int labelOffset)
 		{
 			gBendedText = null;
-			using (GraphicsPath graphicsPath = new GraphicsPath())
+			using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 			{
-				graphicsPath.AddString(text, font.FontFamily, (int)font.Style, font.Size, new Point(0, 0), new StringFormat());
+				graphicsPath.AddString(text, font, new PointF(0f, 0f), g.ResourceFactory.CreateTextFormat());
 				double num = graphicsPath.GetBounds().Height + graphicsPath.GetBounds().Y;
 				graphicsPath.Reset();
 				double distanceFound = 0.0;
@@ -55,15 +57,15 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						flag2 = false;
 					}
-					graphicsPath.AddString(c.ToString(CultureInfo.CurrentCulture), font.FontFamily, (int)font.Style, font.Size, new Point(0, 0), new StringFormat());
+					graphicsPath.AddString(c.ToString(CultureInfo.CurrentCulture), font, new PointF(0f, 0f), g.ResourceFactory.CreateTextFormat());
 					double num7 = graphicsPath.GetBounds().Width + graphicsPath.GetBounds().X;
 					double num8 = graphicsPath.GetBounds().X;
 					double num9 = num / 2.0;
 					if (backward)
 					{
-						Matrix matrix = new Matrix();
-						matrix.RotateAt(180f, new PointF(graphicsPath.GetBounds().X + graphicsPath.GetBounds().Width / 2f, (float)(num / 2.0)));
-						graphicsPath.Transform(matrix);
+						RectangleF bounds = graphicsPath.GetBounds();
+						PointF center = new PointF(bounds.X + bounds.Width / 2f, (float)(num / 2.0));
+						graphicsPath.Transform(Matrix3x2.CreateRotation((float)Math.PI, new Vector2(center.X, center.Y)));
 					}
 					if (num5 < points.Length)
 					{
@@ -91,17 +93,13 @@ namespace Microsoft.Reporting.Map.WebForms
 							}
 						}
 					}
-					Matrix matrix2 = new Matrix();
-					matrix2.RotateAt((float)(num2 * 180.0 / Math.PI), new PointF((float)num8, (float)num9));
-					Matrix matrix3 = new Matrix();
-					matrix3.Translate((float)(num3 - num8), (float)(num4 - num9));
-					graphicsPath.Transform(matrix2);
-					graphicsPath.Transform(matrix3);
+					graphicsPath.Transform(Matrix3x2.CreateRotation((float)num2, new Vector2((float)num8, (float)num9)));
+					graphicsPath.Transform(Matrix3x2.CreateTranslation((float)(num3 - num8), (float)(num4 - num9)));
 					if (!calculateOnly && !flag2)
 					{
 						if (gBendedText == null)
 						{
-							gBendedText = new GraphicsPath();
+							gBendedText = g.ResourceFactory.CreatePath();
 						}
 						gBendedText.AddPath(graphicsPath, connect: false);
 					}

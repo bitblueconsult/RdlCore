@@ -3,6 +3,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -844,15 +845,16 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void RenderDynamicShadows(MapGraphics g)
 		{
-			using (GraphicsPath graphicsPath = new GraphicsPath())
+			using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 			{
-				GraphicsPath shadowPath = Pointer.GetShadowPath(g);
+				IGraphicsPath shadowPath = Pointer.GetShadowPath(g);
 				if (shadowPath != null)
 				{
 					graphicsPath.AddPath(shadowPath, connect: false);
+					shadowPath.Dispose();
 				}
 				graphicsPath.FillMode = FillMode.Winding;
-				using (Brush brush = g.GetShadowBrush())
+				using (IBrush brush = g.GetShadowBrush())
 				{
 					g.FillPath(brush, graphicsPath);
 				}
@@ -861,15 +863,16 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void RenderStaticShadows(MapGraphics g)
 		{
-			using (GraphicsPath graphicsPath = new GraphicsPath())
+			using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 			{
-				GraphicsPath shadowPath = Scale.GetShadowPath();
+				IGraphicsPath shadowPath = Scale.GetShadowPath();
 				if (shadowPath != null)
 				{
 					graphicsPath.AddPath(shadowPath, connect: false);
+					shadowPath.Dispose();
 				}
 				graphicsPath.FillMode = FillMode.Winding;
-				using (Brush brush = g.GetShadowBrush())
+				using (IBrush brush = g.GetShadowBrush())
 				{
 					g.FillPath(brush, graphicsPath);
 				}

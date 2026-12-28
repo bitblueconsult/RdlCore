@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -68,7 +69,10 @@ namespace Microsoft.Reporting.Map.WebForms
 			val = Math.Min(val, rect.Width / 2f);
 			val = Math.Min(val, rect.Height / 2f);
 			val = (float)Math.Ceiling(val);
-			graph.FillRectangle(new SolidBrush(borderSkin.PageColor), rect);
+			using (IBrush pageBrush = graph.ResourceFactory.CreateSolidBrush(borderSkin.PageColor))
+			{
+				graph.FillRectangle(pageBrush, rect);
+			}
 			rectangleF2 = rectangleF;
 			rectangleF2.Width -= val * 0.3f;
 			rectangleF2.Height -= val * 0.3f;
@@ -84,12 +88,16 @@ namespace Microsoft.Reporting.Map.WebForms
 			rectangleF2.Y = rectangleF.Y + 3f;
 			rectangleF2.Width -= val * 0.75f;
 			rectangleF2.Height -= val * 0.75f;
-			GraphicsPath graphicsPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius);
+			IGraphicsPath graphicsPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius);
 			graph.DrawPathAbs(graphicsPath, backColor, backHatchStyle, backImage, backImageMode, backImageTranspColor, backImageAlign, backGradientType, backSecondaryColor, borderColor, borderWidth, borderStyle, PenAlignment.Inset);
 			graphicsPath?.Dispose();
-			using (Region region = new Region(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + val - val * 0.25f, rectangleF2.Height + val - val * 0.25f), cornerRadius)))
+			using (GraphicsPath outerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + val - val * 0.25f, rectangleF2.Height + val - val * 0.25f), cornerRadius)))
+			using (Region region = new Region(outerPath))
 			{
-				region.Complement(graph.CreateRoundedRectPath(rectangleF2, cornerRadius));
+				using (GraphicsPath innerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
+				{
+					region.Complement(innerPath);
+				}
 				Region clip = graph.Clip;
 				graph.Clip = region;
 				graph.DrawRoundedRectShadowAbs(rectangleF2, cornerRadius, val, Color.Transparent, Color.FromArgb(128, Color.Gray), 0.5f);

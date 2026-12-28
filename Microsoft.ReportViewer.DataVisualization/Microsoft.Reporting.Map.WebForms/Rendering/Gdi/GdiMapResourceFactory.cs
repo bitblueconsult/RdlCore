@@ -23,6 +23,13 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 
 		public IPathGradientBrush CreatePathGradientBrush(IGraphicsPath path) => new GdiPathGradientBrush(path);
 
+		public ITextureBrush CreateTextureBrush(IChartImage image, RectangleF destinationRect, IImageDrawOptions imageAttributes) =>
+			new GdiTextureBrush(((GdiChartImage)image).NativeImage, destinationRect, ((GdiImageDrawOptions)imageAttributes)?.NativeAttributes);
+
+		public IImageDrawOptions CreateImageDrawOptions() => new GdiImageDrawOptions();
+
+		public IChartImage WrapImage(Image image) => new GdiChartImage(image);
+
 		public IChartFont CreateFont(string familyName, float sizeInPoints) => new GdiChartFont(new Font(familyName, sizeInPoints));
 
 		public IChartFont CreateFont(string familyName, float size, FontStyle style) => new GdiChartFont(new Font(familyName, size, style));
@@ -34,6 +41,10 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 		public ITextFormat CreateTextFormat() => new GdiTextFormat(new StringFormat());
 
 		public ITextFormat CreateTypographicTextFormat() => new GdiTextFormat(new StringFormat(StringFormat.GenericTypographic));
+
+		public ITextFormat CreateDefaultTextFormat() => new GdiTextFormat(new StringFormat(StringFormat.GenericDefault));
+
+		public ITextFormat WrapTextFormat(StringFormat format) => new GdiTextFormat(format);
 
 		public IGraphicsPath CreatePath() => new GdiGraphicsPath();
 
@@ -49,6 +60,7 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 		{
 			SolidBrush b => new GdiSolidBrush(b),
 			LinearGradientBrush b => new GdiLinearGradientBrush(b),
+			TextureBrush b => new GdiTextureBrush(b),
 			HatchBrush b => new GdiHatchBrush(b),
 			PathGradientBrush b => new GdiPathGradientBrush(b),
 			_ => throw new System.NotSupportedException($"Unrecognized Brush implementation: {brush.GetType()}"),
@@ -58,6 +70,7 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 		{
 			GdiSolidBrush b => b.NativeBrush,
 			GdiLinearGradientBrush b => b.NativeBrush,
+			GdiTextureBrush b => b.NativeBrush,
 			GdiHatchBrush b => b.NativeBrush,
 			GdiPathGradientBrush b => b.NativeBrush,
 			_ => throw new System.NotSupportedException($"Unrecognized IBrush implementation: {brush.GetType()}"),

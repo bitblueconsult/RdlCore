@@ -39,6 +39,30 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		public CompositingQuality CompositingQuality
+		{
+			get
+			{
+				return graphics.CompositingQuality;
+			}
+			set
+			{
+				graphics.CompositingQuality = value;
+			}
+		}
+
+		public InterpolationMode InterpolationMode
+		{
+			get
+			{
+				return graphics.InterpolationMode;
+			}
+			set
+			{
+				graphics.InterpolationMode = value;
+			}
+		}
+
 		public bool IsClipEmpty => graphics.IsClipEmpty;
 
 		public Region Clip
@@ -243,6 +267,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			graphics.SetClip(rect);
 		}
 
+		public void SetClip(RectangleF rect, CombineMode combineMode)
+		{
+			base.SetClip(rect);
+			graphics.SetClip(rect, combineMode);
+		}
+
+		public RectangleF GetClipBounds()
+		{
+			return graphics.Clip.GetBounds(graphics);
+		}
+
 		public new void ResetClip()
 		{
 			base.ResetClip();
@@ -322,6 +357,18 @@ namespace Microsoft.Reporting.Map.WebForms
 		private static StringFormat Native(ITextFormat format) => format == null ? null : ((GdiTextFormat)format).NativeFormat;
 
 		private static GraphicsPath Native(IGraphicsPath path) => ((GdiGraphicsPath)path).NativePath;
+
+		private static Image Native(IChartImage image) => ((GdiChartImage)image).NativeImage;
+
+		private static ImageAttributes Native(IImageDrawOptions options) => options == null ? null : ((GdiImageDrawOptions)options).NativeAttributes;
+
+		public void DrawImage(IChartImage image, Rectangle destRect, int srcX, int srcY, int srcWidth, int srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttr) =>
+			DrawImage(Native(image), destRect, srcX, srcY, srcWidth, srcHeight, srcUnit, Native(imageAttr));
+
+		public void DrawImage(IChartImage image, Rectangle destRect, float srcX, float srcY, float srcWidth, float srcHeight, GraphicsUnit srcUnit, IImageDrawOptions imageAttrs) =>
+			DrawImage(Native(image), destRect, srcX, srcY, srcWidth, srcHeight, srcUnit, Native(imageAttrs));
+
+		public void DrawImage(IChartImage image, RectangleF rect) => DrawImage(Native(image), rect);
 
 		public void DrawLine(IPen pen, PointF pt1, PointF pt2) => DrawLine(Native(pen), pt1, pt2);
 

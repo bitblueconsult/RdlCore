@@ -1,13 +1,13 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class MarkerStyleAttrib
 	{
-		public GraphicsPath path;
+		public IGraphicsPath path;
 
-		public Brush brush;
+		public IBrush brush;
 
 		public MarkerStyleAttrib()
 		{

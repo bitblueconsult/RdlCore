@@ -479,7 +479,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					throw new InvalidOperationException("Unknown Legend Cell Type: " + CellType.ToString());
 				}
 				string cellText = GetCellText();
-				result = g.MeasureStringAbs(cellText + "I", cellFont);
+				result = g.MeasureStringAbs(cellText + "I", g.ResourceFactory.WrapFont(cellFont));
 			}
 			result.Width += (int)((float)((Margins.Left + Margins.Right) * singleWCharacterSize.Width) / 100f);
 			result.Height += (int)((float)((Margins.Top + Margins.Bottom) * singleWCharacterSize.Height) / 100f);
@@ -671,9 +671,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			bool disposeFont = false;
 			Font cellFont = GetCellFont(legendAutoFont, fontSizeReducedBy, out disposeFont);
 			g.StartHotRegion(this);
-			using (SolidBrush brush = new SolidBrush(GetCellTextColor()))
+			using (IBrush brush = g.ResourceFactory.CreateSolidBrush(GetCellTextColor()))
 			{
-				StringFormat stringFormat = new StringFormat(StringFormat.GenericDefault);
+				ITextFormat stringFormat = g.ResourceFactory.CreateDefaultTextFormat();
 				stringFormat.FormatFlags = StringFormatFlags.LineLimit;
 				stringFormat.Trimming = StringTrimming.EllipsisCharacter;
 				stringFormat.Alignment = StringAlignment.Center;
@@ -694,7 +694,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					stringFormat.LineAlignment = StringAlignment.Near;
 				}
-				SizeF sizeF = g.MeasureStringAbs(GetCellText(), cellFont, new SizeF(10000f, 10000f), stringFormat);
+				IChartFont bridgedFont = g.ResourceFactory.WrapFont(cellFont);
+				SizeF sizeF = g.MeasureStringAbs(GetCellText(), bridgedFont, new SizeF(10000f, 10000f), stringFormat);
 				if (sizeF.Height > (float)cellPosition.Height && (stringFormat.FormatFlags & StringFormatFlags.LineLimit) != 0)
 				{
 					stringFormat.FormatFlags ^= StringFormatFlags.LineLimit;
@@ -703,7 +704,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					stringFormat.FormatFlags |= StringFormatFlags.LineLimit;
 				}
-				g.DrawStringRel(GetCellText(), cellFont, brush, g.GetRelativeRectangle(cellPosition), stringFormat);
+				g.DrawStringRel(GetCellText(), bridgedFont, brush, g.GetRelativeRectangle(cellPosition), stringFormat);
 			}
 			g.EndHotRegion();
 			if (disposeFont)
@@ -776,21 +777,22 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				empty.Y = cellPosition.Y;
 			}
-			ImageAttributes imageAttributes = new ImageAttributes();
+			IChartImage chartImage = chartGraph.ResourceFactory.WrapImage(image);
+			using IImageDrawOptions imageAttributes = chartGraph.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTranspColor != Color.Empty)
 			{
-				imageAttributes.SetColorKey(ImageTranspColor, ImageTranspColor, ColorAdjustType.Default);
+				imageAttributes.SetTransparentColor(ImageTranspColor);
 			}
 			SmoothingMode smoothingMode = chartGraph.SmoothingMode;
-			CompositingQuality compositingQuality = chartGraph.Graphics.CompositingQuality;
-			InterpolationMode interpolationMode = chartGraph.Graphics.InterpolationMode;
+			CompositingQuality compositingQuality = chartGraph.CompositingQuality;
+			InterpolationMode interpolationMode = chartGraph.InterpolationMode;
 			chartGraph.SmoothingMode = SmoothingMode.AntiAlias;
-			chartGraph.Graphics.CompositingQuality = CompositingQuality.HighQuality;
-			chartGraph.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-			chartGraph.DrawImage(image, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+			chartGraph.CompositingQuality = CompositingQuality.HighQuality;
+			chartGraph.InterpolationMode = InterpolationMode.HighQualityBicubic;
+			chartGraph.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			chartGraph.SmoothingMode = smoothingMode;
-			chartGraph.Graphics.CompositingQuality = compositingQuality;
-			chartGraph.Graphics.InterpolationMode = interpolationMode;
+			chartGraph.CompositingQuality = compositingQuality;
+			chartGraph.InterpolationMode = interpolationMode;
 		}
 
 		private void PaintCellSeriesSymbol(MapGraphics g, int fontSizeReducedBy, Font legendAutoFont, SizeF singleWCharacterSize)
@@ -856,12 +858,13 @@ namespace Microsoft.Reporting.Map.WebForms
 				empty.Width = (int)((float)empty.Width / num3);
 				empty.X = (int)((float)r.X + (float)r.Width / 2f - (float)empty.Width / 2f);
 				empty.Y = (int)((float)r.Y + (float)r.Height / 2f - (float)empty.Height / 2f);
-				ImageAttributes imageAttributes = new ImageAttributes();
+				IChartImage chartImage = g.ResourceFactory.WrapImage(image);
+				using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 				if (legendItem.ImageTranspColor != Color.Empty)
 				{
-					imageAttributes.SetColorKey(legendItem.ImageTranspColor, legendItem.ImageTranspColor, ColorAdjustType.Default);
+					imageAttributes.SetTransparentColor(legendItem.ImageTranspColor);
 				}
-				g.DrawImage(image, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else if (legendItem.ItemStyle == LegendItemStyle.Shape)
 			{
@@ -886,46 +889,33 @@ namespace Microsoft.Reporting.Map.WebForms
 					int num5 = (legendItem.shadowOffset > 3) ? 3 : legendItem.shadowOffset;
 					if (num5 > 0)
 					{
-						using (Pen nativePen = Path.GetColorPen(g.GetShadowColor(), legendItem.PathWidth, legendItem.BorderWidth))
+						using (IPen pen = Path.GetColorPen(g, g.GetShadowColor(), legendItem.PathWidth, legendItem.BorderWidth))
 						{
-							if (nativePen != null)
+							if (pen != null)
 							{
-								using (IPen pen = g.ResourceFactory.WrapPen(nativePen))
-								{
-									graphicsPath.Transform(Matrix3x2.CreateTranslation(num5, num5));
-									g.DrawPath(pen, graphicsPath);
-									graphicsPath.Transform(Matrix3x2.CreateTranslation(-num5, -num5));
-								}
+								graphicsPath.Transform(Matrix3x2.CreateTranslation(num5, num5));
+								g.DrawPath(pen, graphicsPath);
+								graphicsPath.Transform(Matrix3x2.CreateTranslation(-num5, -num5));
 							}
 						}
 					}
 					if (legendItem.BorderWidth > 0)
 					{
-						using (Pen nativePen2 = Path.GetColorPen(legendItem.BorderColor, legendItem.PathWidth, legendItem.BorderWidth))
+						using (IPen pen2 = Path.GetColorPen(g, legendItem.BorderColor, legendItem.PathWidth, legendItem.BorderWidth))
 						{
-							if (nativePen2 != null)
+							if (pen2 != null)
 							{
-								using (IPen pen2 = g.ResourceFactory.WrapPen(nativePen2))
-								{
-									g.DrawPath(pen2, graphicsPath);
-								}
+								g.DrawPath(pen2, graphicsPath);
 							}
 						}
 					}
 					RectangleF bounds = graphicsPath.GetBounds();
 					bounds.Inflate((float)legendItem.PathWidth / 2f, (float)legendItem.PathWidth / 2f);
-					using (Pen nativePen3 = Path.GetFillPen(g, null, bounds, legendItem.PathWidth, legendItem.PathLineStyle, legendItem.Color, legendItem.SecondaryColor, legendItem.GradientType, legendItem.HatchStyle))
+					using (IPen pen3 = Path.GetFillPen(g, null, bounds, legendItem.PathWidth, legendItem.PathLineStyle, legendItem.Color, legendItem.SecondaryColor, legendItem.GradientType, legendItem.HatchStyle))
 					{
-						if (nativePen3 != null)
+						if (pen3 != null)
 						{
-							using (IPen pen3 = g.ResourceFactory.WrapPen(nativePen3))
-							{
-								g.DrawPath(pen3, graphicsPath);
-							}
-							if (nativePen3.Brush != null)
-							{
-								nativePen3.Brush.Dispose();
-							}
+							g.DrawPath(pen3, graphicsPath);
 						}
 					}
 				}
@@ -981,7 +971,7 @@ namespace Microsoft.Reporting.Map.WebForms
 							rect.Y += (rect.Height - rect.Width) / 2f;
 							rect.Height = rect.Width;
 						}
-						using (XamlRenderer xamlRenderer = Symbol.CreateXamlRenderer(markerStyle, color, rect))
+						using (XamlRenderer xamlRenderer = Symbol.CreateXamlRenderer(markerStyle, color, rect, g.ResourceFactory))
 						{
 							XamlLayer[] layers = xamlRenderer.Layers;
 							for (int i = 0; i < layers.Length; i++)

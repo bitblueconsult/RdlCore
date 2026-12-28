@@ -1,5 +1,5 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -9,7 +9,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public PointF[] Points;
 
-		public GraphicsPath Path;
+		public IGraphicsPath Path;
 
 		public RectangleF LabelRect;
 

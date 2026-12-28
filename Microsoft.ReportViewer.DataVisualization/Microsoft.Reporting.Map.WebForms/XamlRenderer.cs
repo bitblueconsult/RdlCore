@@ -5,13 +5,18 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Numerics;
 using System.Reflection;
 using System.Xml;
+using Microsoft.Reporting.Map.WebForms.Rendering;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class XamlRenderer : IDisposable
 	{
+		private IMapDrawingResourceFactory resourceFactory;
+
 		private XmlDocument xaml;
 
 		private bool allowPathGradientTransform = true;
@@ -66,8 +71,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			manifestResourceStream.Close();
 		}
 
-		public void ParseXaml(RectangleF viewportRect, Color[] layerHues)
+		public void ParseXaml(RectangleF viewportRect, Color[] layerHues, IMapDrawingResourceFactory resourceFactory)
 		{
+			this.resourceFactory = resourceFactory;
 			this.layerHues = layerHues;
 			XmlNode xmlNode = Xaml.DocumentElement;
 			if (xmlNode.Name == "Viewbox")
@@ -164,9 +170,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			int num3 = 0;
 			int num4 = CountChildNodes(canvasNode);
-			xamlLayer.Paths = new GraphicsPath[num4];
-			xamlLayer.Brushes = new Brush[num4];
-			xamlLayer.Pens = new Pen[num4];
+			xamlLayer.Paths = new IGraphicsPath[num4];
+			xamlLayer.Brushes = new IBrush[num4];
+			xamlLayer.Pens = new IPen[num4];
 			foreach (XmlNode childNode in canvasNode.ChildNodes)
 			{
 				if (childNode.NodeType == XmlNodeType.Comment)
@@ -207,7 +213,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				PointF location = rectangleF.Location;
 				RectangleF originalShapeRect = rectangleF;
 				rectangleF = TransformRectangle(rectangleF, fromBounds, toBounds);
-				GraphicsPath graphicsPath = new GraphicsPath();
+				IGraphicsPath graphicsPath = resourceFactory.CreatePath();
 				if (childNode.Name == "Ellipse")
 				{
 					graphicsPath.AddEllipse(rectangleF);
@@ -238,30 +244,30 @@ namespace Microsoft.Reporting.Map.WebForms
 					graphicsPath.AddRectangle(rectangleF);
 				}
 				xamlLayer.Paths[num3] = graphicsPath;
-				Brush brush = null;
+				IBrush brush = null;
 				XmlAttribute xmlAttribute7 = childNode.Attributes["Fill"];
 				XmlNode xmlNode3 = FindFillNode(childNode);
 				if (xmlAttribute7 != null)
 				{
 					Color color = ColorTranslator.FromHtml(xmlAttribute7.Value);
-					brush = new SolidBrush(TransformColor(color, layerIndex));
+					brush = resourceFactory.CreateSolidBrush(TransformColor(color, layerIndex));
 				}
 				else if (xmlNode3 != null)
 				{
 					brush = CreateBrush(FindChildNode(xmlNode3, "*"), layerIndex, rectangleF, originalShapeRect, fromBounds, toBounds);
 				}
 				xamlLayer.Brushes[num3] = brush;
-				Pen pen = null;
+				IPen pen = null;
 				XmlAttribute xmlAttribute8 = childNode.Attributes["Stroke"];
 				XmlNode xmlNode4 = FindStrokeNode(childNode);
 				if (xmlAttribute8 != null)
 				{
 					Color color2 = ColorTranslator.FromHtml(xmlAttribute8.Value);
-					pen = new Pen(TransformColor(color2, layerIndex));
+					pen = resourceFactory.CreatePen(TransformColor(color2, layerIndex), 1f);
 				}
 				else if (xmlNode4 != null)
 				{
-					pen = new Pen(CreateBrush(FindChildNode(xmlNode4, "*"), layerIndex, rectangleF, originalShapeRect, fromBounds, toBounds));
+					pen = resourceFactory.CreatePen(CreateBrush(FindChildNode(xmlNode4, "*"), layerIndex, rectangleF, originalShapeRect, fromBounds, toBounds), 1f);
 				}
 				XmlAttribute xmlAttribute9 = childNode.Attributes["StrokeThickness"];
 				if (xmlAttribute9 != null)
@@ -427,9 +433,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			return array;
 		}
 
-		private Brush CreateBrush(XmlNode brushNode, int layerIndex, RectangleF shapeRect, RectangleF originalShapeRect, RectangleF fromBounds, RectangleF toBounds)
+		private IBrush CreateBrush(XmlNode brushNode, int layerIndex, RectangleF shapeRect, RectangleF originalShapeRect, RectangleF fromBounds, RectangleF toBounds)
 		{
-			Brush brush = null;
+			IBrush brush = null;
 			if (brushNode.Name == "LinearGradientBrush")
 			{
 				PointF startPoint = ParsePoint(brushNode.Attributes["StartPoint"].Value);
@@ -458,7 +464,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				endPoint = RelativeToAbsolute(endPoint, shapeRect);
 				float stretchFactor = CalculateStretchFactor(startPoint, endPoint, shapeRect);
 				StretchBrushPoints(stretchFactor, ref startPoint, ref endPoint);
-				brush = new LinearGradientBrush(startPoint, endPoint, Color.Black, Color.Black);
+				ILinearGradientBrush linearBrush = resourceFactory.CreateLinearGradientBrush(startPoint, endPoint, Color.Black, Color.Black);
+				brush = linearBrush;
 				XmlNode xmlNode2 = FindChildNode(brushNode, "LinearGradientBrush.GradientStops");
 				if (xmlNode2 == null && FindChildNode(brushNode, "GradientStop") != null)
 				{
@@ -466,7 +473,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				}
 				if (xmlNode2 != null)
 				{
-					((LinearGradientBrush)brush).InterpolationColors = CreateColorBlend(xmlNode2, layerIndex, stretchFactor, radialBrush: false);
+					linearBrush.InterpolationColors = CreateColorBlend(xmlNode2, layerIndex, stretchFactor, radialBrush: false);
 				}
 				XmlNode xmlNode3 = FindChildNode(brushNode, "LinearGradientBrush.RelativeTransform");
 				if (xmlNode3 != null && xmlNode3.HasChildNodes)
@@ -507,16 +514,17 @@ namespace Microsoft.Reporting.Map.WebForms
 				rect.Offset(pointF2.X - pointF.X, pointF2.Y - pointF.Y);
 				float num5 = 8f;
 				rect.Inflate(rect.Size.Width * (num5 - 1f) / 2f, rect.Size.Height * (num5 - 1f) / 2f);
-				GraphicsPath graphicsPath = new GraphicsPath();
+				IGraphicsPath graphicsPath = resourceFactory.CreatePath();
 				graphicsPath.AddEllipse(rect);
-				brush = new PathGradientBrush(graphicsPath);
+				IPathGradientBrush pathBrush = resourceFactory.CreatePathGradientBrush(graphicsPath);
+				brush = pathBrush;
 				PointF relativePoint2 = new PointF(0.5f, 0.5f);
 				XmlAttribute xmlAttribute5 = brushNode.Attributes["GradientOrigin"];
 				if (xmlAttribute5 != null)
 				{
 					relativePoint2 = ParsePoint(xmlAttribute5.Value);
 				}
-				((PathGradientBrush)brush).CenterPoint = RelativeToAbsolute(relativePoint2, shapeRect);
+				pathBrush.CenterPoint = RelativeToAbsolute(relativePoint2, shapeRect);
 				XmlNode xmlNode4 = FindChildNode(brushNode, "RadialGradientBrush.GradientStops");
 				if (xmlNode4 == null && FindChildNode(brushNode, "GradientStop") != null)
 				{
@@ -524,7 +532,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				}
 				if (xmlNode4 != null)
 				{
-					((PathGradientBrush)brush).InterpolationColors = CreateColorBlend(xmlNode4, layerIndex, num5, radialBrush: true);
+					pathBrush.InterpolationColors = CreateColorBlend(xmlNode4, layerIndex, num5, radialBrush: true);
 				}
 				XmlNode xmlNode5 = FindChildNode(brushNode, "RadialGradientBrush.RelativeTransform");
 				if (xmlNode5 != null && xmlNode5.HasChildNodes)
@@ -561,19 +569,15 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					array2[i] = float.Parse(array[i], CultureInfo.InvariantCulture);
 				}
-				Matrix matrix = new Matrix(array2[0], array2[1], array2[2], array2[3], array2[4], array2[5]);
-				PointF[] array3 = new PointF[2]
-				{
-					startPoint,
-					endPoint
-				};
-				matrix.TransformPoints(array3);
-				startPoint = array3[0];
-				endPoint = array3[1];
+				Matrix3x2 matrix = new Matrix3x2(array2[0], array2[1], array2[2], array2[3], array2[4], array2[5]);
+				Vector2 start = Vector2.Transform(new Vector2(startPoint.X, startPoint.Y), matrix);
+				Vector2 end = Vector2.Transform(new Vector2(endPoint.X, endPoint.Y), matrix);
+				startPoint = new PointF(start.X, start.Y);
+				endPoint = new PointF(end.X, end.Y);
 			}
 		}
 
-		private void ApplyTransform(XmlNode transformNode, RectangleF shapeRect, RectangleF fromBounds, RectangleF toBounds, ref Brush brush)
+		private void ApplyTransform(XmlNode transformNode, RectangleF shapeRect, RectangleF fromBounds, RectangleF toBounds, ref IBrush brush)
 		{
 			XmlNode xmlNode = FindChildNode(transformNode, "TransformGroup");
 			if (xmlNode == null)
@@ -585,7 +589,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			Matrix matrix = null;
+			Matrix3x2? matrix = null;
 			XmlAttribute xmlAttribute = xmlNode2.Attributes["Matrix"];
 			if (xmlAttribute != null)
 			{
@@ -600,33 +604,33 @@ namespace Microsoft.Reporting.Map.WebForms
 				pointF.Y /= fromBounds.Height;
 				pointF.X *= toBounds.Width;
 				pointF.Y *= toBounds.Height;
-				Matrix matrix2 = new Matrix(array2[0], array2[1], array2[2], array2[3], 0f, 0f);
-				PointF[] array3 = new PointF[1]
-				{
-					new PointF(shapeRect.X, shapeRect.Y)
-				};
-				matrix2.TransformPoints(array3);
-				pointF.X += shapeRect.X - array3[0].X;
-				pointF.Y += shapeRect.Y - array3[0].Y;
+				Matrix3x2 matrix2 = new Matrix3x2(array2[0], array2[1], array2[2], array2[3], 0f, 0f);
+				Vector2 transformed = Vector2.Transform(new Vector2(shapeRect.X, shapeRect.Y), matrix2);
+				pointF.X += shapeRect.X - transformed.X;
+				pointF.Y += shapeRect.Y - transformed.Y;
 				array2[4] = pointF.X;
 				array2[5] = pointF.Y;
-				matrix = new Matrix(array2[0], array2[1], array2[2], array2[3], array2[4], array2[5]);
+				matrix = new Matrix3x2(array2[0], array2[1], array2[2], array2[3], array2[4], array2[5]);
 			}
-			if (matrix != null && brush is LinearGradientBrush)
+			if (matrix.HasValue)
 			{
-				Matrix matrix3 = ((LinearGradientBrush)brush).Transform.Clone();
-				matrix3.Multiply(matrix, MatrixOrder.Append);
-				((LinearGradientBrush)brush).Transform = matrix3;
-			}
-			else if (matrix != null && brush is PathGradientBrush && AllowPathGradientTransform)
-			{
-				Matrix matrix4 = ((PathGradientBrush)brush).Transform.Clone();
-				matrix4.Multiply(matrix, MatrixOrder.Append);
-				((PathGradientBrush)brush).Transform = matrix4;
+				ApplyBrushTransform(brush, matrix.Value);
 			}
 		}
 
-		private void ApplyRelativeTransform(XmlNode transformNode, RectangleF originalShapeRect, RectangleF shapeRect, RectangleF fromBounds, RectangleF toBounds, ref Brush brush)
+		private void ApplyBrushTransform(IBrush brush, Matrix3x2 matrix)
+		{
+			if (brush is ILinearGradientBrush linearGradientBrush)
+			{
+				linearGradientBrush.MultiplyTransform(matrix, MatrixOrder.Append);
+			}
+			else if (brush is IPathGradientBrush pathGradientBrush && AllowPathGradientTransform)
+			{
+				pathGradientBrush.MultiplyTransform(matrix, MatrixOrder.Append);
+			}
+		}
+
+		private void ApplyRelativeTransform(XmlNode transformNode, RectangleF originalShapeRect, RectangleF shapeRect, RectangleF fromBounds, RectangleF toBounds, ref IBrush brush)
 		{
 			XmlNode xmlNode = FindChildNode(transformNode, "TransformGroup");
 			if (xmlNode == null)
@@ -660,22 +664,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					scaleY = float.Parse(xmlAttribute4.Value, CultureInfo.InvariantCulture);
 				}
-				if (brush is LinearGradientBrush)
-				{
-					Matrix matrix = ((LinearGradientBrush)brush).Transform.Clone();
-					matrix.Translate(0f - relativePoint.X, 0f - relativePoint.Y, MatrixOrder.Append);
-					matrix.Scale(scaleX, scaleY, MatrixOrder.Append);
-					matrix.Translate(relativePoint.X, relativePoint.Y, MatrixOrder.Append);
-					((LinearGradientBrush)brush).Transform = matrix;
-				}
-				else if (brush is PathGradientBrush && AllowPathGradientTransform)
-				{
-					Matrix matrix2 = ((PathGradientBrush)brush).Transform.Clone();
-					matrix2.Translate(0f - relativePoint.X, 0f - relativePoint.Y, MatrixOrder.Append);
-					matrix2.Scale(scaleX, scaleY, MatrixOrder.Append);
-					matrix2.Translate(relativePoint.X, relativePoint.Y, MatrixOrder.Append);
-					((PathGradientBrush)brush).Transform = matrix2;
-				}
+				Matrix3x2 delta = Matrix3x2.CreateTranslation(0f - relativePoint.X, 0f - relativePoint.Y)
+					* Matrix3x2.CreateScale(scaleX, scaleY)
+					* Matrix3x2.CreateTranslation(relativePoint.X, relativePoint.Y);
+				ApplyBrushTransform(brush, delta);
 			}
 			XmlNode xmlNode3 = FindChildNode(xmlNode, "SkewTransform");
 			if (xmlNode3 != null)
@@ -694,22 +686,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					num2 = float.Parse(xmlAttribute6.Value, CultureInfo.InvariantCulture);
 				}
 				num2 = (float)Math.Tan((double)num2 * Math.PI / 180.0) * shapeRect.Height / shapeRect.Width;
-				if (brush is LinearGradientBrush)
-				{
-					Matrix matrix3 = ((LinearGradientBrush)brush).Transform.Clone();
-					matrix3.Translate(0f - shapeRect.X, 0f - shapeRect.Y, MatrixOrder.Append);
-					matrix3.Shear(num, num2, MatrixOrder.Append);
-					matrix3.Translate(shapeRect.X, shapeRect.Y, MatrixOrder.Append);
-					((LinearGradientBrush)brush).Transform = matrix3;
-				}
-				else if (brush is PathGradientBrush && AllowPathGradientTransform)
-				{
-					Matrix matrix4 = ((PathGradientBrush)brush).Transform.Clone();
-					matrix4.Translate(0f - shapeRect.X, 0f - shapeRect.Y, MatrixOrder.Append);
-					matrix4.Shear(num, num2, MatrixOrder.Append);
-					matrix4.Translate(shapeRect.X, shapeRect.Y, MatrixOrder.Append);
-					((PathGradientBrush)brush).Transform = matrix4;
-				}
+				Matrix3x2 shear = new Matrix3x2(1f, num2, num, 1f, 0f, 0f);
+				Matrix3x2 delta = Matrix3x2.CreateTranslation(0f - shapeRect.X, 0f - shapeRect.Y)
+					* shear
+					* Matrix3x2.CreateTranslation(shapeRect.X, shapeRect.Y);
+				ApplyBrushTransform(brush, delta);
 			}
 			XmlNode xmlNode4 = FindChildNode(xmlNode, "RotateTransform");
 			if (xmlNode4 != null)
@@ -732,18 +713,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					angle = float.Parse(xmlAttribute9.Value, CultureInfo.InvariantCulture);
 				}
-				if (brush is LinearGradientBrush)
-				{
-					Matrix matrix5 = ((LinearGradientBrush)brush).Transform.Clone();
-					matrix5.RotateAt(angle, relativePoint2, MatrixOrder.Append);
-					((LinearGradientBrush)brush).Transform = matrix5;
-				}
-				else if (brush is PathGradientBrush && AllowPathGradientTransform)
-				{
-					Matrix matrix6 = ((PathGradientBrush)brush).Transform.Clone();
-					matrix6.RotateAt(angle, relativePoint2, MatrixOrder.Append);
-					((PathGradientBrush)brush).Transform = matrix6;
-				}
+				Matrix3x2 rotate = Matrix3x2.CreateTranslation(0f - relativePoint2.X, 0f - relativePoint2.Y)
+					* Matrix3x2.CreateRotation(angle * (float)(Math.PI / 180.0))
+					* Matrix3x2.CreateTranslation(relativePoint2.X, relativePoint2.Y);
+				ApplyBrushTransform(brush, rotate);
 			}
 			XmlNode xmlNode5 = FindChildNode(xmlNode, "TranslateTransform");
 			if (xmlNode5 != null)
@@ -762,18 +735,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				relativePoint3 = RelativeToAbsolute(relativePoint3, shapeRect);
 				relativePoint3.X -= shapeRect.X;
 				relativePoint3.Y -= shapeRect.Y;
-				if (brush is LinearGradientBrush)
-				{
-					Matrix matrix7 = ((LinearGradientBrush)brush).Transform.Clone();
-					matrix7.Translate(relativePoint3.X, relativePoint3.Y, MatrixOrder.Append);
-					((LinearGradientBrush)brush).Transform = matrix7;
-				}
-				else if (brush is PathGradientBrush && AllowPathGradientTransform)
-				{
-					Matrix matrix8 = ((PathGradientBrush)brush).Transform.Clone();
-					matrix8.Translate(relativePoint3.X, relativePoint3.Y, MatrixOrder.Append);
-					((PathGradientBrush)brush).Transform = matrix8;
-				}
+				ApplyBrushTransform(brush, Matrix3x2.CreateTranslation(relativePoint3.X, relativePoint3.Y));
 			}
 		}
 
@@ -842,7 +804,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		private RectangleF GetStreamGeometryBounds(string[] parts, bool includeOrigin)
 		{
 			RectangleF rectangleF = RectangleF.Empty;
-			using (GraphicsPath graphicsPath = new GraphicsPath())
+			using (IGraphicsPath graphicsPath = resourceFactory.CreatePath())
 			{
 				PointF pointF = PointF.Empty;
 				for (int i = 0; i < parts.Length; i++)
@@ -914,7 +876,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return streamGeometry.Split(' ');
 		}
 
-		private void IntepretStreamGeometry(string[] parts, PointF shapeOffset, float stretchFactorX, float stretchFactorY, bool includeOrigin, RectangleF fromBounds, RectangleF toBounds, ref GraphicsPath graphicsPath)
+		private void IntepretStreamGeometry(string[] parts, PointF shapeOffset, float stretchFactorX, float stretchFactorY, bool includeOrigin, RectangleF fromBounds, RectangleF toBounds, ref IGraphicsPath graphicsPath)
 		{
 			shapeOffset.X /= stretchFactorX;
 			shapeOffset.Y /= stretchFactorY;

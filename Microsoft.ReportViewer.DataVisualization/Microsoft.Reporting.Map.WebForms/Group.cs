@@ -1035,7 +1035,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y - 1f, 0f, 0f).Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 			if (TextShadowOffset != 0)
 			{
-				using (IBrush brush = g.ResourceFactory.WrapBrush(g.GetShadowBrush()))
+				using (IBrush brush = g.GetShadowBrush())
 				{
 					g.DrawString(point: new PointF(centerPointInContentPixels.X + (float)TextShadowOffset, centerPointInContentPixels.Y + (float)TextShadowOffset), s: text, font: g.ResourceFactory.WrapFont(Font), brush: brush, format: stringFormat);
 				}
@@ -1056,7 +1056,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return clipRect.IntersectsWith(relative);
 		}
 
-		internal GraphicsPath GetPath(MapGraphics g, bool outlineOnly)
+		internal IGraphicsPath GetPath(MapGraphics g, bool outlineOnly)
 		{
 			if (Shapes.Count == 0)
 			{
@@ -1067,20 +1067,21 @@ namespace Microsoft.Reporting.Map.WebForms
 				ArrayList arrayList = new ArrayList();
 				foreach (Shape shape in Shapes)
 				{
-					GraphicsPath[] paths = shape.GetPaths(g);
-					arrayList.Add(paths[shape.largestPathIndex]);
+					IGraphicsPath[] paths = shape.GetPaths(g);
+					arrayList.Add(g.ResourceFactory.UnwrapPath(paths[shape.largestPathIndex]));
 				}
 				if (arrayList.Count > 0 && !GetMapCore().IsDesignMode())
 				{
-					return new GraphicsPathOutliner(g.Graphics).GetOutlinePath((GraphicsPath[])arrayList.ToArray(typeof(GraphicsPath)));
+					GraphicsPath outline = new GraphicsPathOutliner(g.Graphics).GetOutlinePath((GraphicsPath[])arrayList.ToArray(typeof(GraphicsPath)));
+					return outline == null ? null : g.ResourceFactory.WrapPath(outline);
 				}
 				return null;
 			}
-			GraphicsPath graphicsPath = new GraphicsPath();
+			IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 			foreach (Shape shape2 in Shapes)
 			{
-				GraphicsPath[] paths2 = shape2.GetPaths(g);
-				foreach (GraphicsPath addingPath in paths2)
+				IGraphicsPath[] paths2 = shape2.GetPaths(g);
+				foreach (IGraphicsPath addingPath in paths2)
 				{
 					graphicsPath.AddPath(addingPath, connect: false);
 				}
@@ -1108,7 +1109,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return (float)Math.Sqrt(num * num + num2 * num2);
 		}
 
-		internal Brush GetBackBrush(MapGraphics g, GraphicsPath path)
+		internal IBrush GetBackBrush(MapGraphics g, IGraphicsPath path)
 		{
 			RectangleF bounds = path.GetBounds();
 			Color color = ApplyLayerTransparency(ColorInt);
@@ -1117,27 +1118,26 @@ namespace Microsoft.Reporting.Map.WebForms
 			MapHatchStyle mapHatchStyle = HatchStyleInt;
 			if (mapHatchStyle != 0)
 			{
-				return MapGraphics.GetHatchBrush(mapHatchStyle, color, color2);
+				return g.GetHatchBrush(mapHatchStyle, color, color2);
 			}
 			if (gradientType != 0)
 			{
 				return g.GetGradientBrush(bounds, color, color2, gradientType);
 			}
-			return new SolidBrush(color);
+			return g.ResourceFactory.CreateSolidBrush(color);
 		}
 
-		internal Pen GetPen()
+		internal IPen GetPen(MapGraphics g)
 		{
 			if (BorderWidth <= 0)
 			{
 				return null;
 			}
-			return new Pen(ApplyLayerTransparency(BorderColorInt), BorderWidth)
-			{
-				DashStyle = MapGraphics.GetPenStyle(BorderStyle),
-				Alignment = PenAlignment.Center,
-				LineJoin = LineJoin.Round
-			};
+			IPen pen = g.ResourceFactory.CreatePen(ApplyLayerTransparency(BorderColorInt), BorderWidth);
+			pen.DashStyle = MapGraphics.GetPenStyle(BorderStyle);
+			pen.Alignment = PenAlignment.Center;
+			pen.LineJoin = LineJoin.Round;
+			return pen;
 		}
 
 		private Color ApplyLayerTransparency(Color color)
@@ -1208,7 +1208,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				return;
 			}
 			MapCore mapCore = GetMapCore();
-			using (GraphicsPath graphicsPath = GetPath(g, outlineOnly: false))
+			using (IGraphicsPath graphicsPath = GetPath(g, outlineOnly: false))
 			{
 				if (graphicsPath != null)
 				{
@@ -1221,8 +1221,11 @@ namespace Microsoft.Reporting.Map.WebForms
 						PointF centerPointInContentPixels = GetCenterPointInContentPixels(g);
 						AntiAliasing antiAliasing = g.AntiAliasing;
 						g.AntiAliasing = AntiAliasing.None;
-						g.DrawLine(Pens.Red, centerPointInContentPixels.X - 8f, centerPointInContentPixels.Y, centerPointInContentPixels.X + 8f, centerPointInContentPixels.Y);
-						g.DrawLine(Pens.Red, centerPointInContentPixels.X, centerPointInContentPixels.Y - 8f, centerPointInContentPixels.X, centerPointInContentPixels.Y + 8f);
+						using (IPen redPen = g.ResourceFactory.CreatePen(Color.Red, 1f))
+						{
+							g.DrawLine(redPen, centerPointInContentPixels.X - 8f, centerPointInContentPixels.Y, centerPointInContentPixels.X + 8f, centerPointInContentPixels.Y);
+							g.DrawLine(redPen, centerPointInContentPixels.X, centerPointInContentPixels.Y - 8f, centerPointInContentPixels.X, centerPointInContentPixels.Y + 8f);
+						}
 						g.AntiAliasing = antiAliasing;
 					}
 				}
