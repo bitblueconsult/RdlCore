@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using System;
 using System.Collections;
@@ -18,6 +19,8 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(PathConverter))]
 	internal class Path : NamedElement, IContentElement, ILayerElement, IToolTipProvider, ISelectable, ISpatialElement, IImageMapProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private IGraphicsPath[] cachedPaths;
 
 		private RectangleF[] cachedPathBounds;
@@ -46,7 +49,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private bool visible = true;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color borderColor = Color.DarkGray;
 
@@ -276,11 +279,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				InvalidateViewport();
 			}
 		}
@@ -1267,7 +1270,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					BendingText bendingText = new BendingText();
 					if (pathPoints.Length > 1)
 					{
-						graphicsPath = bendingText.CreatePath(g, g.ResourceFactory.WrapFont(Font), pathPoints, text, 0, labelOffset);
+						graphicsPath = bendingText.CreatePath(g, GetFontResource(g.ResourceFactory), pathPoints, text, 0, labelOffset);
 						cachedLabelPaths[longestVisibleSegmentIndex] = graphicsPath;
 					}
 				}

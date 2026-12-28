@@ -518,42 +518,46 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					rect.Width--;
 				}
-				Bitmap bitmap = new Bitmap(colorCount, 1);
-				using (LinearGradientBrush linearGradientBrush = new LinearGradientBrush(rect, startColor, endColor, 0f, isAngleScaleable: false))
+				float[] positions;
+				Color[] colors;
+				if (flag)
 				{
-					ColorBlend colorBlend = new ColorBlend();
-					if (flag)
+					positions = new float[2] { 0f, 1f };
+					colors = new Color[2] { startColor, endColor };
+				}
+				else
+				{
+					positions = new float[3] { 0f, 0.5f, 1f };
+					colors = new Color[3] { startColor, middleColor, endColor };
+				}
+				Color[] sampledColors = new Color[colorCount];
+				if (OperatingSystem.IsWindows())
+				{
+					using (Bitmap bitmap = new Bitmap(colorCount, 1))
 					{
-						colorBlend.Positions = new float[2]
+						using (LinearGradientBrush linearGradientBrush = new LinearGradientBrush(rect, startColor, endColor, 0f, isAngleScaleable: false))
 						{
-							0f,
-							1f
-						};
-						colorBlend.Colors = new Color[2]
+							ColorBlend colorBlend = new ColorBlend();
+							colorBlend.Positions = positions;
+							colorBlend.Colors = colors;
+							linearGradientBrush.InterpolationColors = colorBlend;
+							using (Graphics graphics = Graphics.FromImage(bitmap))
+							{
+								graphics.FillRectangle(linearGradientBrush, rect);
+							}
+						}
+						for (int i = 0; i < colorCount; i++)
 						{
-							startColor,
-							endColor
-						};
+							sampledColors[i] = bitmap.GetPixel(i, 0);
+						}
 					}
-					else
+				}
+				else
+				{
+					for (int i = 0; i < colorCount; i++)
 					{
-						colorBlend.Positions = new float[3]
-						{
-							0f,
-							0.5f,
-							1f
-						};
-						colorBlend.Colors = new Color[3]
-						{
-							startColor,
-							middleColor,
-							endColor
-						};
-					}
-					linearGradientBrush.InterpolationColors = colorBlend;
-					using (Graphics graphics = Graphics.FromImage(bitmap))
-					{
-						graphics.FillRectangle(linearGradientBrush, rect);
+						float t = rect.Width <= 0 ? 0f : (float)i / rect.Width;
+						sampledColors[i] = InterpolateGradientColor(colors, positions, t);
 					}
 				}
 				float num = (a2 - a) / (colorCount - 1);
@@ -561,12 +565,39 @@ namespace Microsoft.Reporting.Map.WebForms
 				for (int i = 1; i < colorCount - 1; i++)
 				{
 					num2 += num;
-					Color pixel = bitmap.GetPixel(i, 0);
-					array[i] = Color.FromArgb((int)num2, pixel);
+					array[i] = Color.FromArgb((int)num2, sampledColors[i]);
 				}
 				return array;
 			}
 			}
+		}
+
+		private static Color InterpolateGradientColor(Color[] colors, float[] positions, float t)
+		{
+			if (colors == null || colors.Length == 0)
+			{
+				return Color.Empty;
+			}
+			if (colors.Length == 1 || t <= positions[0])
+			{
+				return colors[0];
+			}
+			for (int i = 1; i < colors.Length; i++)
+			{
+				if (t <= positions[i])
+				{
+					float span = positions[i] - positions[i - 1];
+					float amount = span <= 0f ? 0f : (t - positions[i - 1]) / span;
+					Color a = colors[i - 1];
+					Color b = colors[i];
+					return Color.FromArgb(
+						(int)Math.Round(a.A + (b.A - a.A) * amount),
+						(int)Math.Round(a.R + (b.R - a.R) * amount),
+						(int)Math.Round(a.G + (b.G - a.G) * amount),
+						(int)Math.Round(a.B + (b.B - a.B) * amount));
+				}
+			}
+			return colors[colors.Length - 1];
 		}
 
 		internal float[] GetWidths(float startWidth, float endWidth, int count)

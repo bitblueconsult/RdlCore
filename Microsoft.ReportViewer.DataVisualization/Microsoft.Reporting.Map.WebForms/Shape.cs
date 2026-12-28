@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,6 +19,8 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(ShapeConverter))]
 	internal class Shape : NamedElement, IContentElement, ILayerElement, IToolTipProvider, ISelectable, ISpatialElement, IImageMapProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private IGraphicsPath[] cachedPaths;
 
 		private RectangleF[] cachedPathBounds;
@@ -46,7 +49,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private TextVisibility textVisibility = TextVisibility.Auto;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color borderColor = Color.DarkGray;
 
@@ -312,11 +315,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				InvalidateViewport();
 			}
 		}
@@ -1540,7 +1543,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				stringFormat.Alignment = StringAlignment.Far;
 				stringFormat.LineAlignment = StringAlignment.Far;
 			}
-			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
+			IChartFont bridgedFont = GetFontResource(g.ResourceFactory);
 			SizeF sizeF = g.MeasureString(text, bridgedFont, new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
 			if (TextVisibility == TextVisibility.Auto && sizeF.Width > cachedPathBounds[largestPathIndex].Width)
 			{
@@ -1583,7 +1586,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			string text = (TextInt.IndexOf("#", StringComparison.Ordinal) == -1) ? TextInt : GetMapCore().ResolveAllKeywords(TextInt, this);
 			text = text.Replace("\\n", "\n");
-			SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(Font), new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
+			SizeF sizeF = g.MeasureString(text, GetFontResource(g.ResourceFactory), new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
 			PointF centerPointInContentPixels = GetCenterPointInContentPixels(g);
 			cachedTextBounds = new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y, sizeF.Width, sizeF.Height);
 			cachedTextBounds.Inflate(sizeF.Width / 2f, sizeF.Height / 2f);

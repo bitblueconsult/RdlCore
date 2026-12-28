@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using System.Numerics;
 using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
@@ -9,6 +10,13 @@ namespace Microsoft.Reporting.Map.WebForms
 	internal interface IMapRenderingEngine
 	{
 		Matrix Transform
+		{
+			get;
+			set;
+		}
+
+		/// <summary>Portable transform equivalent of <see cref="Transform"/> - avoids constructing a GDI+ Matrix on non-Windows backends.</summary>
+		Matrix3x2 Transform3x2
 		{
 			get;
 			set;

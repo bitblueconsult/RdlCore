@@ -1,6 +1,8 @@
 # Map engine: GDI+ → interface abstraction
 
-**Status: Milestone A done (2026-07-28).** Migration itself deferred per `docs/decisions.md`'s Map engine entry (Bing Maps EOL, tile-service choice needed first — defaulted to OpenStreetMap 2026-07-28, see that same doc). This file is the concrete migration plan, mirroring how `docs/rendering-abstractions.md` documents the already-completed Chart/Gauge Ports & Adapters work — write it here as work lands, fold into that doc once substantially complete (matching this repo's `tasks/` vs `docs/` convention).
+**Status (2026-12-28): restored and completed on the 2.x Skia-only line.** M1 restored the Map engine/Common mappers/tests from `with-windows-gdi` (keeping WinForms/Gauge/binary Excel/Word stripped). M2 finished the painter migration (interface resources, local-resource `DrawPathAbs`, gradient transforms, interface text/image helpers). M3 added `IMapRenderSurface` + GDI/Skia surfaces, `SkiaMapRenderingEngine`/`SkiaMapResourceFactory`, `MapFontDescriptor`, `Matrix3x2` transforms, and routed `MapMapper.GetPngImage` through `MapRenderingBackendFactory` (GDI baseline on Windows, Skia on Linux/WSL without libgdiplus). Durable architecture/remaining limitations now live in `docs/rendering-abstractions.md` and `docs/platform-support.md`; the historical Milestone A/B notes below are retained only as background.
+
+**Original status: Milestone A done (2026-07-28).** Migration itself deferred per `docs/decisions.md`'s Map engine entry (Bing Maps EOL, tile-service choice needed first — defaulted to OpenStreetMap 2026-07-28, see that same doc). This file is the concrete migration plan, mirroring how `docs/rendering-abstractions.md` documents the already-completed Chart/Gauge Ports & Adapters work — write it here as work lands, fold into that doc once substantially complete (matching this repo's `tasks/` vs `docs/` convention).
 
 ## Milestone A: done (2026-07-28)
 
@@ -154,3 +156,10 @@ Milestone B now at 10 of ~20 painter files done.
 5. **Milestone E**: EMF stays permanently Windows-only (guard, not port) — same as Chart's `SaveIntoMetafile` and the IMAGE renderer's `MetafileGraphics`.
 
 Each milestone should land as its own small, verified commit — this is real, multi-session work, not something to compress into a single pass.
+
+## M1/M2/M3 implementation summary (2026-12-28)
+
+- **M1 (`a485d00`)**: re-enabled Map compilation in `Microsoft.ReportViewer.Common`/`DataVisualization` csprojs and restored `MapInstance.GetImage`/`GetCoreXml`; Map smoke tests pass (2/2).
+- **M2 (`f961c5a`)**: completed painter conversion (Shape/Symbol/Path/Group/Legend/LegendCell/MapCore/XamlRenderer/BendingText/etc.), added `IPen.DashCap` and `IGraphicsPath.IsOutlineVisible`, `IMapDrawingResourceFactory` image/text-wrap methods, `MapGraphics` interface overloads, and GDI-image/texture adapters. Windows baseline `MapColorScaleReport.png` remained byte-identical.
+- **M3 (this commit)**: `IMapRenderSurface`/`IMapRenderSurfaceFactory`, `GdiMapRenderSurface*`, `SkiaMapRenderSurface*`, `MapRenderingBackendFactory`, `SkiaMapRenderingEngine`, `SkiaMapResourceFactory` + Skia adapter copies, `MapFontDescriptor`, `IMapRenderingEngine.Transform3x2`, portable `RuleBase.GetColors`, and `MapMapper.GetPngImage` surface routing. Added Map Skia resource test and upgraded LocalReport Map test to assert rendered color-scale content. Verified: Windows Map tests 2/2 + new Skia test 1/1 + package tests 35/35; WSL (no libgdiplus) renders `MapColorScaleReport` with green→red swatches and `SimpleMapReport` through Skia; `MapColorScaleReport.png` remains byte-identical on Windows.
+- **Known remaining GDI-only Map paths** (not required for the LocalReport PNG path; documented in `docs/platform-support.md`): tile layers/Bing images, `ImageLoader`/NamedImage/MapImage/legend image assets, EMF output (guarded), `MapControl.SaveTo`/buffered/grid-section rendering, `SunkenBorder`/`EmbossBorder` `Region` clipping, and interactive `HotRegionList` image-map population. Dataset-bound spatial population and line/polygon WKT remain separate functional gaps (`tasks/map-spatial-data-population-gap.md`).

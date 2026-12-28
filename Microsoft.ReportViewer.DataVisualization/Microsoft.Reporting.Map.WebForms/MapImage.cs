@@ -445,20 +445,22 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (Angle != 0f)
 			{
 				PointF point = new PointF(absoluteRectangle.X + absoluteRectangle.Width / 2f, absoluteRectangle.Y + absoluteRectangle.Height / 2f);
-				Matrix transform = g.Transform;
-				Matrix matrix = g.Transform.Clone();
-				float offsetX = matrix.OffsetX;
-				float offsetY = matrix.OffsetY;
+				Matrix3x2 transform = g.Transform3x2;
+				float offsetX = transform.M31;
+				float offsetY = transform.M32;
 				point.X += offsetX;
 				point.Y += offsetY;
-				matrix.RotateAt(Angle, point, MatrixOrder.Append);
+				Matrix3x2 rotation = Matrix3x2.CreateTranslation(0f - point.X, 0f - point.Y)
+					* Matrix3x2.CreateRotation(Angle * (float)(Math.PI / 180.0))
+					* Matrix3x2.CreateTranslation(point.X, point.Y);
+				Matrix3x2 matrix = transform * rotation;
 				if (drawShadow)
 				{
-					matrix.Translate(ShadowOffset, ShadowOffset, MatrixOrder.Append);
+					matrix = matrix * Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset);
 				}
-				g.Transform = matrix;
+				g.Transform3x2 = matrix;
 				g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
-				g.Transform = transform;
+				g.Transform3x2 = transform;
 			}
 			else
 			{

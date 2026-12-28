@@ -2,7 +2,9 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using Microsoft.Reporting.Map.WebForms.Rendering.Skia;
 using Microsoft.Reporting.Rendering;
+using SkiaSharp;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -14,6 +16,8 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private GdiGraphics gdiGraphics = new GdiGraphics();
 
+		private SkiaMapRenderingEngine skiaGraphics = new SkiaMapRenderingEngine();
+
 		private string documentTitle = string.Empty;
 
 		internal IMapRenderingEngine RenderingObject
@@ -24,8 +28,18 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					return gdiGraphics;
 				}
+				if (activeRenderingType == RenderingType.Skia)
+				{
+					return skiaGraphics;
+				}
 				return null;
 			}
+		}
+
+		internal void BindSkiaSurface(SKCanvas canvas, float dpi)
+		{
+			skiaGraphics.BindSurface(canvas, dpi);
+			activeRenderingType = RenderingType.Skia;
 		}
 
 		internal RenderingType ActiveRenderingType
@@ -61,6 +75,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			set
 			{
 				RenderingObject.Transform = value;
+			}
+		}
+
+		public System.Numerics.Matrix3x2 Transform3x2
+		{
+			get
+			{
+				return RenderingObject.Transform3x2;
+			}
+			set
+			{
+				RenderingObject.Transform3x2 = value;
 			}
 		}
 

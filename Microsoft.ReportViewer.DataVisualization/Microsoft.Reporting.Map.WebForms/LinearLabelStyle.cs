@@ -1,3 +1,5 @@
+using Microsoft.Reporting.Rendering;
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -7,13 +9,15 @@ namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class LinearLabelStyle : MapObject
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private string formatStr = string.Empty;
 
 		private bool visible = true;
 
 		private Placement placement;
 
-		private Font font = new Font("Microsoft Sans Serif", 14f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 14f);
 
 		private FontUnit fontUnit;
 
@@ -71,11 +75,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				Invalidate();
 			}
 		}

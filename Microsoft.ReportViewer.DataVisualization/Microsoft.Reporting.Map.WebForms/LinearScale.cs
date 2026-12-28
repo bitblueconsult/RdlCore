@@ -818,18 +818,23 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			float num = GetPositionFromValue(value);
 			PointF absolutePoint = g.GetAbsolutePoint(GetPoint(num, offset));
-			using (Matrix matrix = new Matrix())
+			Matrix3x2 matrix = Matrix3x2.Identity;
+			if (ParentGauge.GetOrientation() == Orientation.Vertical)
 			{
-				if (ParentGauge.GetOrientation() == Orientation.Vertical)
-				{
-					matrix.RotateAt(90f, absolutePoint);
-				}
-				if (tickMark.Placement == Placement.Outside)
-				{
-					matrix.RotateAt(180f, absolutePoint);
-				}
-				DrawTickMark(g, tickMark, value, offset, matrix);
+				matrix = RotateAboutPoint(90f, absolutePoint) * matrix;
 			}
+			if (tickMark.Placement == Placement.Outside)
+			{
+				matrix = RotateAboutPoint(180f, absolutePoint) * matrix;
+			}
+			DrawTickMark(g, tickMark, value, offset, matrix);
+		}
+
+		private static Matrix3x2 RotateAboutPoint(float angleDegrees, PointF center)
+		{
+			return Matrix3x2.CreateTranslation(0f - center.X, 0f - center.Y)
+				* Matrix3x2.CreateRotation(angleDegrees * (float)(Math.PI / 180.0))
+				* Matrix3x2.CreateTranslation(center.X, center.Y);
 		}
 
 		internal LinearLabelStyle GetLabelStyle()
@@ -837,7 +842,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return LabelStyle;
 		}
 
-		private void DrawLabel(Placement placement, string labelStr, double value, float labelPos, float rotateLabelAngle, Font font, Color color, FontUnit fontUnit)
+		private void DrawLabel(Placement placement, string labelStr, double value, float labelPos, float rotateLabelAngle, IChartFont font, Color color, FontUnit fontUnit)
 		{
 			ITextFormat stringFormat = Common.Graph.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
@@ -855,7 +860,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			MapGraphics graph = Common.Graph;
 			using (IBrush brush2 = graph.ResourceFactory.CreateSolidBrush(color))
 			{
-				Font resizedFont = GetResizedFont(font, fontUnit);
+				IChartFont resizedFont = GetResizedFont(graph, font, fontUnit);
 				try
 				{
 					float num2 = 0f;
@@ -863,7 +868,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						num2 = 90f;
 					}
-					SizeF size = graph.MeasureString(labelStr, graph.ResourceFactory.WrapFont(resizedFont));
+					SizeF size = graph.MeasureString(labelStr, resizedFont);
 					float contactPointOffset = Utils.GetContactPointOffset(size, rotateLabelAngle - num2);
 					PointF absolutePoint = graph.GetAbsolutePoint(GetPoint(num, labelPos));
 					switch (placement)
@@ -891,8 +896,8 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 					RectangleF rectangleF = new RectangleF(absolutePoint, new SizeF(0f, 0f));
 					rectangleF.Inflate(size.Width / 2f, size.Height / 2f);
-					Matrix transform = graph.Transform;
-					Matrix matrix = graph.Transform.Clone();
+					Matrix3x2 transform = graph.Transform3x2;
+					Matrix3x2 matrix = transform;
 					try
 					{
 						if (rotateLabelAngle == 0f)
@@ -903,10 +908,10 @@ namespace Microsoft.Reporting.Map.WebForms
 								{
 									RectangleF layoutRectangle = rectangleF;
 									layoutRectangle.Offset(ShadowOffset, ShadowOffset);
-									graph.DrawString(labelStr, graph.ResourceFactory.WrapFont(resizedFont), brush, layoutRectangle, stringFormat);
+									graph.DrawString(labelStr, resizedFont, brush, layoutRectangle, stringFormat);
 								}
 							}
-							graph.DrawString(labelStr, graph.ResourceFactory.WrapFont(resizedFont), brush2, rectangleF, stringFormat);
+							graph.DrawString(labelStr, resizedFont, brush2, rectangleF, stringFormat);
 							return;
 						}
 						TextRenderingHint textRenderingHint = graph.TextRenderingHint;
@@ -916,22 +921,19 @@ namespace Microsoft.Reporting.Map.WebForms
 							{
 								graph.TextRenderingHint = TextRenderingHint.AntiAlias;
 							}
+							Matrix3x2 rotation = RotateAboutPoint(rotateLabelAngle, absolutePoint);
 							if (ShadowOffset != 0f)
 							{
 								using (IBrush brush3 = graph.GetShadowBrush())
 								{
-									using (Matrix matrix2 = matrix.Clone())
-									{
-										matrix2.Translate(ShadowOffset, ShadowOffset);
-										matrix2.RotateAt(rotateLabelAngle, absolutePoint);
-										graph.Transform = matrix2;
-										graph.DrawString(labelStr, graph.ResourceFactory.WrapFont(resizedFont), brush3, rectangleF, stringFormat);
-									}
+									Matrix3x2 matrix2 = rotation * (matrix * Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset));
+									graph.Transform3x2 = matrix2;
+									graph.DrawString(labelStr, resizedFont, brush3, rectangleF, stringFormat);
 								}
 							}
-							matrix.RotateAt(rotateLabelAngle, absolutePoint);
-							graph.Transform = matrix;
-							graph.DrawString(labelStr, graph.ResourceFactory.WrapFont(resizedFont), brush2, rectangleF, stringFormat);
+							matrix = rotation * matrix;
+							graph.Transform3x2 = matrix;
+							graph.DrawString(labelStr, resizedFont, brush2, rectangleF, stringFormat);
 						}
 						finally
 						{
@@ -940,17 +942,10 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 					finally
 					{
-						matrix.Dispose();
-						graph.Transform = transform;
+						graph.Transform3x2 = transform;
 					}
 				}
-				finally
-				{
-					if (resizedFont != font)
-					{
-						resizedFont.Dispose();
-					}
-				}
+				finally { }
 			}
 		}
 
@@ -969,7 +964,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				textColor = LabelStyle.TextColor;
 				string labelStr = string.Format(CultureInfo.CurrentCulture, LabelStyle.GetFormatStr(), minimumLog * Multiplier);
-				DrawLabel(LabelStyle.Placement, labelStr, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.Font, textColor, LabelStyle.FontUnit);
+				DrawLabel(LabelStyle.Placement, labelStr, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.GetFontResource(Common.Graph.ResourceFactory), textColor, LabelStyle.FontUnit);
 				DrawTickMark(g, MinorTickMark, minimumLog, GetTickMarkOffset(MinorTickMark));
 			}
 			minimumLog += num2;
@@ -985,7 +980,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					textColor = LabelStyle.TextColor;
 					string labelStr2 = string.Format(CultureInfo.CurrentCulture, LabelStyle.GetFormatStr(), minimumLog * Multiplier);
-					DrawLabel(LabelStyle.Placement, labelStr2, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.Font, textColor, LabelStyle.FontUnit);
+					DrawLabel(LabelStyle.Placement, labelStr2, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.GetFontResource(Common.Graph.ResourceFactory), textColor, LabelStyle.FontUnit);
 				}
 				num3 = minimumLog;
 				minimumLog = GetNextPosition(minimumLog, num, forceLinear: false);
@@ -995,7 +990,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				minimumLog = Maximum;
 				textColor = LabelStyle.TextColor;
 				string labelStr3 = string.Format(CultureInfo.CurrentCulture, LabelStyle.GetFormatStr(), minimumLog * Multiplier);
-				DrawLabel(LabelStyle.Placement, labelStr3, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.Font, textColor, LabelStyle.FontUnit);
+				DrawLabel(LabelStyle.Placement, labelStr3, minimumLog, offsetLabelPos, LabelStyle.FontAngle, LabelStyle.GetFontResource(Common.Graph.ResourceFactory), textColor, LabelStyle.FontUnit);
 				DrawTickMark(g, MinorTickMark, minimumLog, GetTickMarkOffset(MinorTickMark));
 			}
 		}
@@ -1007,7 +1002,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				LinearPinLabel linearPinLabel = ((LinearSpecialPosition)label).LabelStyle;
 				if (linearPinLabel.Text != string.Empty && staticRendering)
 				{
-					DrawLabel(linearPinLabel.Placement, linearPinLabel.Text, GetValueFromPosition(angle), GetOffsetLabelPos(linearPinLabel.Placement, linearPinLabel.DistanceFromScale, Position), linearPinLabel.FontAngle, linearPinLabel.Font, linearPinLabel.TextColor, linearPinLabel.FontUnit);
+					DrawLabel(linearPinLabel.Placement, linearPinLabel.Text, GetValueFromPosition(angle), GetOffsetLabelPos(linearPinLabel.Placement, linearPinLabel.DistanceFromScale, Position), linearPinLabel.FontAngle, linearPinLabel.GetFontResource(Common.Graph.ResourceFactory), linearPinLabel.TextColor, linearPinLabel.FontUnit);
 				}
 				if ((label.Visible && !TickMarksOnTop) || !staticRendering)
 				{
@@ -1186,7 +1181,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return brush;
 		}
 
-		internal void DrawTickMark(MapGraphics g, CustomTickMark tickMark, double value, float offset, Matrix matrix)
+		internal void DrawTickMark(MapGraphics g, CustomTickMark tickMark, double value, float offset, Matrix3x2 matrix)
 		{
 			if (tickMark.Width <= 0f || tickMark.Length <= 0f)
 			{
@@ -1211,17 +1206,16 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				using (IBrush brush = GetLightBrush(g, tickMark, color, graphicsPath))
 				{
-					Matrix3x2 matrix3x2 = matrix == null ? Matrix3x2.Identity : new Matrix3x2(matrix.Elements[0], matrix.Elements[1], matrix.Elements[2], matrix.Elements[3], matrix.Elements[4], matrix.Elements[5]);
-					graphicsPath.Transform(matrix3x2);
+					graphicsPath.Transform(matrix);
 					if (tickMark.EnableGradient)
 					{
 						if (brush is ILinearGradientBrush linearGradientBrush)
 						{
-							linearGradientBrush.MultiplyTransform(matrix3x2, MatrixOrder.Prepend);
+							linearGradientBrush.MultiplyTransform(matrix, MatrixOrder.Prepend);
 						}
 						else if (brush is IPathGradientBrush pathGradientBrush)
 						{
-							pathGradientBrush.MultiplyTransform(matrix3x2, MatrixOrder.Prepend);
+							pathGradientBrush.MultiplyTransform(matrix, MatrixOrder.Prepend);
 						}
 					}
 					if (ShadowOffset != 0f)
@@ -1241,7 +1235,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal void DrawTickMarkImage(MapGraphics g, CustomTickMark tickMark, Matrix matrix, PointF centerPoint, bool drawShadow)
+		internal void DrawTickMarkImage(MapGraphics g, CustomTickMark tickMark, Matrix3x2 matrix, PointF centerPoint, bool drawShadow)
 		{
 			float absoluteDimension = g.GetAbsoluteDimension(tickMark.Length);
 			Image image = null;
@@ -1257,19 +1251,18 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					imageAttributes.SetTransparentColor(tickMark.ImageTransColor);
 				}
-				Matrix transform = g.Transform;
-				Matrix matrix2 = g.Transform.Clone();
-				matrix2.Multiply(matrix, MatrixOrder.Prepend);
+				Matrix3x2 transform = g.Transform3x2;
+				Matrix3x2 matrix2 = matrix * transform;
 				if (drawShadow)
 				{
 					imageAttributes.SetChannelScale(0f, 0f, 0f, Common.MapCore.ShadowIntensity / 100f);
-					matrix2.Translate(ShadowOffset, ShadowOffset, MatrixOrder.Append);
+					matrix2 = matrix2 * Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset);
 				}
 				destRect.X = (int)(centerPoint.X - (float)(destRect.Width / 2));
 				destRect.Y = (int)(centerPoint.Y - (float)(destRect.Height / 2));
-				g.Transform = matrix2;
+				g.Transform3x2 = matrix2;
 				g.DrawImage(chartImage, destRect, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
-				g.Transform = transform;
+				g.Transform3x2 = transform;
 			}
 		}
 
@@ -1353,12 +1346,12 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal Font GetResizedFont(Font font, FontUnit fontUnit)
+		internal IChartFont GetResizedFont(MapGraphics graph, IChartFont font, FontUnit fontUnit)
 		{
 			if (fontUnit == FontUnit.Percent)
 			{
-				float absoluteDimension = Common.Graph.GetAbsoluteDimension(font.Size);
-				return new Font(font.FontFamily.Name, absoluteDimension, font.Style, GraphicsUnit.Pixel, font.GdiCharSet, font.GdiVerticalFont);
+				float absoluteDimension = graph.GetAbsoluteDimension(font.SizeInPoints);
+				return graph.ResourceFactory.CreateFont(font.FontFamilyName, absoluteDimension, font.Style, GraphicsUnit.Pixel);
 			}
 			return font;
 		}

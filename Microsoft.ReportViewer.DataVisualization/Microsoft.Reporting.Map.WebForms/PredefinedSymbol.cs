@@ -9,9 +9,11 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(PredefinedSymbolConverter))]
 	internal class PredefinedSymbol : NamedElement
 	{
+		internal MapFontDescriptor FontDescriptor => font;
+
 		private TextAlignment textAlignment = TextAlignment.Bottom;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color borderColor = Color.DarkGray;
 
@@ -120,11 +122,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				InvalidateRules();
 			}
 		}

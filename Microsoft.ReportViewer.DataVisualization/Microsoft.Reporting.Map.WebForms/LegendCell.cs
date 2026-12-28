@@ -426,7 +426,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			cachedCellSizeFontReducedBy = 0;
 		}
 
-		internal void SetCellPosition(MapGraphics g, int columnIndex, int rowIndex, Rectangle position, int fontSizeReducedBy, Font legendAutoFont, Size singleWCharacterSize)
+		internal void SetCellPosition(MapGraphics g, int columnIndex, int rowIndex, Rectangle position, int fontSizeReducedBy, IChartFont legendAutoFont, Size singleWCharacterSize)
 		{
 			cellPosition = position;
 			cellPositionWithMargins = position;
@@ -442,15 +442,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal Size MeasureCell(MapGraphics g, int fontSizeReducedBy, Font legendAutoFont, Size singleWCharacterSize)
+		internal Size MeasureCell(MapGraphics g, int fontSizeReducedBy, IChartFont legendAutoFont, Size singleWCharacterSize)
 		{
 			if (cachedCellSizeFontReducedBy == fontSizeReducedBy && !cachedCellSize.IsEmpty)
 			{
 				return cachedCellSize;
 			}
 			Size result = Size.Empty;
-			bool disposeFont = false;
-			Font cellFont = GetCellFont(legendAutoFont, fontSizeReducedBy, out disposeFont);
+			IChartFont cellFont = GetCellFont(g, legendAutoFont, fontSizeReducedBy);
 			if (CellType == LegendCellType.Symbol)
 			{
 				result.Width = (int)((float)(Math.Abs(SymbolSize.Width) * singleWCharacterSize.Width) / 100f);
@@ -479,7 +478,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					throw new InvalidOperationException("Unknown Legend Cell Type: " + CellType.ToString());
 				}
 				string cellText = GetCellText();
-				result = g.MeasureStringAbs(cellText + "I", g.ResourceFactory.WrapFont(cellFont));
+				result = g.MeasureStringAbs(cellText + "I", cellFont);
 			}
 			result.Width += (int)((float)((Margins.Left + Margins.Right) * singleWCharacterSize.Width) / 100f);
 			result.Height += (int)((float)((Margins.Top + Margins.Bottom) * singleWCharacterSize.Height) / 100f);
@@ -487,11 +486,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				result.Height += GetLegend().GetSeparatorSize(g, legendItem.Separator).Height;
 			}
-			if (disposeFont)
-			{
-				cellFont.Dispose();
-				cellFont = null;
-			}
+			
 			cachedCellSize = result;
 			cachedCellSizeFontReducedBy = fontSizeReducedBy;
 			return result;
@@ -518,36 +513,36 @@ namespace Microsoft.Reporting.Map.WebForms
 			return result;
 		}
 
-		private Font GetCellFont(Font legendAutoFont, int fontSizeReducedBy, out bool disposeFont)
+		private IChartFont GetCellFont(MapGraphics g, IChartFont legendAutoFont, int fontSizeReducedBy)
 		{
-			Font font = Font;
-			disposeFont = false;
-			if (font == null && GetLegend() != null)
+			Font explicitFont = Font;
+			if (explicitFont == null && GetLegend() != null && legendItem != null)
 			{
-				if (legendItem != null)
+				int num = legendItem.Cells.IndexOf(this);
+				if (num >= 0 && num < GetLegend().CellColumns.Count)
 				{
-					int num = legendItem.Cells.IndexOf(this);
-					if (num >= 0 && num < GetLegend().CellColumns.Count && GetLegend().CellColumns[num].Font != null)
+					explicitFont = GetLegend().CellColumns[num].Font;
+				}
+			}
+			if (explicitFont != null)
+			{
+				IChartFont font = g.ResourceFactory.WrapFont(explicitFont);
+				if (fontSizeReducedBy != 0)
+				{
+					int num2 = (int)Math.Round(font.SizeInPoints - (float)fontSizeReducedBy);
+					if (num2 < 1)
 					{
-						font = GetLegend().CellColumns[num].Font;
+						num2 = 1;
 					}
+					font = g.ResourceFactory.CreateFont(font.FontFamilyName, num2, font.Style, font.Unit);
 				}
-				if (font == null)
-				{
-					return legendAutoFont;
-				}
+				return font;
 			}
-			if (font != null && fontSizeReducedBy != 0)
+			if (legendAutoFont != null)
 			{
-				disposeFont = true;
-				int num2 = (int)Math.Round(font.Size - (float)fontSizeReducedBy);
-				if (num2 < 1)
-				{
-					num2 = 1;
-				}
-				font = new Font(font.FontFamily, num2, font.Style, font.Unit);
+				return legendAutoFont;
 			}
-			return font;
+			return GetLegend()?.GetFontResource(g.ResourceFactory) ?? g.ResourceFactory.CreateFont("Microsoft Sans Serif", 8.25f);
 		}
 
 		private string GetCellText()
@@ -636,7 +631,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			return legendItem;
 		}
 
-		internal void Paint(MapGraphics chartGraph, int fontSizeReducedBy, Font legendAutoFont, Size singleWCharacterSize)
+		internal void Paint(MapGraphics chartGraph, int fontSizeReducedBy, IChartFont legendAutoFont, Size singleWCharacterSize)
 		{
 			if (cellPosition.Width <= 0 || cellPosition.Height <= 0 || !GetLegend().Common.ProcessModePaint)
 			{
@@ -666,10 +661,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		private void PaintCellText(MapGraphics g, int fontSizeReducedBy, Font legendAutoFont, Size singleWCharacterSize)
+		private void PaintCellText(MapGraphics g, int fontSizeReducedBy, IChartFont legendAutoFont, Size singleWCharacterSize)
 		{
-			bool disposeFont = false;
-			Font cellFont = GetCellFont(legendAutoFont, fontSizeReducedBy, out disposeFont);
+			IChartFont cellFont = GetCellFont(g, legendAutoFont, fontSizeReducedBy);
 			g.StartHotRegion(this);
 			using (IBrush brush = g.ResourceFactory.CreateSolidBrush(GetCellTextColor()))
 			{
@@ -694,7 +688,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					stringFormat.LineAlignment = StringAlignment.Near;
 				}
-				IChartFont bridgedFont = g.ResourceFactory.WrapFont(cellFont);
+				IChartFont bridgedFont = cellFont;
 				SizeF sizeF = g.MeasureStringAbs(GetCellText(), bridgedFont, new SizeF(10000f, 10000f), stringFormat);
 				if (sizeF.Height > (float)cellPosition.Height && (stringFormat.FormatFlags & StringFormatFlags.LineLimit) != 0)
 				{
@@ -707,14 +701,10 @@ namespace Microsoft.Reporting.Map.WebForms
 				g.DrawStringRel(GetCellText(), bridgedFont, brush, g.GetRelativeRectangle(cellPosition), stringFormat);
 			}
 			g.EndHotRegion();
-			if (disposeFont)
-			{
-				cellFont.Dispose();
-				cellFont = null;
-			}
+			
 		}
 
-		private void PaintCellImage(MapGraphics chartGraph, int fontSizeReducedBy, Font legendAutoFont, Size singleWCharacterSize)
+		private void PaintCellImage(MapGraphics chartGraph, int fontSizeReducedBy, IChartFont legendAutoFont, Size singleWCharacterSize)
 		{
 			if (string.IsNullOrEmpty(Image))
 			{
@@ -795,7 +785,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			chartGraph.InterpolationMode = interpolationMode;
 		}
 
-		private void PaintCellSeriesSymbol(MapGraphics g, int fontSizeReducedBy, Font legendAutoFont, SizeF singleWCharacterSize)
+		private void PaintCellSeriesSymbol(MapGraphics g, int fontSizeReducedBy, IChartFont legendAutoFont, SizeF singleWCharacterSize)
 		{
 			Rectangle r = cellPosition;
 			if (SymbolSize.Width >= 0)

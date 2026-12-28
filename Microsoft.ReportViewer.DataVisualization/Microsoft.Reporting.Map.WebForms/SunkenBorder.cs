@@ -207,7 +207,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			RectangleF areasRect = new RectangleF(0f, 0f, 100f, 100f);
 			AdjustAreasPosition(g, ref areasRect);
-			return !g.GetAbsoluteRectangle(areasRect).Contains(g.Clip.GetBounds(g.Graphics));
+			return !g.GetAbsoluteRectangle(areasRect).Contains(g.GetClipBounds());
 		}
 
 		private void DrawScrew(MapGraphics graph, RectangleF rect)

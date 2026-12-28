@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using System;
 using System.Collections.Generic;
@@ -11,6 +12,10 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(AutoSizePanelConverter))]
 	internal class ColorSwatchPanel : AutoSizePanel
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
+		internal IChartFont GetTitleFontResource(IMapDrawingResourceFactory factory) => titleFont.CreateResource(factory);
+
 		private const int DummyItemsCount = 5;
 
 		private int PanelPadding = 8;
@@ -25,7 +30,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private RectangleF titlePosition;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color outlineColor = Color.DimGray;
 
@@ -49,7 +54,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private string noDataText = "N/A";
 
-		private Font titleFont = new Font("Microsoft Sans Serif", 8.25f, FontStyle.Bold);
+		private MapFontDescriptor titleFont = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f, FontStyle.Bold);
 
 		private Color titleColor = Color.Black;
 
@@ -94,11 +99,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				Invalidate(layout: true);
 			}
 		}
@@ -297,11 +302,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return titleFont;
+				return titleFont.GetConcreteFont();
 			}
 			set
 			{
-				titleFont = value;
+				titleFont.SetFont(value);
 				Invalidate(layout: true);
 			}
 		}
@@ -440,9 +445,9 @@ namespace Microsoft.Reporting.Map.WebForms
 				float num2 = 0f;
 				if (LabelInterval > 0 && ShowEndLabels)
 				{
-					firstCaptionSize = g.MeasureString(GetLabelCaption(0, getFromValue: true, swatchLabelType), g.ResourceFactory.WrapFont(Font), absoluteRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat());
+					firstCaptionSize = g.MeasureString(GetLabelCaption(0, getFromValue: true, swatchLabelType), GetFontResource(g.ResourceFactory), absoluteRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat());
 					firstCaptionSize.Width += TrimmingProtector;
-					lastCaptionSize = g.MeasureString(GetLabelCaption(Colors.Count - 1, getFromValue: false, swatchLabelType), g.ResourceFactory.WrapFont(Font), absoluteRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat());
+					lastCaptionSize = g.MeasureString(GetLabelCaption(Colors.Count - 1, getFromValue: false, swatchLabelType), GetFontResource(g.ResourceFactory), absoluteRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat());
 					lastCaptionSize.Width += TrimmingProtector;
 					num2 = Math.Max(firstCaptionSize.Width, lastCaptionSize.Width);
 				}
@@ -450,7 +455,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				RectangleF layoutRectangle = absoluteRectangle;
 				if (flag2)
 				{
-					float num4 = layoutRectangle.Height = Math.Min(absoluteRectangle.Height, g.MeasureString(Title, g.ResourceFactory.WrapFont(TitleFont), layoutRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat()).Height + (float)TitleSeparatorSize);
+					float num4 = layoutRectangle.Height = Math.Min(absoluteRectangle.Height, g.MeasureString(Title, GetTitleFontResource(g.ResourceFactory), layoutRectangle.Size, g.ResourceFactory.CreateTypographicTextFormat()).Height + (float)TitleSeparatorSize);
 					absoluteRectangle.Y += num4;
 					absoluteRectangle.Height -= num4;
 					titlePosition = layoutRectangle;
@@ -522,7 +527,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						stringFormat.LineAlignment = StringAlignment.Near;
 						stringFormat.Trimming = StringTrimming.EllipsisCharacter;
 						stringFormat.FormatFlags = StringFormatFlags.NoWrap;
-						g.DrawString(Title, g.ResourceFactory.WrapFont(TitleFont), brush2, layoutRectangle, stringFormat);
+						g.DrawString(Title, GetTitleFontResource(g.ResourceFactory), brush2, layoutRectangle, stringFormat);
 					}
 				}
 				if (Colors.Count == 0 || LabelInterval == 0)
@@ -537,7 +542,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					stringFormat2.FormatFlags = StringFormatFlags.NoWrap;
 					using (IBrush brush3 = g.ResourceFactory.CreateSolidBrush(LabelColor))
 					{
-						IChartFont bridgedLabelFont = g.ResourceFactory.WrapFont(Font);
+						IChartFont bridgedLabelFont = GetFontResource(g.ResourceFactory);
 						bool flag3 = LabelAlignment != LabelAlignment.Top;
 						if (swatchLabelType == SwatchLabelType.ShowMiddleValue)
 						{
@@ -895,7 +900,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			float num = 0f;
 			float num2 = 0f;
-			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
+			IChartFont bridgedFont = GetFontResource(g.ResourceFactory);
 			ITextFormat typographicFormat = g.ResourceFactory.CreateTypographicTextFormat();
 			for (int i = 0; i < Colors.Count; i++)
 			{
@@ -980,7 +985,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private void CalculateFontDependentData(MapGraphics g, SizeF layoutSize)
 		{
-			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
+			IChartFont bridgedFont = GetFontResource(g.ResourceFactory);
 			ITextFormat typographicFormat = g.ResourceFactory.CreateTypographicTextFormat();
 			SizeF sizeF = g.MeasureString("M", bridgedFont, layoutSize, typographicFormat);
 			SizeF sizeF2 = g.MeasureString("MM", bridgedFont, layoutSize, typographicFormat);
@@ -1030,9 +1035,9 @@ namespace Microsoft.Reporting.Map.WebForms
 				float num2 = 0f;
 				if (LabelInterval > 0 && ShowEndLabels)
 				{
-					sizeF = g.MeasureString(GetLabelCaption(0, getFromValue: true, swatchLabelType), g.ResourceFactory.WrapFont(Font), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
+					sizeF = g.MeasureString(GetLabelCaption(0, getFromValue: true, swatchLabelType), GetFontResource(g.ResourceFactory), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
 					sizeF.Width += TrimmingProtector;
-					sizeF2 = g.MeasureString(GetLabelCaption(Colors.Count - 1, getFromValue: false, swatchLabelType), g.ResourceFactory.WrapFont(Font), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
+					sizeF2 = g.MeasureString(GetLabelCaption(Colors.Count - 1, getFromValue: false, swatchLabelType), GetFontResource(g.ResourceFactory), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
 					sizeF2.Width += TrimmingProtector;
 					num2 = (float)Math.Round(Math.Max(sizeF.Width, sizeF2.Width));
 				}
@@ -1044,7 +1049,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				num += height + (float)num3 * (labelMaxSize.Height + (float)TickMarkLength + (float)TickMarkLabelGapSize);
 				if (!string.IsNullOrEmpty(Title))
 				{
-					SizeF sizeF3 = g.MeasureString(Title, g.ResourceFactory.WrapFont(TitleFont), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
+					SizeF sizeF3 = g.MeasureString(Title, GetTitleFontResource(g.ResourceFactory), maxSizeAbs, g.ResourceFactory.CreateTypographicTextFormat());
 					num += sizeF3.Height + (float)TitleSeparatorSize;
 					val = sizeF3.Width + TrimmingProtector;
 				}

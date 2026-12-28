@@ -1,3 +1,5 @@
+using Microsoft.Reporting.Rendering;
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -7,6 +9,8 @@ namespace Microsoft.Reporting.Map.WebForms
 	[Description("Represents a column in the map legend.")]
 	internal class LegendCellColumn : NamedElement, IToolTipProvider, IImageMapProvider
 	{
+		internal IChartFont GetHeaderFontResource(IMapDrawingResourceFactory factory) => headerFont.CreateResource(factory);
+
 		private Legend legend;
 
 		private LegendCellColumnType columnType;
@@ -43,7 +47,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private string cellColumnAttributes = string.Empty;
 
-		private Font headerFont = new Font("Microsoft Sans Serif", 8f);
+		private MapFontDescriptor headerFont = MapFontDescriptor.Default("Microsoft Sans Serif", 8f);
 
 		private object mapAreaTag;
 
@@ -291,11 +295,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return headerFont;
+				return headerFont.GetConcreteFont();
 			}
 			set
 			{
-				headerFont = value;
+				headerFont.SetFont(value);
 				Invalidate();
 			}
 		}

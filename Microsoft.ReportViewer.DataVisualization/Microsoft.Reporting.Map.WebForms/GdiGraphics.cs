@@ -24,6 +24,20 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		public System.Numerics.Matrix3x2 Transform3x2
+		{
+			get
+			{
+				float[] e = graphics.Transform.Elements;
+				return new System.Numerics.Matrix3x2(e[0], e[1], e[2], e[3], e[4], e[5]);
+			}
+			set
+			{
+				using Matrix matrix = new Matrix(value.M11, value.M12, value.M21, value.M22, value.M31, value.M32);
+				graphics.Transform = matrix;
+			}
+		}
+
 		public SmoothingMode SmoothingMode
 		{
 			get

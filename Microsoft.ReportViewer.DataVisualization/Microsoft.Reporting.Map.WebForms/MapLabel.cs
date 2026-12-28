@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -12,9 +13,11 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(MapLabelConverter))]
 	internal class MapLabel : AutoSizePanel
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private ContentAlignment textAlignment = ContentAlignment.TopCenter;
 
-		private Font font = new Font("Microsoft Sans Serif", 12f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 12f);
 
 		private Color textColor = Color.Black;
 
@@ -131,11 +134,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				Invalidate(layout: true);
 			}
 		}
@@ -374,7 +377,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				g.TextRenderingHint = TextRenderingHint.AntiAlias;
 			}
-			IChartFont bridgedFont = g.ResourceFactory.WrapFont(Font);
+			IChartFont bridgedFont = GetFontResource(g.ResourceFactory);
 			IBrush brush = null;
 			brush = ((!drawShadow) ? g.ResourceFactory.CreateSolidBrush(TextColor) : g.GetShadowBrush());
 			try
@@ -383,21 +386,23 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					RectangleF layoutRectangle = DetermineTextRectangle(g, stringFormat);
 					PointF point = new PointF(layoutRectangle.X + layoutRectangle.Width / 2f, layoutRectangle.Y + layoutRectangle.Height / 2f);
-					Matrix transform = g.Transform;
-					Matrix matrix = g.Transform.Clone();
-					matrix.RotateAt(num, point, MatrixOrder.Prepend);
+					Matrix3x2 transform = g.Transform3x2;
+					Matrix3x2 rotation = Matrix3x2.CreateTranslation(0f - point.X, 0f - point.Y)
+						* Matrix3x2.CreateRotation(num * (float)(Math.PI / 180.0))
+						* Matrix3x2.CreateTranslation(point.X, point.Y);
+					Matrix3x2 matrix = rotation * transform;
 					if (drawShadow)
 					{
-						matrix.Translate(TextShadowOffset, TextShadowOffset, MatrixOrder.Append);
+						matrix = matrix * Matrix3x2.CreateTranslation(TextShadowOffset, TextShadowOffset);
 					}
-					g.Transform = matrix;
+					g.Transform3x2 = matrix;
 					ITextFormat stringFormat2 = g.ResourceFactory.CreateTextFormat();
 					stringFormat2.Alignment = StringAlignment.Center;
 					stringFormat2.LineAlignment = StringAlignment.Center;
 					stringFormat2.Trimming = StringTrimming.EllipsisCharacter;
 					layoutRectangle.Inflate(1000f, 1000f);
 					g.DrawString(text, bridgedFont, brush, layoutRectangle, stringFormat2);
-					g.Transform = transform;
+					g.Transform3x2 = transform;
 				}
 				else
 				{
@@ -627,7 +632,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		private SizeF DetermineTextSizeAfterRotation(MapGraphics g)
 		{
 			string text = Text.Replace("\\n", "\n");
-			SizeF unrotatedSize = g.MeasureString(text, g.ResourceFactory.WrapFont(Font), new SizeF(0f, 0f), GetStringFormat(g));
+			SizeF unrotatedSize = g.MeasureString(text, GetFontResource(g.ResourceFactory), new SizeF(0f, 0f), GetStringFormat(g));
 			unrotatedSize.Width += 1f;
 			unrotatedSize.Height += 1f;
 			return CalculateRotatedSize(unrotatedSize, DetermineAngle());

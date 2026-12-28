@@ -2,17 +2,14 @@ using System;
 using System.IO;
 using Microsoft.Reporting.NETCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkiaSharp;
 
 namespace Microsoft.ReportViewer.Chart.Rdl.Tests
 {
     /// <summary>
-    /// Basic end-to-end smoke test for the Map engine through the real LocalReport.Render path
-    /// (MapMapper populating a Map/MapViewport from the report definition), confirming the
-    /// existing Windows-only behavior actually works - Map had zero automated coverage, on any
-    /// platform, before this (see tasks/test-coverage-gaps.md). No visual baseline exists for Map
-    /// yet, so this asserts on well-formed output rather than pixel content, matching
-    /// GaugeRdlTests/HtmlCsvXmlRdlTests's pattern. Map's own GDI+-to-interface migration is a
-    /// separate, deferred, HIGH-risk item (see docs/decisions.md) - this test doesn't touch that.
+    /// End-to-end smoke and content tests for the Map engine through the real LocalReport.Render path.
+    /// The Map engine renders through the GDI+ backend on Windows and the Skia backend on Linux/macOS
+    /// (see docs/platform-support.md), so these assertions must hold on both platforms without GDI+.
     /// </summary>
     [TestClass]
     public class MapRdlTests
@@ -40,15 +37,8 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
         /// <summary>
         /// Exercises the static-MapPoints-plus-MapColorRangeRule path fixed in
         /// EmbeddedSpatialDataMapper.AddSpatialElement (see tasks/map-spatial-data-population-gap.md).
-        /// This is a smoke test only (no pixel-content assertion, no visual baseline, matching
-        /// GaugeRdlTests/SimpleMap_RendersToImage's own pattern) -- it confirms the report renders to a
-        /// well-formed PNG without throwing. Manual visual inspection (see the task file's "Resolved,
-        /// 2026-07-31" section) has separately confirmed the color-scale legend and all 3 markers do
-        /// render correctly on Windows. On WSL/Linux the same fixture still renders fully blank -- this is
-        /// a confirmed, pre-existing, architectural gap (Map has no Skia backend; System.Drawing/GDI+
-        /// cannot construct even a bare Font/Pen/Bitmap on Linux under .NET 10, so MapCore.Paint fails
-        /// silently and both DynamicImageInstance.GetImage's and CreateExceptionImage's own catch blocks
-        /// swallow it), not something introduced by or specific to this fixture.
+        /// Asserts real rendered content (green-to-red color-scale swatches and non-blank pixels), not
+        /// just a valid PNG signature - a blank/error image on either backend must fail this test.
         /// </summary>
         [TestMethod]
         public void MapWithStaticPointsAndColorScale_RendersToImage()
@@ -69,7 +59,36 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
                 Assert.AreEqual(pngSignature[i], actual[i], "Output should be a well-formed PNG image");
             }
 
-            // Saved for manual visual inspection -- no automated pixel assertion exists yet (no baseline).
+            using (SKBitmap bitmap = SKBitmap.Decode(actual))
+            {
+                Assert.IsNotNull(bitmap, "PNG output should decode.");
+                int nonWhite = 0;
+                int green = 0;
+                int red = 0;
+                for (int y = 0; y < bitmap.Height; y++)
+                {
+                    for (int x = 0; x < bitmap.Width; x++)
+                    {
+                        SKColor pixel = bitmap.GetPixel(x, y);
+                        if (pixel.Red < 245 || pixel.Green < 245 || pixel.Blue < 245)
+                        {
+                            nonWhite++;
+                        }
+                        if (pixel.Green > 100 && pixel.Red < 80 && pixel.Blue < 80)
+                        {
+                            green++;
+                        }
+                        if (pixel.Red > 200 && pixel.Green < 60 && pixel.Blue < 60)
+                        {
+                            red++;
+                        }
+                    }
+                }
+                Assert.IsTrue(nonWhite > 1000, $"Expected rendered map content, got only {nonWhite} non-white pixels.");
+                Assert.IsTrue(green > 100, $"Expected green portion of the color scale, got {green} green pixels.");
+                Assert.IsTrue(red > 100, $"Expected red portion of the color scale, got {red} red pixels.");
+            }
+
             var resultsDir = Path.Combine(AppContext.BaseDirectory, "Results");
             Directory.CreateDirectory(resultsDir);
             File.WriteAllBytes(Path.Combine(resultsDir, "MapColorScaleReport.png"), actual);

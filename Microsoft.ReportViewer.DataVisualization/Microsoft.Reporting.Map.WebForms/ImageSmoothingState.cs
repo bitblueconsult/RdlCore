@@ -19,19 +19,19 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public void Set()
 		{
-			oldSmoothingMode = g.Graphics.SmoothingMode;
-			compositingQuality = g.Graphics.CompositingQuality;
-			oldInterpolationMode = g.Graphics.InterpolationMode;
-			g.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-			g.Graphics.CompositingQuality = CompositingQuality.HighQuality;
-			g.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+			oldSmoothingMode = g.SmoothingMode;
+			compositingQuality = g.CompositingQuality;
+			oldInterpolationMode = g.InterpolationMode;
+			g.SmoothingMode = SmoothingMode.AntiAlias;
+			g.CompositingQuality = CompositingQuality.HighQuality;
+			g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 		}
 
 		public void Restore()
 		{
-			g.Graphics.SmoothingMode = oldSmoothingMode;
-			g.Graphics.CompositingQuality = compositingQuality;
-			g.Graphics.InterpolationMode = oldInterpolationMode;
+			g.SmoothingMode = oldSmoothingMode;
+			g.CompositingQuality = compositingQuality;
+			g.InterpolationMode = oldInterpolationMode;
 		}
 	}
 }

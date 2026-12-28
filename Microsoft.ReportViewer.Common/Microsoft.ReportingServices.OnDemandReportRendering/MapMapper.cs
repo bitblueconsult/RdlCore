@@ -1920,20 +1920,20 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		private void GetPngImage(out Stream imageStream, int width, int height)
 		{
-			using (Bitmap bitmap = new Bitmap(width, height))
+			using (IMapRenderSurface surface = MapRenderingBackendFactory.CreateRenderSurfaceFactory().CreateRasterSurface(width, height, base.DpiX, base.DpiY))
 			{
-				bitmap.SetResolution(base.DpiX, base.DpiY);
-				using (Graphics graphics = Graphics.FromImage(bitmap))
-				{
-					GetImage(graphics);
-					imageStream = new MemoryStream();
-					bitmap.Save(imageStream, ImageFormat.Png);
-				}
+				m_coreMap.mapCore.Paint(surface);
+				imageStream = new MemoryStream();
+				surface.Encode(imageStream, MapImageFormat.Png);
 			}
 		}
 
 		private void GetEmfImage(out Stream imageStream, int width, int height)
 		{
+			if (!System.OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+.");
+			}
 			using (Bitmap image = new Bitmap(width, height))
 			{
 				using (Graphics graphics = Graphics.FromImage(image))

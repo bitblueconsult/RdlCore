@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.Collections;
 using System.ComponentModel;
@@ -14,6 +15,12 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(LegendConverter))]
 	internal class Legend : AutoSizePanel, IToolTipProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
+		private IChartFont GetBaseFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
+		private IChartFont GetTitleFontResource(IMapDrawingResourceFactory factory) => titleFont.CreateResource(factory);
+
 		internal class LegendConverter : AutoSizePanelConverter
 		{
 			public override bool CanConvertTo(ITypeDescriptorContext context, Type destinationType)
@@ -53,7 +60,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private SizeF itemCellSize = SizeF.Empty;
 
-		internal Font autofitFont;
+		internal IChartFont autofitFont;
 
 		private bool interlacedRows;
 
@@ -127,7 +134,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private LegendStyle legendStyle = LegendStyle.Table;
 
-		private Font font = new Font("Microsoft Sans Serif", 8f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8f);
 
 		private bool disposeFont = true;
 
@@ -135,7 +142,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private LegendItemsCollection customLegends;
 
-		private Font titleFont = new Font("Microsoft Sans Serif", 9.75f);
+		private MapFontDescriptor titleFont = MapFontDescriptor.Default("Microsoft Sans Serif", 9.75f);
 
 		[NotifyParentProperty(true)]
 		[DefaultValue(false)]
@@ -219,24 +226,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			set
 			{
 				autoFitText = value;
-				if (autoFitText)
-				{
-					if (this.font != null)
-					{
-						Font font = new Font(this.font.FontFamily, 8f, this.font.Style);
-						if (disposeFont)
-						{
-							this.font.Dispose();
-						}
-						this.font = font;
-						disposeFont = true;
-					}
-					else
-					{
-						this.font = new Font("Microsoft Sans Serif", 8f);
-						disposeFont = true;
-					}
-				}
+				if (autoFitText) { font.SetDescriptor(font.Family, 8f, font.Style); }
 				Invalidate();
 			}
 		}
@@ -423,16 +413,12 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
 				AutoFitText = false;
-				if (disposeFont)
-				{
-					font.Dispose();
-				}
-				font = value;
+				font.SetFont(value);
 				disposeFont = false;
 				Invalidate();
 			}
@@ -619,15 +605,12 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return titleFont;
+				return titleFont.GetConcreteFont();
 			}
 			set
 			{
-				if (value != titleFont)
-				{
-					titleFont = value;
-					Invalidate();
-				}
+				titleFont.SetFont(value);
+				Invalidate();
 			}
 		}
 
@@ -791,21 +774,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				flag = false;
 			}
-			autofitFont = new Font(Font, Font.Style);
-			while (!flag && AutoFitText && Font.Size - (float)autoFitFontSizeAdjustment > (float)autoFitMinFontSize)
+			autofitFont = GetBaseFontResource(g.ResourceFactory);
+			while (!flag && AutoFitText && font.Size - (float)autoFitFontSizeAdjustment > (float)autoFitMinFontSize)
 			{
 				autoFitFontSizeAdjustment++;
-				int num2 = (int)Math.Round(Font.Size - (float)autoFitFontSizeAdjustment);
+				int num2 = (int)Math.Round(font.Size - (float)autoFitFontSizeAdjustment);
 				if (num2 < 1)
 				{
 					num2 = 1;
 				}
-				if (autofitFont != null)
-				{
-					autofitFont.Dispose();
-					autofitFont = null;
-				}
-				autofitFont = new Font(Font.FontFamily, num2, Font.Style, Font.Unit);
+				
+				autofitFont = g.ResourceFactory.CreateFont(font.Family, num2, font.Style);
 				GetNumberOfRowsAndColumns(g, legendItemsAreaPosition.Size, -1, out numberOfRowsPerColumn, out itemColumns, out horizontalSpaceLeft, out verticalSpaceLeft);
 				flag = (horizontalSpaceLeft >= 0 && verticalSpaceLeft >= 0);
 				num = 0;
@@ -898,11 +877,11 @@ namespace Microsoft.Reporting.Map.WebForms
 								cellPosition.Width += cellPosition2.Right - cellPosition.Right;
 							}
 							num8++;
-							legendItem.Cells[num7 + l].SetCellPosition(g, num5, num6, Rectangle.Empty, autoFitFontSizeAdjustment, (autofitFont == null) ? Font : autofitFont, singleWCharacterSize);
+							legendItem.Cells[num7 + l].SetCellPosition(g, num5, num6, Rectangle.Empty, autoFitFontSizeAdjustment, (autofitFont ?? GetBaseFontResource(g.ResourceFactory)), singleWCharacterSize);
 						}
 					}
 					cellPosition.Intersect(legendItemsAreaPosition);
-					legendCell.SetCellPosition(g, num5, num6, cellPosition, autoFitFontSizeAdjustment, (autofitFont == null) ? Font : autofitFont, singleWCharacterSize);
+					legendCell.SetCellPosition(g, num5, num6, cellPosition, autoFitFontSizeAdjustment, (autofitFont ?? GetBaseFontResource(g.ResourceFactory)), singleWCharacterSize);
 					num7 += num8;
 				}
 				num6++;
@@ -1013,8 +992,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (IsVisible())
 			{
-				singleWCharacterSize = g.MeasureStringAbs("W", g.ResourceFactory.WrapFont(Font));
-				Size size2 = g.MeasureStringAbs("WW", g.ResourceFactory.WrapFont(Font));
+				singleWCharacterSize = g.MeasureStringAbs("W", GetBaseFontResource(g.ResourceFactory));
+				Size size2 = g.MeasureStringAbs("WW", GetBaseFontResource(g.ResourceFactory));
 				singleWCharacterSize.Width = size2.Width - singleWCharacterSize.Width;
 				FillLegendItemsCollection(singleWCharacterSize);
 				if (legendItems.Count > 0)
@@ -1045,7 +1024,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					legendSize.Height -= size3.Height;
 					legendSize.Height -= empty2.Height;
 					autoFitFontSizeAdjustment = 0;
-					autofitFont = new Font(Font, Font.Style);
+					autofitFont = GetBaseFontResource(g.ResourceFactory);
 					int vertSpaceLeft = 0;
 					int horSpaceLeft = 0;
 					bool flag = AutoFitText;
@@ -1063,20 +1042,16 @@ namespace Microsoft.Reporting.Map.WebForms
 						{
 							continue;
 						}
-						if (Font.Size - (float)autoFitFontSizeAdjustment > (float)autoFitMinFontSize)
+						if (font.Size - (float)autoFitFontSizeAdjustment > (float)autoFitMinFontSize)
 						{
 							autoFitFontSizeAdjustment++;
-							int num2 = (int)Math.Round(Font.Size - (float)autoFitFontSizeAdjustment);
+							int num2 = (int)Math.Round(font.Size - (float)autoFitFontSizeAdjustment);
 							if (num2 < 1)
 							{
 								num2 = 1;
 							}
-							if (autofitFont != null)
-							{
-								autofitFont.Dispose();
-								autofitFont = null;
-							}
-							autofitFont = new Font(Font.FontFamily, num2, Font.Style, Font.Unit);
+							
+							autofitFont = g.ResourceFactory.CreateFont(font.Family, num2, font.Style);
 						}
 						else
 						{
@@ -1396,8 +1371,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			int maximumNumberOfRows = GetMaximumNumberOfRows(numberOfRowsPerColumn);
 			int[,,] array = new int[numberOfColumns, maximumNumberOfRows, num];
 			cellHeights = new int[numberOfColumns, maximumNumberOfRows];
-				singleWCharacterSize = graph.MeasureStringAbs("W", graph.ResourceFactory.WrapFont((autofitFont == null) ? Font : autofitFont));
-				Size size = graph.MeasureStringAbs("WW", graph.ResourceFactory.WrapFont((autofitFont == null) ? Font : autofitFont));
+				singleWCharacterSize = graph.MeasureStringAbs("W", (autofitFont ?? GetBaseFontResource(graph.ResourceFactory)));
+				Size size = graph.MeasureStringAbs("WW", (autofitFont ?? GetBaseFontResource(graph.ResourceFactory)));
 			singleWCharacterSize.Width = size.Width - singleWCharacterSize.Width;
 			int num2 = 0;
 			int num3 = 0;
@@ -1423,7 +1398,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						num4 = legendCell.CellSpan - 1;
 					}
-					Size size2 = legendCell.MeasureCell(graph, fontSizeReducedBy, (autofitFont == null) ? Font : autofitFont, singleWCharacterSize);
+					Size size2 = legendCell.MeasureCell(graph, fontSizeReducedBy, autofitFont ?? GetBaseFontResource(graph.ResourceFactory), singleWCharacterSize);
 					if (legendCellColumn != null)
 					{
 						if (legendCellColumn.MinimumWidth >= 0)
@@ -1496,7 +1471,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						continue;
 					}
-					Size size3 = graph.MeasureStringAbs(legendCellColumn2.HeaderText + "I", graph.ResourceFactory.WrapFont(legendCellColumn2.HeaderFont));
+					Size size3 = graph.MeasureStringAbs(legendCellColumn2.HeaderText + "I", legendCellColumn2.GetHeaderFontResource(graph.ResourceFactory));
 					if (size3.Width > subColumnSizes[num2, l])
 					{
 						subColumnSizes[num2, l] = size3.Width;
@@ -1652,8 +1627,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			numberOfCells = -1;
 			numberOfLegendItemsToProcess = -1;
 			RectangleF relative = new RectangleF(0f, 0f, 100f, 100f);
-				singleWCharacterSize = g.MeasureStringAbs("W", g.ResourceFactory.WrapFont(Font));
-				Size size = g.MeasureStringAbs("WW", g.ResourceFactory.WrapFont(Font));
+				singleWCharacterSize = g.MeasureStringAbs("W", GetBaseFontResource(g.ResourceFactory));
+				Size size = g.MeasureStringAbs("WW", GetBaseFontResource(g.ResourceFactory));
 			singleWCharacterSize.Width = size.Width - singleWCharacterSize.Width;
 			FillLegendItemsCollection(singleWCharacterSize);
 			foreach (LegendItem legendItem3 in legendItems)
@@ -1759,7 +1734,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(Title))
 			{
 				titleMaxSize.Width -= GetBorderSize() * 2 + offset.Width;
-				result = chartGraph.MeasureStringAbs(Title.Replace("\\n", "\n"), chartGraph.ResourceFactory.WrapFont(TitleFont), titleMaxSize, chartGraph.ResourceFactory.CreateTextFormat());
+				result = chartGraph.MeasureStringAbs(Title.Replace("\\n", "\n"), GetTitleFontResource(chartGraph.ResourceFactory), titleMaxSize, chartGraph.ResourceFactory.CreateTextFormat());
 				result.Height += offset.Height;
 				result.Width += offset.Width;
 				result.Height += GetSeparatorSize(chartGraph, TitleSeparator).Height;
@@ -1772,7 +1747,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			Size result = System.Drawing.Size.Empty;
 			if (!string.IsNullOrEmpty(legendColumn.HeaderText))
 			{
-				result = chartGraph.MeasureStringAbs(legendColumn.HeaderText.Replace("\\n", "\n") + "I", chartGraph.ResourceFactory.WrapFont(legendColumn.HeaderFont));
+				result = chartGraph.MeasureStringAbs(legendColumn.HeaderText.Replace("\\n", "\n") + "I", legendColumn.GetHeaderFontResource(chartGraph.ResourceFactory));
 				result.Height += offset.Height;
 				result.Width += offset.Width;
 				result.Height += GetSeparatorSize(chartGraph, HeaderSeparator).Height;
@@ -1894,7 +1869,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						stringFormat.LineAlignment = StringAlignment.Center;
 						stringFormat.FormatFlags = StringFormatFlags.LineLimit;
 						stringFormat.Trimming = StringTrimming.EllipsisCharacter;
-						g.DrawStringRel(legendCellColumn.HeaderText, g.ResourceFactory.WrapFont(legendCellColumn.HeaderFont), brush, g.GetRelativeRectangle(rectangle), stringFormat);
+						g.DrawStringRel(legendCellColumn.HeaderText, legendCellColumn.GetHeaderFontResource(g.ResourceFactory), brush, g.GetRelativeRectangle(rectangle), stringFormat);
 					}
 				}
 				Rectangle position = headerPosition;
@@ -1941,7 +1916,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					r2.X += GetBorderSize();
 					r2.Width -= GetBorderSize() * 2 + offset.Width;
 					r2.Intersect(rect);
-					g.DrawStringRel(Title.Replace("\\n", "\n"), g.ResourceFactory.WrapFont(TitleFont), brush, g.GetRelativeRectangle(r2), stringFormat);
+					g.DrawStringRel(Title.Replace("\\n", "\n"), GetTitleFontResource(g.ResourceFactory), brush, g.GetRelativeRectangle(r2), stringFormat);
 				}
 				Rectangle position = titlePosition;
 				if (TitleSeparator == LegendSeparatorType.Line || TitleSeparator == LegendSeparatorType.DoubleLine)

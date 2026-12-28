@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using System;
 using System.Collections;
@@ -12,6 +13,8 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(GroupConverter))]
 	internal class Group : NamedElement, IContentElement, ILayerElement, ISelectable, IToolTipProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		internal Hashtable fields;
 
 		private string fieldDataBuffer = string.Empty;
@@ -28,7 +31,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private bool visible = true;
 
-		private Font font = new Font("Microsoft Sans Serif", 10f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 10f);
 
 		private Color borderColor = Color.DarkGray;
 
@@ -226,11 +229,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				InvalidateViewport();
 			}
 		}
@@ -1030,19 +1033,19 @@ namespace Microsoft.Reporting.Map.WebForms
 				stringFormat.Alignment = StringAlignment.Far;
 				stringFormat.LineAlignment = StringAlignment.Far;
 			}
-			SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(Font), new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
+			SizeF sizeF = g.MeasureString(text, GetFontResource(g.ResourceFactory), new SizeF(0f, 0f), g.ResourceFactory.CreateTypographicTextFormat());
 			PointF centerPointInContentPixels = GetCenterPointInContentPixels(g);
 			new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y - 1f, 0f, 0f).Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 			if (TextShadowOffset != 0)
 			{
 				using (IBrush brush = g.GetShadowBrush())
 				{
-					g.DrawString(point: new PointF(centerPointInContentPixels.X + (float)TextShadowOffset, centerPointInContentPixels.Y + (float)TextShadowOffset), s: text, font: g.ResourceFactory.WrapFont(Font), brush: brush, format: stringFormat);
+					g.DrawString(point: new PointF(centerPointInContentPixels.X + (float)TextShadowOffset, centerPointInContentPixels.Y + (float)TextShadowOffset), s: text, font: GetFontResource(g.ResourceFactory), brush: brush, format: stringFormat);
 				}
 			}
 			using (IBrush brush2 = g.ResourceFactory.CreateSolidBrush(TextColor))
 			{
-				g.DrawString(text, g.ResourceFactory.WrapFont(Font), brush2, centerPointInContentPixels, stringFormat);
+				g.DrawString(text, GetFontResource(g.ResourceFactory), brush2, centerPointInContentPixels, stringFormat);
 			}
 		}
 

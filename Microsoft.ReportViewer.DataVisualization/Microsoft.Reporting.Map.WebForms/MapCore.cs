@@ -3422,7 +3422,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			Paint(g, RenderingType.Gdi, null, buffered: false);
 		}
 
+		internal void Paint(IMapRenderSurface surface)
+		{
+			PaintCore(() => GetGraphics(surface), buffered: false);
+		}
+
 		internal void Paint(Graphics gdiGraph, RenderingType renderingType, Stream stream, bool buffered)
+		{
+			PaintCore(() => GetGraphics(renderingType, gdiGraph, stream), buffered);
+		}
+
+		private void PaintCore(Func<MapGraphics> graphicsFactory, bool buffered)
 		{
 			if (skipPaint)
 			{
@@ -3440,7 +3450,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					ResetCachedPaths();
 					ResetChildSymbols();
 				}
-				mapGraphics = GetGraphics(renderingType, gdiGraph, stream);
+				mapGraphics = graphicsFactory();
 				LayoutPanels(mapGraphics);
 				if (RenderingMode == RenderingMode.GridSections)
 				{
@@ -3558,6 +3568,19 @@ namespace Microsoft.Reporting.Map.WebForms
 			mapGraphics.SetPictureSize(Common.Width, Common.Height);
 			mapGraphics.ActiveRenderingType = renderingType;
 			mapGraphics.Graphics = g;
+			mapGraphics.AntiAliasing = Common.MapCore.AntiAliasing;
+			mapGraphics.SmoothingMode = GetSmootingMode();
+			mapGraphics.TextRenderingHint = GetTextRenderingHint();
+			return mapGraphics;
+		}
+
+		internal MapGraphics GetGraphics(IMapRenderSurface surface)
+		{
+			MapGraphics mapGraphics = new MapGraphics(Common, surface.CreateResourceFactory());
+			Common.Height = GetHeight();
+			Common.Width = GetWidth();
+			mapGraphics.SetPictureSize(Common.Width, Common.Height);
+			surface.Bind(mapGraphics);
 			mapGraphics.AntiAliasing = Common.MapCore.AntiAliasing;
 			mapGraphics.SmoothingMode = GetSmootingMode();
 			mapGraphics.TextRenderingHint = GetTextRenderingHint();
@@ -4900,7 +4923,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				string[] array3 = new string[parallelPositions.Length];
 				SizeF[] array4 = new SizeF[parallelPositions.Length];
 				float num4 = 0f;
-				IChartFont font = g.ResourceFactory.WrapFont(Parallels.Font);
+				IChartFont font = Parallels.GetFontResource(g.ResourceFactory);
 				for (int k = 0; k < parallelPositions.Length; k++)
 				{
 					array3[k] = FormatParallelLabel(parallelPositions[k]);
@@ -5210,7 +5233,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			CalculateSelectionMarkerPositions(g, array);
 			if (DrawMeridianLabels())
 			{
-				IChartFont meridianFont = g.ResourceFactory.WrapFont(Meridians.Font);
+				IChartFont meridianFont = Meridians.GetFontResource(g.ResourceFactory);
 				float height = g.MeasureString("5", meridianFont).Height;
 				MapPoint mapPoint = CalculateIdealLabelPointForMeridians(g, height);
 				for (int k = 0; k < meridianPositions.Length; k++)
@@ -5221,7 +5244,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					MapPoint mapPoint2 = new MapPoint(meridianPositions[k], mapPoint.Y);
 					PointF absolutePoint = g.GetAbsolutePoint(GeographicToPercents(mapPoint2).ToPointF());
 					string text = FormatMeridianLabel(meridianPositions[k]);
-					SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(Parallels.Font));
+					SizeF sizeF = g.MeasureString(text, Parallels.GetFontResource(g.ResourceFactory));
 					RectangleF rectangleF = new RectangleF(absolutePoint.X, absolutePoint.Y, 0f, 0f);
 					rectangleF.Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 					bool flag2 = false;

@@ -21,6 +21,15 @@ namespace Microsoft.Reporting.Map.WebForms
 	[TypeConverter(typeof(SymbolConverter))]
 	internal class Symbol : NamedElement, IContentElement, ILayerElement, IToolTipProvider, ISelectable, ISpatialElement, IImageMapProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory)
+		{
+			if (useInternalProperties && font.IsDefault("Microsoft Sans Serif", 8.25f))
+			{
+				return fontInt.CreateResource(factory);
+			}
+			return font.CreateResource(factory);
+		}
+
 		private IGraphicsPath[] cachedPaths;
 
 		private RectangleF[] cachedPathBounds;
@@ -47,7 +56,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private bool visible = true;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color borderColor = Color.DarkGray;
 
@@ -113,7 +122,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private string toolTipInt = "";
 
-		private Font fontInt = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor fontInt = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color textColorInt = Color.Black;
 
@@ -328,11 +337,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				ResetCachedPaths();
 				InvalidateViewport();
 			}
@@ -1001,15 +1010,15 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				if (font == new Font("Microsoft Sans Serif", 8.25f) && useInternalProperties)
+				if (useInternalProperties && font.IsDefault("Microsoft Sans Serif", 8.25f))
 				{
-					return fontInt;
+					return fontInt.GetConcreteFont();
 				}
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				fontInt = value;
+				fontInt.SetFont(value);
 				ResetCachedPaths();
 				InvalidateViewport();
 			}
@@ -1508,7 +1517,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			TextInt = predefinedSymbol.Text;
 			TextAlignmentInt = predefinedSymbol.TextAlignment;
 			ToolTipInt = predefinedSymbol.ToolTip;
-			FontInt = predefinedSymbol.Font;
+			fontInt = predefinedSymbol.FontDescriptor;
 			TextColorInt = predefinedSymbol.TextColor;
 			TextShadowOffsetInt = predefinedSymbol.TextShadowOffset;
 			MarkerStyleInt = predefinedSymbol.MarkerStyle;
@@ -1783,7 +1792,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			ITextFormat stringFormat = g.ResourceFactory.CreateTextFormat();
 			stringFormat.Alignment = StringAlignment.Center;
 			stringFormat.LineAlignment = StringAlignment.Center;
-			SizeF sizeF = g.MeasureString(text, g.ResourceFactory.WrapFont(FontInt), new SizeF(0f, 0f), stringFormat);
+			SizeF sizeF = g.MeasureString(text, GetFontResource(g.ResourceFactory), new SizeF(0f, 0f), stringFormat);
 			RectangleF result = new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y, 0f, 0f);
 			result.Inflate(sizeF.Width / 2f, sizeF.Height / 2f);
 			if (TextAlignmentInt == TextAlignment.Left)
@@ -1827,7 +1836,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			stringFormat.LineAlignment = StringAlignment.Center;
 			RectangleF rectangleF = cachedPathBounds[cachedPathBounds.Length - 1];
 			PointF point = new PointF(rectangleF.Left + rectangleF.Width / 2f, rectangleF.Top + rectangleF.Height / 2f);
-			IChartFont bridgedFont = g.ResourceFactory.WrapFont(FontInt);
+			IChartFont bridgedFont = GetFontResource(g.ResourceFactory);
 			if (TextShadowOffsetInt != 0)
 			{
 				using (IBrush brush = g.GetShadowBrush())

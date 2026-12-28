@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -7,6 +8,8 @@ namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class GridAttributes : MapObject, ISelectable
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private GridLine[] gridLines;
 
 		private bool visible = true;
@@ -19,7 +22,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private MapDashStyle lineStyle = MapDashStyle.Solid;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private bool showLabels = true;
 
@@ -140,11 +143,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				InvalidateViewport();
 			}
 		}

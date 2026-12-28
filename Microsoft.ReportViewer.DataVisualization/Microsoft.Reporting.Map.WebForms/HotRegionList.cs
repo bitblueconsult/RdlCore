@@ -86,6 +86,23 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void SetHotRegion(MapGraphics g, object selectedObject, PointF pinPoint, params GraphicsPath[] pathArray)
 		{
+			if (pathArray == null || pathArray.Length == 0)
+			{
+				return;
+			}
+			bool hasPath = false;
+			for (int i = 0; i < pathArray.Length; i++)
+			{
+				if (pathArray[i] != null)
+				{
+					hasPath = true;
+					break;
+				}
+			}
+			if (!hasPath)
+			{
+				return;
+			}
 			GraphicsPath[] array = new GraphicsPath[pathArray.Length];
 			for (int i = 0; i < pathArray.Length; i++)
 			{

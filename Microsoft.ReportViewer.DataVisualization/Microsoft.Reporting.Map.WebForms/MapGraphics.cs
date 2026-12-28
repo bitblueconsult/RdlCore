@@ -22,8 +22,6 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private ISolidBrush solidBrush;
 
-		private Matrix myMatrix;
-
 		private int width;
 
 		private int height;
@@ -49,7 +47,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (base.Graphics != value)
 				{
 					base.Graphics = value;
-					if (base.Graphics.Transform != null)
+					if (base.Graphics != null && base.Graphics.Transform != null)
 					{
 						InitialOffset.X = base.Graphics.Transform.OffsetX;
 						InitialOffset.Y = base.Graphics.Transform.OffsetY;
@@ -81,9 +79,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal float ScaleFactorX => Graphics.Transform.Elements[0];
+		internal float ScaleFactorX => Graphics != null ? Graphics.Transform.Elements[0] : Transform3x2.M11;
 
-		internal float ScaleFactorY => Graphics.Transform.Elements[3];
+		internal float ScaleFactorY => Graphics != null ? Graphics.Transform.Elements[3] : Transform3x2.M22;
 
 		internal MapGraphics(CommonElements common)
 			: this(common, null)
@@ -92,7 +90,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal MapGraphics(CommonElements common, IMapDrawingResourceFactory resourceFactory)
 		{
-			ResourceFactory = resourceFactory ?? new GdiMapResourceFactory();
+			ResourceFactory = resourceFactory ?? MapRenderingBackendFactory.CreateDrawingResourceFactory();
 			if (common != null)
 			{
 				this.common = common;
@@ -640,16 +638,12 @@ namespace Microsoft.Reporting.Map.WebForms
 				array[3].Y = 0f - num18;
 				array[4].X = 0f - num19;
 				array[4].Y = y;
-				using (Matrix matrix = new Matrix())
+				for (int i = 0; i < array.Length; i++)
 				{
-					matrix.Scale(markerWidth / 2f, markerHeight / 2f);
-					matrix.TransformPoints(array);
-					matrix.Reset();
-					matrix.Rotate(180f);
-					matrix.TransformPoints(array);
-					matrix.Reset();
-					matrix.Translate(point.X, point.Y);
-					matrix.TransformPoints(array);
+					Vector2 v = new Vector2(array[i].X * markerWidth / 2f, array[i].Y * markerHeight / 2f);
+					v = Vector2.Transform(v, Matrix3x2.CreateRotation((float)Math.PI));
+					v = Vector2.Transform(v, Matrix3x2.CreateTranslation(point.X, point.Y));
+					array[i] = new PointF(v.X, v.Y);
 				}
 				graphicsPath.AddPolygon(array);
 				break;
@@ -702,27 +696,15 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			bool flag = true;
 			PointF[] array = new PointF[numberOfCorners * 2];
-			PointF[] array2 = new PointF[1];
-			RectangleF rectangleF = new RectangleF(0f, 0f, 1f, 1f);
-			using (Matrix matrix = new Matrix())
+			Vector2 center = new Vector2(0.5f, 0.5f);
+			for (int i = 0; i < numberOfCorners * 2; i++)
 			{
-				for (int i = 0; i < numberOfCorners * 2; i++)
-				{
-					array2[0] = new PointF(rectangleF.X + rectangleF.Width / 2f, flag ? rectangleF.Y : (rectangleF.Y + rectangleF.Height / 4f));
-					matrix.Reset();
-					matrix.RotateAt((float)i * (360f / ((float)numberOfCorners * 2f)), new PointF(rectangleF.X + rectangleF.Width / 2f, rectangleF.Y + rectangleF.Height / 2f));
-					matrix.TransformPoints(array2);
-					array[i] = array2[0];
-					flag = !flag;
-				}
-				matrix.Reset();
-				matrix.Scale(rectReal.Width, rectReal.Height);
-				matrix.TransformPoints(array);
-				matrix.Reset();
-				matrix.Translate(rectReal.X, rectReal.Y);
-				matrix.TransformPoints(array);
-				return array;
+				Vector2 point = new Vector2(0.5f, flag ? 0f : 0.25f);
+				point = Vector2.Transform(point, Matrix3x2.CreateRotation((float)i * (360f / ((float)numberOfCorners * 2f)) * (float)(Math.PI / 180.0), center));
+				array[i] = new PointF(point.X * rectReal.Width + rectReal.X, point.Y * rectReal.Height + rectReal.Y);
+				flag = !flag;
 			}
+			return array;
 		}
 
 		internal void DrawMarkerRel(PointF point, MarkerStyle markerStyle, int markerSize, Color markerColor, GradientType markerGradientType, MapHatchStyle markerHatchStyle, Color markerSecondaryColor, MapDashStyle markerBorderStyle, Color markerBorderColor, int markerBorderSize, string markerImage, Color markerImageTranspColor, int shadowSize, Color shadowColor, RectangleF imageScaleRect)
@@ -857,10 +839,10 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void DrawStringAbs(string text, IChartFont font, IBrush brush, PointF absPosition, ITextFormat format, int angle)
 		{
-			myMatrix = base.Transform.Clone();
-			myMatrix.RotateAt(angle, absPosition);
+			Matrix3x2 current = Transform3x2;
+			Matrix3x2 rotated = Matrix3x2.CreateRotation(angle * (float)(Math.PI / 180.0), new Vector2(absPosition.X, absPosition.Y)) * current;
 			GraphicsState gstate = Save();
-			base.Transform = myMatrix;
+			Transform3x2 = rotated;
 			DrawString(text, font, brush, absPosition, format);
 			Restore(gstate);
 		}
@@ -947,12 +929,10 @@ namespace Microsoft.Reporting.Map.WebForms
 					empty.X = (absoluteRectangle.Left + absoluteRectangle.Right) / 2f;
 					empty.Y = (absoluteRectangle.Bottom + absoluteRectangle.Top) / 2f;
 				}
-				myMatrix = base.Transform.Clone();
-				myMatrix.RotateAt(angle, empty);
-				Matrix transform = base.Transform;
-				base.Transform = myMatrix;
+				Matrix3x2 current = Transform3x2;
+				Transform3x2 = Matrix3x2.CreateRotation(angle * (float)(Math.PI / 180.0), new Vector2(empty.X, empty.Y)) * current;
 				DrawString(text, font, brush, absoluteRectangle, format);
-				base.Transform = transform;
+				Transform3x2 = current;
 			}
 		}
 
@@ -1229,26 +1209,21 @@ namespace Microsoft.Reporting.Map.WebForms
 			num = ((polygonSectorsNumber > 2) ? (360f / (float)polygonSectorsNumber) : 1f);
 			for (num2 = 0f; num2 < 360f; num2 += num)
 			{
-				using Matrix matrix = new Matrix();
-				matrix.RotateAt(num2, pointF2);
-				PointF[] array = new PointF[1]
-				{
-					pointF
-				};
-				matrix.TransformPoints(array);
+				Vector2 rotated = Vector2.Transform(new Vector2(pointF.X, pointF.Y), Matrix3x2.CreateRotation(num2 * (float)(Math.PI / 180.0), new Vector2(pointF2.X, pointF2.Y)));
+				PointF rotatedPoint = new PointF(rotated.X, rotated.Y);
 				if (!pointF3.IsEmpty)
 				{
-					graphicsPath.AddLine(pointF3, array[0]);
+					graphicsPath.AddLine(pointF3, rotatedPoint);
 					if (flag)
 					{
-						graphicsPath.AddLine(array[0], pointF2);
+						graphicsPath.AddLine(rotatedPoint, pointF2);
 						graphicsPath.AddLine(pointF2, pointF3);
 						using IBrush sectorBrush = GetSector3DBrush(brush, num2, num);
 						FillPath(sectorBrush, graphicsPath);
 						graphicsPath.Reset();
 					}
 				}
-				pointF3 = array[0];
+				pointF3 = rotatedPoint;
 			}
 			graphicsPath.CloseAllFigures();
 			if (!pointF3.IsEmpty && flag)
@@ -1916,10 +1891,6 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			graphicStates.Push(new MapGraphState(Save(), width, height));
 			RectangleF absoluteRectangle = GetAbsoluteRectangle(rect);
-			if (base.Transform == null)
-			{
-				base.Transform = new Matrix();
-			}
 			TranslateTransform((float)Math.Round(absoluteRectangle.Location.X), (float)Math.Round(absoluteRectangle.Location.Y));
 			SetPictureSize((int)Math.Round(absoluteRectangle.Size.Width), (int)Math.Round(absoluteRectangle.Size.Height));
 		}
@@ -1927,10 +1898,6 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal void CreateContentDrawRegion(Viewport viewport, PointF gridSectionOffset)
 		{
 			graphicStates.Push(new MapGraphState(Save(), width, height));
-			if (base.Transform == null)
-			{
-				base.Transform = new Matrix();
-			}
 			PointF contentOffsetInPixels = viewport.GetContentOffsetInPixels();
 			contentOffsetInPixels.X += viewport.Margins.Left;
 			contentOffsetInPixels.Y += viewport.Margins.Top;
@@ -1950,8 +1917,12 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public override void Close()
 		{
-			common.Graph = null;
+			if (common != null)
+			{
+				common.Graph = null;
+			}
 			base.Close();
+			(ResourceFactory as IDisposable)?.Dispose();
 		}
 
 		internal void Dispose()
@@ -2060,7 +2031,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal void DrawSelection(RectangleF rect, float inflateBy, bool designTimeSelection, Color borderColor, Color markerColor)
 		{
 			rect.Inflate(inflateBy, inflateBy);
-			RectangleF visibleClipBounds = Graphics.VisibleClipBounds;
+			RectangleF visibleClipBounds = Graphics != null ? Graphics.VisibleClipBounds : GetClipBounds();
 			visibleClipBounds.Inflate(-3f / ScaleFactorX, -3f / ScaleFactorY);
 			visibleClipBounds.Width -= 1f;
 			visibleClipBounds.Height -= 1f;

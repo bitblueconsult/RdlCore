@@ -127,9 +127,21 @@ Alongside it, `Microsoft.ReportingServices.Rendering.ExcelRenderer.Excel.ImageFo
 
 ---
 
+## Map rendering: restored Ports & Adapters with Skia backend
+
+Map (`Microsoft.Reporting.Map.WebForms`) was restored from the `with-windows-gdi` lineage onto the stripped line and completed through Milestones B/C/D:
+
+- **Resources/ports**: `IMapDrawingResourceFactory` (`Microsoft.Reporting.Map.WebForms.Rendering`) creates the shared `Microsoft.Reporting.Rendering` resource interfaces (`IPen`, `IBrush` family, `ITextureBrush`, `IChartFont`, `ITextFormat`, `IGraphicsPath`, `IChartImage`, `IImageDrawOptions`). Map-owned `Rendering/Gdi` and `Rendering/Skia` adapter sets mirror the Chart/Gauge duplication convention.
+- **Painter migration (Milestone B)**: painter files use interface-typed resources and `MapGraphics` helpers; shared-mutable `DrawPathAbs` now creates local resources, gradient-brush transforms go through interface members, and text/resource helpers have interface overloads. Hit testing/design-time `HotRegionList.SetHotRegion` and `GraphicsPathOutliner` remain concrete boundaries (interactive paths), bridged via `UnwrapPath` on GDI.
+- **Render surface (Milestone C)**: `IMapRenderSurface`/`IMapRenderSurfaceFactory` (`Rendering/IMapRenderSurface.cs`) plus `GdiMapRenderSurface` and `SkiaMapRenderSurface`. `MapMapper.GetPngImage` routes through `MapRenderingBackendFactory.CreateRenderSurfaceFactory()`, which selects GDI on Windows (unchanged pixel baseline) and Skia on non-Windows (no `libgdiplus`/`gdiplus.dll`).
+- **Skia backend (Milestone D)**: `SkiaMapRenderingEngine` implements `IMapRenderingEngine` over `SKCanvas`; `SkiaMapResourceFactory` creates Skia pen/brush/font/path/image resources. Portable transforms use `Matrix3x2` (`IMapRenderingEngine.Transform3x2`) to avoid constructing GDI+ `Matrix` on Linux. Map model default fonts use `MapFontDescriptor` (family/size/style descriptor resolved through the active factory) so model construction never invokes GDI+ `Font` on Linux.
+- **Remaining GDI-only paths**: tile layers/Bing images, `MapImage`/`NamedImage`/legend image decoding (`ImageLoader` uses `System.Drawing.Image`), EMF output (guarded `PlatformNotSupportedException` on non-Windows), `MapControl.SaveTo`/buffered/grid-section rendering, `SunkenBorder`/`EmbossBorder` `Region` clipping, and interactive `HotRegionList` hit-testing/image-map population.
+
 ## Chart and Gauge rendering: Ports & Adapters over GDI+
 
 The Chart engine (`Microsoft.Reporting.Chart.WebForms`) and Gauge engine (`Microsoft.Reporting.Gauge.WebForms`) are vendored, first-party rendering engines (not external libraries) that historically drew directly with GDI+ (`System.Drawing`). Both were migrated to this Ports & Adapters design so a non-GDI+ backend (SkiaSharp) could be plugged in for Linux/macOS. Chart's migration (GDI+→interface abstraction, Skia backend, production platform selection) is complete short of one permanently-blocked item (D3, removing temporary concrete overloads — see `docs/decisions.md`); Gauge's GDI+→interface abstraction is complete, but it has no Skia backend yet (never started, low priority — see `docs/platform-support.md`'s Gauge gap entry for the expected shape). See `docs/platform-support.md` for the current cross-platform support matrix and gaps, and `docs/decisions.md` for why this design was chosen.
+
+The Map engine (below) follows the same Ports & Adapters shape with its own `IMapDrawingResourceFactory`, `IMapRenderingEngine`, `IMapRenderSurface`, and GDI/Skia adapters.
 
 ### Shape
 

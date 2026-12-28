@@ -1,3 +1,4 @@
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using System;
 using System.ComponentModel;
@@ -9,6 +10,8 @@ namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class DistanceScalePanel : DockablePanel, IToolTipProvider
 	{
+		internal IChartFont GetFontResource(IMapDrawingResourceFactory factory) => font.CreateResource(factory);
+
 		private enum MeasurementUnit
 		{
 			km,
@@ -27,7 +30,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private int HorizLabelMargin = 3;
 
-		private Font font = new Font("Microsoft Sans Serif", 8.25f);
+		private MapFontDescriptor font = MapFontDescriptor.Default("Microsoft Sans Serif", 8.25f);
 
 		private Color scaleBorderColor = Color.DarkGray;
 
@@ -43,11 +46,11 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			get
 			{
-				return font;
+				return font.GetConcreteFont();
 			}
 			set
 			{
-				font = value;
+				font.SetFont(value);
 				Invalidate();
 			}
 		}
@@ -187,14 +190,14 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						RectangleF textBounds = new RectangleF(absoluteRectangle.Left + 3f, absoluteRectangle.Top, num2, absoluteRectangle.Height / 2f - 3f);
 						string text = string.Format(CultureInfo.CurrentCulture, "{0} {1}", arg, measurementUnit.ToString());
-						SizeF textClipSize = g.MeasureString(text, g.ResourceFactory.WrapFont(Font), textBounds.Size, stringFormat);
+						SizeF textClipSize = g.MeasureString(text, GetFontResource(g.ResourceFactory), textBounds.Size, stringFormat);
 						RectangleF layoutRectangle = CreateTextClip(textBounds, textClipSize);
-						g.DrawString(text, g.ResourceFactory.WrapFont(Font), brush2, layoutRectangle, stringFormat);
+						g.DrawString(text, GetFontResource(g.ResourceFactory), brush2, layoutRectangle, stringFormat);
 						RectangleF textBounds2 = new RectangleF(absoluteRectangle.Left + 3f, absoluteRectangle.Top + absoluteRectangle.Height / 2f + 3f, num3, absoluteRectangle.Height / 2f - 3f);
 						string text2 = string.Format(CultureInfo.CurrentCulture, "{0} {1}", arg2, measurementUnit2.ToString());
-						SizeF textClipSize2 = g.MeasureString(text2, g.ResourceFactory.WrapFont(Font), textBounds2.Size, stringFormat);
+						SizeF textClipSize2 = g.MeasureString(text2, GetFontResource(g.ResourceFactory), textBounds2.Size, stringFormat);
 						RectangleF layoutRectangle2 = CreateTextClip(textBounds2, textClipSize2);
-						g.DrawString(text2, g.ResourceFactory.WrapFont(Font), brush2, layoutRectangle2, stringFormat);
+						g.DrawString(text2, GetFontResource(g.ResourceFactory), brush2, layoutRectangle2, stringFormat);
 					}
 				}
 			}
