@@ -1,4 +1,4 @@
-using Microsoft.Reporting.Chart.WebForms.Borders3D;
+﻿using Microsoft.Reporting.Chart.WebForms.Borders3D;
 using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using Microsoft.Reporting.Chart.WebForms.Utilities;
@@ -369,7 +369,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 				{
 					base.SmoothingMode = SmoothingMode.AntiAlias;
 				}
-				IBrush brush = resourceFactory.CreateSolidBrush(markerColor);
+				using IBrush brush = resourceFactory.CreateSolidBrush(markerColor);
+				using IPen markerBorderPen = resourceFactory.CreatePen(markerBorderColor, markerBorderSize);
 				RectangleF empty2 = RectangleF.Empty;
 				empty2.X = point.X - (float)markerSize / 2f;
 				empty2.Y = point.Y - (float)markerSize / 2f;
@@ -401,12 +402,12 @@ namespace Microsoft.Reporting.Chart.WebForms
 						Matrix3x2 transform5 = base.GetTransform();
 						base.SetTransform(transform5.Translate(shadowSize, shadowSize));
 						shadowDrawingMode = true;
-						FillPolygon(resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor)), points);
+						FillMarkerShadowPolygon((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor), points);
 						shadowDrawingMode = false;
 						base.SetTransform(transform5);
 					}
 					FillPolygon(brush, points);
-					DrawPolygon(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), points);
+					DrawPolygon(markerBorderPen, points);
 					break;
 				}
 				case MarkerStyle.Circle:
@@ -415,7 +416,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						shadowDrawingMode = true;
 						if (!softShadows)
 						{
-							IBrush brush2 = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
+							using IBrush brush2 = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
 							RectangleF rect = empty2;
 							rect.X += shadowSize;
 							rect.Y += shadowSize;
@@ -423,9 +424,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 						}
 						else
 						{
-							IGraphicsPath graphicsPath3 = resourceFactory.CreatePath();
+							using IGraphicsPath graphicsPath3 = resourceFactory.CreatePath();
 							graphicsPath3.AddEllipse(empty2.X + (float)shadowSize - 1f, empty2.Y + (float)shadowSize - 1f, empty2.Width + 2f, empty2.Height + 2f);
-							IPathGradientBrush pathGradientBrush3 = resourceFactory.CreatePathGradientBrush(graphicsPath3);
+							using IPathGradientBrush pathGradientBrush3 = resourceFactory.CreatePathGradientBrush(graphicsPath3);
 							pathGradientBrush3.CenterColor = shadowColor;
 							pathGradientBrush3.SurroundColors = new Color[1]
 							{
@@ -447,7 +448,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						shadowDrawingMode = false;
 					}
 					FillEllipse(brush, empty2);
-					DrawEllipse(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), empty2);
+					DrawEllipse(markerBorderPen, empty2);
 					break;
 				case MarkerStyle.Square:
 					if (shadowSize != 0 && shadowColor != Color.Empty)
@@ -457,7 +458,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						shadowDrawingMode = false;
 					}
 					FillRectangle(brush, empty2);
-					DrawRectangle(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), (int)Math.Round(empty2.X, 0), (int)Math.Round(empty2.Y, 0), (int)Math.Round(empty2.Width, 0), (int)Math.Round(empty2.Height, 0));
+					DrawRectangle(markerBorderPen, (int)Math.Round(empty2.X, 0), (int)Math.Round(empty2.Y, 0), (int)Math.Round(empty2.Width, 0), (int)Math.Round(empty2.Height, 0));
 					break;
 				case MarkerStyle.Cross:
 				{
@@ -496,13 +497,13 @@ namespace Microsoft.Reporting.Chart.WebForms
 						base.SetTransform(transform2.Translate(softShadows ? (shadowSize + 1) : shadowSize, softShadows ? (shadowSize + 1) : shadowSize));
 						if (!softShadows)
 						{
-							FillPolygon(resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor)), array4);
+							FillMarkerShadowPolygon((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor), array4);
 						}
 						else
 						{
-							IGraphicsPath graphicsPath2 = resourceFactory.CreatePath();
+							using IGraphicsPath graphicsPath2 = resourceFactory.CreatePath();
 							graphicsPath2.AddPolygon(array4);
-							IPathGradientBrush pathGradientBrush2 = resourceFactory.CreatePathGradientBrush(graphicsPath2);
+							using IPathGradientBrush pathGradientBrush2 = resourceFactory.CreatePathGradientBrush(graphicsPath2);
 							pathGradientBrush2.CenterColor = shadowColor;
 							pathGradientBrush2.SurroundColors = new Color[1]
 							{
@@ -527,7 +528,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					Matrix3x2 transform4 = base.GetTransform();
 					base.SetTransform(transform4);
 					FillPolygon(brush, array4);
-					DrawPolygon(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), array4);
+					DrawPolygon(markerBorderPen, array4);
 					base.SetTransform(transform4);
 					break;
 				}
@@ -550,7 +551,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						base.SetTransform(matrix5);
 						if (!softShadows)
 						{
-							FillPolygon(resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor)), array9);
+							FillMarkerShadowPolygon((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor), array9);
 						}
 						else
 						{
@@ -568,7 +569,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						shadowDrawingMode = false;
 					}
 					FillPolygon(brush, array9);
-					DrawPolygon(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), array9);
+					DrawPolygon(markerBorderPen, array9);
 					break;
 				}
 				case MarkerStyle.Triangle:
@@ -587,13 +588,13 @@ namespace Microsoft.Reporting.Chart.WebForms
 						base.SetTransform(transform.Translate(softShadows ? (shadowSize - 1) : shadowSize, softShadows ? (shadowSize + 1) : shadowSize));
 						if (!softShadows)
 						{
-							FillPolygon(resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor)), array);
+							FillMarkerShadowPolygon((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor), array);
 						}
 						else
 						{
-							IGraphicsPath graphicsPath = resourceFactory.CreatePath();
+							using IGraphicsPath graphicsPath = resourceFactory.CreatePath();
 							graphicsPath.AddPolygon(array);
-							IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath);
+							using IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath);
 							pathGradientBrush.CenterColor = shadowColor;
 							pathGradientBrush.SurroundColors = new Color[1]
 							{
@@ -616,7 +617,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						shadowDrawingMode = false;
 					}
 					FillPolygon(brush, array);
-					DrawPolygon(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), array);
+					DrawPolygon(markerBorderPen, array);
 					break;
 				}
 				default:
@@ -721,17 +722,33 @@ namespace Microsoft.Reporting.Chart.WebForms
 
 		internal static string GetStackedText(string text)
 		{
-			string text2 = string.Empty;
-			for (int i = 0; i < text.Length; i++)
+			int length = text.Length;
+			int extra = 0;
+			for (int i = 0; i < length; i++)
 			{
-				char c = text[i];
-				text2 += c;
-				if (c != '\n')
+				if (text[i] != '\n')
 				{
-					text2 += "\n";
+					extra++;
 				}
 			}
-			return text2;
+			char[] chars = new char[length + extra];
+			int index = 0;
+			for (int j = 0; j < length; j++)
+			{
+				char c = text[j];
+				chars[index++] = c;
+				if (c != '\n')
+				{
+					chars[index++] = '\n';
+				}
+			}
+			return new string(chars);
+		}
+
+		private void FillMarkerShadowPolygon(Color color, PointF[] points)
+		{
+			using IBrush shadowBrush = resourceFactory.CreateSolidBrush(color);
+			FillPolygon(shadowBrush, points);
 		}
 
 		internal void DrawPointLabelStringRel(CommonElements common, string text, Font font, Brush brush, RectangleF position, StringFormat format, int angle, RectangleF backPosition, Color backColor, Color borderColor, int borderWidth, ChartDashStyle borderStyle, Series series, DataPoint point, int pointIndex)
@@ -2006,7 +2023,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			{
 				RectangleF empty = RectangleF.Empty;
 				RectangleF rectangleF = Round(rect);
-				IBrush brush = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)backColor.A / 2, shadowColor));
+				using IBrush brush = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)backColor.A / 2, shadowColor));
 				empty.X = rectangleF.X + shadowOffset;
 				empty.Y = rectangleF.Y + shadowOffset;
 				empty.Width = rectangleF.Width;
@@ -2039,7 +2056,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				{
 					val = empty2.Width / 2f;
 				}
-				IGraphicsPath graphicsPath = resourceFactory.CreatePath();
+				using IGraphicsPath graphicsPath = resourceFactory.CreatePath();
 				if (circular && empty2.Width != empty2.Height)
 				{
 					float num = empty2.Width / 2f;
@@ -2064,7 +2081,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 					graphicsPath.AddLine(empty2.X, empty2.Bottom - val, empty2.X, empty2.Y + val);
 					graphicsPath.AddArc(empty2.X, empty2.Y, 2f * val, 2f * val, 180f, 90f);
 				}
-				IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath);
+				using IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath);
 				pathGradientBrush.CenterColor = shadowColor;
 				pathGradientBrush.SurroundColors = new Color[1]
 				{
@@ -3208,6 +3225,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 				pen.Dispose();
 				pen = null;
 			}
+			DisposeRenderingEngine();
 			(resourceFactory as IDisposable)?.Dispose();
 		}
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing.Drawing2D;
 using SkiaSharp;
 
@@ -15,9 +15,35 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 	{
 		private const int TileSize = 24;
 
-		internal static SKBitmap BuildTile(HatchStyle style, SKColor foreColor, SKColor backColor)
+		internal static unsafe SKBitmap BuildTile(HatchStyle style, SKColor foreColor, SKColor backColor)
 		{
 			SKBitmap bitmap = new SKBitmap(TileSize, TileSize);
+			SKColorType colorType = bitmap.ColorType;
+			if ((colorType == SKColorType.Bgra8888 || colorType == SKColorType.Rgba8888)
+				&& foreColor.Alpha == 255 && backColor.Alpha == 255)
+			{
+				bool bgra = colorType == SKColorType.Bgra8888;
+				byte fore0 = bgra ? foreColor.Blue : foreColor.Red;
+				byte fore2 = bgra ? foreColor.Red : foreColor.Blue;
+				byte back0 = bgra ? backColor.Blue : backColor.Red;
+				byte back2 = bgra ? backColor.Red : backColor.Blue;
+				byte* basePtr = (byte*)bitmap.GetPixels();
+				int rowBytes = bitmap.RowBytes;
+				for (int y = 0; y < TileSize; y++)
+				{
+					byte* row = basePtr + y * rowBytes;
+					for (int x = 0; x < TileSize; x++)
+					{
+						bool foreground = IsForeground(style, x, y);
+						byte* pixel = row + x * 4;
+						pixel[0] = foreground ? fore0 : back0;
+						pixel[1] = foreground ? foreColor.Green : backColor.Green;
+						pixel[2] = foreground ? fore2 : back2;
+						pixel[3] = 255;
+					}
+				}
+				return bitmap;
+			}
 			for (int y = 0; y < TileSize; y++)
 			{
 				for (int x = 0; x < TileSize; x++)

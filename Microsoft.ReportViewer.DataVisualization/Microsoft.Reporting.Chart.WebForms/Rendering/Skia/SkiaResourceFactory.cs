@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -20,13 +20,34 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 	/// </summary>
 	internal sealed class SkiaResourceFactory : IDrawingResourceFactory, IDisposable
 	{
-		private readonly Dictionary<string, SkiaChartFont> fontCache = new Dictionary<string, SkiaChartFont>(StringComparer.Ordinal);
+		private readonly struct FontCacheKey : IEquatable<FontCacheKey>
+		{
+			private readonly string familyName;
+			private readonly float size;
+			private readonly FontStyle style;
+
+			internal FontCacheKey(string familyName, float size, FontStyle style)
+			{
+				this.familyName = familyName ?? string.Empty;
+				this.size = size;
+				this.style = style;
+			}
+
+			public bool Equals(FontCacheKey other) =>
+				size.Equals(other.size) && style == other.style && string.Equals(familyName, other.familyName, StringComparison.Ordinal);
+
+			public override bool Equals(object obj) => obj is FontCacheKey other && Equals(other);
+
+			public override int GetHashCode() => HashCode.Combine(familyName, size, (int)style);
+		}
+
+		private readonly Dictionary<FontCacheKey, SkiaChartFont> fontCache = new Dictionary<FontCacheKey, SkiaChartFont>();
 
 		private bool disposed;
 
 		private SkiaChartFont GetOrCreateFont(string familyName, float size, FontStyle style)
 		{
-			string key = string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2}", familyName ?? string.Empty, size, (int)style);
+			FontCacheKey key = new FontCacheKey(familyName, size, style);
 			if (!fontCache.TryGetValue(key, out SkiaChartFont font))
 			{
 				font = new SkiaChartFont(familyName, size, style);
@@ -122,6 +143,10 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 		private static SKBitmap ApplyColorKey(SKBitmap source, SKColor keyColor)
 		{
 			SKBitmap result = source.Copy();
+			if (SkiaBitmapPixelOps.TryApplyColorKey(result, keyColor, hasColorRemap: false, default(SKColor), default(SKColor)))
+			{
+				return result;
+			}
 			for (int y = 0; y < result.Height; y++)
 			{
 				for (int x = 0; x < result.Width; x++)

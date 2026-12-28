@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using SkiaSharp;
@@ -18,6 +19,31 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 	internal sealed class SkiaPen : IPen
 	{
 		internal SKPaint NativePaint { get; }
+
+		private const int MaxCachedDashEffects = 256;
+
+		private readonly struct DashEffectKey : IEquatable<DashEffectKey>
+		{
+			private readonly DashStyle dashStyle;
+			private readonly float unit;
+
+			internal DashEffectKey(DashStyle dashStyle, float unit)
+			{
+				this.dashStyle = dashStyle;
+				this.unit = unit;
+			}
+
+			public bool Equals(DashEffectKey other) => dashStyle == other.dashStyle && unit.Equals(other.unit);
+
+			public override bool Equals(object obj) => obj is DashEffectKey other && Equals(other);
+
+			public override int GetHashCode() => HashCode.Combine((int)dashStyle, unit);
+		}
+
+		private static readonly Dictionary<DashEffectKey, SKPathEffect> s_dashEffectCache = new Dictionary<DashEffectKey, SKPathEffect>();
+
+		private SKPathEffect pathEffect;
+		private bool pathEffectShared;
 
 		private DashStyle dashStyle;
 		private LineCap startCap;
@@ -142,17 +168,56 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		private void ApplyDashStyle()
 		{
-			NativePaint.PathEffect?.Dispose();
-			float unit = NativePaint.StrokeWidth <= 0f ? 1f : NativePaint.StrokeWidth;
-			NativePaint.PathEffect = dashStyle switch
+			if (pathEffect != null)
 			{
-				DashStyle.Dash => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit }, 0f),
-				DashStyle.Dot => SKPathEffect.CreateDash(new[] { 1f * unit, 1f * unit }, 0f),
-				DashStyle.DashDot => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit, 1f * unit, 1f * unit }, 0f),
-				DashStyle.DashDotDot => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit, 1f * unit, 1f * unit, 1f * unit, 1f * unit }, 0f),
-				_ => null,
-			};
+				if (!pathEffectShared)
+				{
+					pathEffect.Dispose();
+				}
+				pathEffect = null;
+				pathEffectShared = false;
+			}
+			NativePaint.PathEffect = null;
+			float unit = NativePaint.StrokeWidth <= 0f ? 1f : NativePaint.StrokeWidth;
+			if (dashStyle == DashStyle.Solid)
+			{
+				return;
+			}
+			DashEffectKey key = new DashEffectKey(dashStyle, unit);
+			lock (s_dashEffectCache)
+			{
+				if (s_dashEffectCache.TryGetValue(key, out SKPathEffect cached))
+				{
+					pathEffect = cached;
+					pathEffectShared = true;
+				}
+				else
+				{
+					SKPathEffect created = CreateDashEffect(dashStyle, unit);
+					if (created != null && s_dashEffectCache.Count < MaxCachedDashEffects)
+					{
+						s_dashEffectCache.Add(key, created);
+						pathEffect = created;
+						pathEffectShared = true;
+					}
+					else
+					{
+						pathEffect = created;
+						pathEffectShared = false;
+					}
+				}
+			}
+			NativePaint.PathEffect = pathEffect;
 		}
+
+		private static SKPathEffect CreateDashEffect(DashStyle style, float unit) => style switch
+		{
+			DashStyle.Dash => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit }, 0f),
+			DashStyle.Dot => SKPathEffect.CreateDash(new[] { 1f * unit, 1f * unit }, 0f),
+			DashStyle.DashDot => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit, 1f * unit, 1f * unit }, 0f),
+			DashStyle.DashDotDot => SKPathEffect.CreateDash(new[] { 3f * unit, 1f * unit, 1f * unit, 1f * unit, 1f * unit, 1f * unit }, 0f),
+			_ => null,
+		};
 
 		public IPen Clone()
 		{
@@ -167,7 +232,14 @@ namespace Microsoft.Reporting.Chart.WebForms.Rendering.Skia
 
 		public void Dispose()
 		{
-			NativePaint.PathEffect?.Dispose();
+			if (pathEffect != null)
+			{
+				if (!pathEffectShared)
+				{
+					pathEffect.Dispose();
+				}
+				pathEffect = null;
+			}
 			NativePaint.Dispose();
 		}
 	}

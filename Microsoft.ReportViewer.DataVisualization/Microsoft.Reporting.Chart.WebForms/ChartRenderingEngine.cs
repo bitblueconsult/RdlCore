@@ -1,4 +1,4 @@
-using Microsoft.Reporting.Chart.WebForms.Rendering;
+﻿using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using Microsoft.Reporting.Chart.WebForms.Svg;
 using System;
@@ -22,6 +22,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 		private string documentTitle = string.Empty;
 
 		internal IChartRenderingEngine RenderingObject => skiaGraphics;
+
+		internal void DisposeRenderingEngine() => skiaGraphics.Dispose();
 
 		internal RenderingType ActiveRenderingType
 		{

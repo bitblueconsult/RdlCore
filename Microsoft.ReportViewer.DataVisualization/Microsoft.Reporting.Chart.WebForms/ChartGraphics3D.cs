@@ -1,4 +1,4 @@
-using Microsoft.Reporting.Chart.WebForms.Rendering;
+﻿using Microsoft.Reporting.Chart.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 using System;
 using System.Collections;
@@ -2735,7 +2735,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						{
 							if (!chartGraphics.softShadows)
 							{
-								SolidBrush brush = new SolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
+								using SolidBrush brush = new SolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
 								RectangleF rect = empty2;
 								rect.X += shadowSize;
 								rect.Y += shadowSize;
@@ -2743,9 +2743,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 							}
 							else
 							{
-								GraphicsPath graphicsPath2 = new GraphicsPath();
+								using GraphicsPath graphicsPath2 = new GraphicsPath();
 								graphicsPath2.AddEllipse(empty2.X + (float)shadowSize - 1f, empty2.Y + (float)shadowSize - 1f, empty2.Width + 2f, empty2.Height + 2f);
-								PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath2);
+								using PathGradientBrush pathGradientBrush = new PathGradientBrush(graphicsPath2);
 								pathGradientBrush.CenterColor = shadowColor;
 								Color[] array3 = pathGradientBrush.SurroundColors = new Color[1]
 								{
@@ -2765,11 +2765,11 @@ namespace Microsoft.Reporting.Chart.WebForms
 								chartGraphics.FillPath(pathGradientBrush, graphicsPath2);
 							}
 						}
-						GraphicsPath graphicsPath3 = new GraphicsPath();
+						using GraphicsPath graphicsPath3 = new GraphicsPath();
 						RectangleF rect2 = new RectangleF(empty2.Location, empty2.Size);
 						rect2.Inflate(rect2.Width / 4f, rect2.Height / 4f);
 						graphicsPath3.AddEllipse(rect2);
-						PathGradientBrush pathGradientBrush2 = new PathGradientBrush(graphicsPath3);
+						using PathGradientBrush pathGradientBrush2 = new PathGradientBrush(graphicsPath3);
 						pathGradientBrush2.CenterColor = ChartGraphics.GetGradientColor(markerColor, Color.White, 0.85);
 						pathGradientBrush2.SurroundColors = new Color[1]
 						{
@@ -2783,7 +2783,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 						array4[0].PointF = chartGraphics.GetAbsolutePoint(array4[0].PointF);
 						pathGradientBrush2.CenterPoint = array4[0].PointF;
 						chartGraphics.FillEllipse(pathGradientBrush2, empty2);
-						chartGraphics.DrawEllipse(new Pen(markerBorderColor, markerBorderSize), empty2);
+						using Pen markerBorderPen = new Pen(markerBorderColor, markerBorderSize);
+						chartGraphics.DrawEllipse(markerBorderPen, empty2);
 					}
 					if ((operationType & DrawingOperationTypes.CalcElementPath) == DrawingOperationTypes.CalcElementPath)
 					{
@@ -2854,7 +2855,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 						{
 							if (!chartGraphics.softShadows)
 							{
-								ISolidBrush brush = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
+								using ISolidBrush brush = resourceFactory.CreateSolidBrush((shadowColor.A != byte.MaxValue) ? shadowColor : Color.FromArgb((int)markerColor.A / 2, shadowColor));
 								RectangleF rect = empty2;
 								rect.X += shadowSize;
 								rect.Y += shadowSize;
@@ -2862,9 +2863,9 @@ namespace Microsoft.Reporting.Chart.WebForms
 							}
 							else
 							{
-								IGraphicsPath graphicsPath2 = resourceFactory.CreatePath();
+								using IGraphicsPath graphicsPath2 = resourceFactory.CreatePath();
 								graphicsPath2.AddEllipse(empty2.X + (float)shadowSize - 1f, empty2.Y + (float)shadowSize - 1f, empty2.Width + 2f, empty2.Height + 2f);
-								IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath2);
+								using IPathGradientBrush pathGradientBrush = resourceFactory.CreatePathGradientBrush(graphicsPath2);
 								pathGradientBrush.CenterColor = shadowColor;
 								Color[] array3 = pathGradientBrush.SurroundColors = new Color[1]
 								{
@@ -2884,11 +2885,11 @@ namespace Microsoft.Reporting.Chart.WebForms
 								chartGraphics.FillPath(pathGradientBrush, graphicsPath2);
 							}
 						}
-						IGraphicsPath graphicsPath3 = resourceFactory.CreatePath();
+						using IGraphicsPath graphicsPath3 = resourceFactory.CreatePath();
 						RectangleF rect2 = new RectangleF(empty2.Location, empty2.Size);
 						rect2.Inflate(rect2.Width / 4f, rect2.Height / 4f);
 						graphicsPath3.AddEllipse(rect2);
-						IPathGradientBrush pathGradientBrush2 = resourceFactory.CreatePathGradientBrush(graphicsPath3);
+						using IPathGradientBrush pathGradientBrush2 = resourceFactory.CreatePathGradientBrush(graphicsPath3);
 						pathGradientBrush2.CenterColor = ChartGraphics.GetGradientColor(markerColor, Color.White, 0.85);
 						pathGradientBrush2.SurroundColors = new Color[1]
 						{
@@ -2902,7 +2903,8 @@ namespace Microsoft.Reporting.Chart.WebForms
 						array4[0].PointF = chartGraphics.GetAbsolutePoint(array4[0].PointF);
 						pathGradientBrush2.CenterPoint = array4[0].PointF;
 						chartGraphics.FillEllipse(pathGradientBrush2, empty2);
-						chartGraphics.DrawEllipse(resourceFactory.CreatePen(markerBorderColor, markerBorderSize), empty2);
+						using IPen markerBorderPen = resourceFactory.CreatePen(markerBorderColor, markerBorderSize);
+						chartGraphics.DrawEllipse(markerBorderPen, empty2);
 					}
 					if ((operationType & DrawingOperationTypes.CalcElementPath) == DrawingOperationTypes.CalcElementPath)
 					{

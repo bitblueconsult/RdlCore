@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -22,9 +22,63 @@ namespace Microsoft.Reporting.Chart.WebForms
 	/// backend can't ship until B1b/B2/C1-C8 stop routing through the GDI+-typed overloads
 	/// at all (see spike report).
 	/// </summary>
-	internal sealed class SkiaChartGraphics : IChartRenderingEngine
+	internal sealed class SkiaChartGraphics : IChartRenderingEngine, IDisposable
 	{
+		private const int MaxLayoutCacheEntries = 2048;
+
 		private SKCanvas canvas;
+
+		private readonly Dictionary<(string Family, float Size, FontStyle Style), SkiaChartFont> fontCache = new Dictionary<(string Family, float Size, FontStyle Style), SkiaChartFont>();
+
+		private readonly Dictionary<TextLayoutKey, SkiaTextLayout> layoutCache = new Dictionary<TextLayoutKey, SkiaTextLayout>();
+
+		private bool disposed;
+
+		private readonly struct TextLayoutKey : IEquatable<TextLayoutKey>
+		{
+			private readonly string text;
+			private readonly SKFont font;
+			private readonly float layoutWidth;
+			private readonly float layoutHeight;
+			private readonly StringAlignment alignment;
+			private readonly StringFormatFlags formatFlags;
+			private readonly StringTrimming trimming;
+
+			internal TextLayoutKey(string text, SKFont font, float layoutWidth, float layoutHeight, StringAlignment alignment, StringFormatFlags formatFlags, StringTrimming trimming)
+			{
+				this.text = text;
+				this.font = font;
+				this.layoutWidth = layoutWidth;
+				this.layoutHeight = layoutHeight;
+				this.alignment = alignment;
+				this.formatFlags = formatFlags;
+				this.trimming = trimming;
+			}
+
+			public bool Equals(TextLayoutKey other) =>
+				ReferenceEquals(font, other.font)
+				&& layoutWidth.Equals(other.layoutWidth)
+				&& layoutHeight.Equals(other.layoutHeight)
+				&& alignment == other.alignment
+				&& formatFlags == other.formatFlags
+				&& trimming == other.trimming
+				&& string.Equals(text, other.text, StringComparison.Ordinal);
+
+			public override bool Equals(object obj) => obj is TextLayoutKey other && Equals(other);
+
+			public override int GetHashCode()
+			{
+				HashCode hash = new HashCode();
+				hash.Add(text, StringComparer.Ordinal);
+				hash.Add(font);
+				hash.Add(layoutWidth);
+				hash.Add(layoutHeight);
+				hash.Add(alignment);
+				hash.Add(formatFlags);
+				hash.Add(trimming);
+				return hash.ToHashCode();
+			}
+		}
 
 		internal SKCanvas Canvas
 		{
@@ -219,7 +273,24 @@ namespace Microsoft.Reporting.Chart.WebForms
 			internal int LineCount => Lines.Count;
 		}
 
-		private static SkiaTextLayout LayoutText(string text, SKFont font, float layoutWidth, float layoutHeight, ITextFormat format)
+		private SkiaTextLayout LayoutText(string text, SKFont font, float layoutWidth, float layoutHeight, ITextFormat format)
+		{
+			string keyText = text ?? string.Empty;
+			TextLayoutKey key = new TextLayoutKey(keyText, font, layoutWidth, layoutHeight, format?.Alignment ?? StringAlignment.Near, format?.FormatFlags ?? (StringFormatFlags)0, format?.Trimming ?? StringTrimming.None);
+			if (layoutCache.TryGetValue(key, out SkiaTextLayout cached))
+			{
+				return cached;
+			}
+			SkiaTextLayout result = BuildLayout(keyText, font, layoutWidth, layoutHeight, format);
+			if (layoutCache.Count >= MaxLayoutCacheEntries)
+			{
+				layoutCache.Clear();
+			}
+			layoutCache.Add(key, result);
+			return result;
+		}
+
+		private static SkiaTextLayout BuildLayout(string text, SKFont font, float layoutWidth, float layoutHeight, ITextFormat format)
 		{
 			font.GetFontMetrics(out var metrics);
 			float lineHeight = metrics.Descent - metrics.Ascent;
@@ -236,7 +307,7 @@ namespace Microsoft.Reporting.Chart.WebForms
 			bool noWrap = format != null && (format.FormatFlags & StringFormatFlags.NoWrap) != 0;
 			bool wrap = maxWidth > 0f && !noWrap;
 			StringTrimming trimming = format?.Trimming ?? StringTrimming.None;
-			string normalized = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+			string normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
 			string[] paragraphs = normalized.Split('\n');
 			for (int paragraphIndex = 0; paragraphIndex < paragraphs.Length; paragraphIndex++)
 			{
@@ -519,7 +590,31 @@ namespace Microsoft.Reporting.Chart.WebForms
 		public SizeF MeasureString(string text, Font font, SizeF layoutArea, StringFormat stringFormat, out int charactersFitted, out int linesFilled) =>
 			MeasureString(text, WrapFont(font), layoutArea, WrapTextFormat(stringFormat), out charactersFitted, out linesFilled);
 
-		private static IChartFont WrapFont(Font font) => new SkiaChartFont(font.FontFamily.Name, font.Size, font.Style);
+		private IChartFont WrapFont(Font font)
+		{
+			var key = (font.FontFamily.Name, font.Size, font.Style);
+			if (!fontCache.TryGetValue(key, out SkiaChartFont cached))
+			{
+				cached = new SkiaChartFont(font.FontFamily.Name, font.Size, font.Style);
+				fontCache.Add(key, cached);
+			}
+			return cached;
+		}
+
+		public void Dispose()
+		{
+			if (disposed)
+			{
+				return;
+			}
+			disposed = true;
+			foreach (SkiaChartFont font in fontCache.Values)
+			{
+				font.Dispose();
+			}
+			fontCache.Clear();
+			layoutCache.Clear();
+		}
 
 		private static ITextFormat WrapTextFormat(StringFormat stringFormat) => new SkiaTextFormat
 		{
@@ -648,6 +743,10 @@ namespace Microsoft.Reporting.Chart.WebForms
 			SKColor? keyColor = options.TransparentColor.HasValue ? SkiaConvert.ToSKColor(options.TransparentColor.Value) : (SKColor?)null;
 			SKColor remapFrom = options.ColorRemapFrom.HasValue ? SkiaConvert.ToSKColor(options.ColorRemapFrom.Value) : default;
 			SKColor remapTo = options.ColorRemapTo.HasValue ? SkiaConvert.ToSKColor(options.ColorRemapTo.Value) : default;
+			if (SkiaBitmapPixelOps.TryApplyColorKey(result, keyColor, options.HasColorRemap, remapFrom, remapTo))
+			{
+				return result;
+			}
 			for (int y = 0; y < result.Height; y++)
 			{
 				for (int x = 0; x < result.Width; x++)
