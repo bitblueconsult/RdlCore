@@ -444,14 +444,10 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			float previousLineX = 0f;
 			bool firstLineOverall = true;
 
+			float fontSizeScale = dpi / 72f;
 			foreach ((RPLFormat.TextAlignments alignment, List<(string Text, ITextRunProps Style)> paragraphRuns) in paragraphs)
 			{
-				var pixelRuns = new List<(string Text, ITextRunProps Style)>(paragraphRuns.Count);
-				foreach ((string runText, ITextRunProps style) in paragraphRuns)
-				{
-					pixelRuns.Add((runText, new PixelScaledTextRunProps(style, dpi)));
-				}
-				List<List<StyledLineFragment>> wrappedLines = ShapedStyledTextWrapper.WrapParagraph(pixelRuns, maxWidthPixels, ShapedFontCache);
+				List<List<StyledLineFragment>> wrappedLines = ShapedStyledTextWrapper.WrapParagraph(paragraphRuns, maxWidthPixels, ShapedFontCache, fontSizeScale);
 				foreach (List<StyledLineFragment> line in wrappedLines)
 				{
 					float lineWidthPixels = 0f;
@@ -471,7 +467,8 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					float currentX = lineX;
 					foreach (StyledLineFragment fragment in line)
 					{
-						SkiaCachedFont fragmentSkiaFont = ShapedFontCache.GetFont(fragment.Style.FontFamily, fragment.Style.FontSize, fragment.Style.Bold, fragment.Style.Italic);
+						float fragmentFontSizePixels = fragment.Style.FontSize * fontSizeScale;
+						SkiaCachedFont fragmentSkiaFont = ShapedFontCache.GetFont(fragment.Style.FontFamily, fragmentFontSizePixels, fragment.Style.Bold, fragment.Style.Italic);
 						m_graphics.DrawText(fragment.Text, fragmentSkiaFont, fragment.Style.Color, currentX, currentBaselineY);
 						currentX += fragment.WidthPoints;
 					}
@@ -490,35 +487,6 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			default:
 				return boxLeftPixels;
 			}
-		}
-
-		/// <summary>
-		/// Adapts an ITextRunProps so FontSize reads in device pixels (dpi/72 * points)
-		/// instead of RDL points - ShapedStyledTextWrapper/ShapedTextMetrics read FontSize
-		/// directly off the style object with no seam to pass a separately-scaled size, unlike
-		/// DrawWrappedText's single-style path (which calls ShapedTextWrapper.Wrap with an
-		/// explicit fontSizePixels parameter instead).
-		/// </summary>
-		private sealed class PixelScaledTextRunProps : ITextRunProps
-		{
-			private readonly ITextRunProps m_inner;
-			private readonly float m_dpi;
-
-			internal PixelScaledTextRunProps(ITextRunProps inner, float dpi)
-			{
-				m_inner = inner;
-				m_dpi = dpi;
-			}
-
-			public string FontFamily => m_inner.FontFamily;
-			public float FontSize => m_inner.FontSize * m_dpi / 72f;
-			public Color Color => m_inner.Color;
-			public bool Bold => m_inner.Bold;
-			public bool Italic => m_inner.Italic;
-			public RPLFormat.TextDecorations TextDecoration => m_inner.TextDecoration;
-			public int IndexInParagraph => m_inner.IndexInParagraph;
-			public string FontKey { get => m_inner.FontKey; set => m_inner.FontKey = value; }
-			public void AddSplitIndex(int index) => m_inner.AddSplitIndex(index);
 		}
 
 		internal override void EndPage()

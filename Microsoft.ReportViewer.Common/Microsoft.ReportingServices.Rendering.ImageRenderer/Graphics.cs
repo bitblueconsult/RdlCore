@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.OnDemandReportRendering;
+﻿using Microsoft.ReportingServices.OnDemandReportRendering;
 using Microsoft.ReportingServices.Rendering.HPBProcessing;
 using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using SkiaSharp;
@@ -38,6 +38,16 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private int m_skBaseSaveCount;
 
+		private SKPaint m_strokePaint;
+
+		private SKPaint m_fillPaint;
+
+		private SKPaint m_textPaint;
+
+		private SKPath m_fillPath;
+
+		private SKBitmap m_sourceBitmap;
+
 		internal Graphics(float dpiX, float dpiY)
 			: base(dpiX, dpiY)
 		{
@@ -63,6 +73,20 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					m_pageBitmap = null;
 				}
 				DisposeSkiaPage();
+				if (m_strokePaint != null)
+				{
+					m_strokePaint.PathEffect?.Dispose();
+					m_strokePaint.Dispose();
+					m_strokePaint = null;
+				}
+				m_fillPaint?.Dispose();
+				m_fillPaint = null;
+				m_textPaint?.Dispose();
+				m_textPaint = null;
+				m_fillPath?.Dispose();
+				m_fillPath = null;
+				m_sourceBitmap?.Dispose();
+				m_sourceBitmap = null;
 			}
 			base.Dispose(disposing);
 		}
@@ -218,20 +242,20 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		internal void DrawLine(Pen pen, float x1, float y1, float x2, float y2)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				m_graphicsBase.DrawLine(pen, ConvertToPixels(x1), ConvertToPixels(y1), ConvertToPixels(x2), ConvertToPixels(y2));
-			});
+			}
 		}
 
 		/// <summary>Non-Windows sibling of <see cref="DrawLine(Pen, float, float, float, float)"/> - takes primitives instead of a pre-built Pen, since Pen construction itself needs GDI+.</summary>
 		internal void DrawLine(Color color, float sizeInPixels, RPLFormat.BorderStyles style, float x1, float y1, float x2, float y2)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
-				using SKPaint paint = CreateSkiaStrokePaint(color, sizeInPixels, style);
+				SKPaint paint = GetStrokePaint(color, sizeInPixels, style);
 				m_skCanvas.DrawLine(ConvertToPixels(x1), ConvertToPixels(y1), ConvertToPixels(x2), ConvertToPixels(y2), paint);
-			});
+			}
 		}
 
 		internal void DrawImage(System.Drawing.Image image, RectangleF destination, RectangleF source)
@@ -242,7 +266,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		internal void DrawImage(System.Drawing.Image image, RectangleF destination, RectangleF source, bool tile)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				ImageAttributes imageAttributes = null;
 				try
@@ -268,7 +292,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 						imageAttributes = null;
 					}
 				}
-			});
+			}
 		}
 
 		/// <summary>
@@ -279,50 +303,53 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		/// the rarely-exercised background-repeat case, same "approximate but disclosed" precedent as
 		/// SkiaHatchBrush/SkiaPathGradientBrush (docs/decisions.md).
 		/// </summary>
-		internal void DrawImage(byte[] bgra32Pixels, int sourceWidth, int sourceHeight, RectangleF destination, RectangleF source)
+		internal unsafe void DrawImage(byte[] bgra32Pixels, int sourceWidth, int sourceHeight, RectangleF destination, RectangleF source)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				SKImageInfo info = new SKImageInfo(sourceWidth, sourceHeight, SKColorType.Bgra8888, SKAlphaType.Unpremul);
-				using SKBitmap sourceBitmap = new SKBitmap(info);
-				GCHandle handle = GCHandle.Alloc(bgra32Pixels, GCHandleType.Pinned);
-				try
+				SKBitmap sourceBitmap = m_sourceBitmap ??= new SKBitmap();
+				fixed (byte* pixels = bgra32Pixels)
 				{
-					sourceBitmap.InstallPixels(info, handle.AddrOfPinnedObject(), info.RowBytes);
-					SKRect destRect = SKRect.Create(ConvertToPixels(destination.X), ConvertToPixels(destination.Y), ConvertToPixels(destination.Width), ConvertToPixels(destination.Height));
-					SKRect srcRect = SKRect.Create(source.X, source.Y, source.Width, source.Height);
-					m_skCanvas.DrawBitmap(sourceBitmap, srcRect, destRect);
+					try
+					{
+						sourceBitmap.Reset();
+						sourceBitmap.InstallPixels(info, (IntPtr)pixels, info.RowBytes);
+						SKRect destRect = SKRect.Create(ConvertToPixels(destination.X), ConvertToPixels(destination.Y), ConvertToPixels(destination.Width), ConvertToPixels(destination.Height));
+						SKRect srcRect = SKRect.Create(source.X, source.Y, source.Width, source.Height);
+						m_skCanvas.DrawBitmap(sourceBitmap, srcRect, destRect);
+					}
+					finally
+					{
+						sourceBitmap.Reset();
+					}
 				}
-				finally
-				{
-					handle.Free();
-				}
-			});
+			}
 		}
 
 		internal void DrawRectangle(Pen pen, RectangleF rectangle)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				m_graphicsBase.DrawRectangle(pen, ConvertToPixels(rectangle.X), ConvertToPixels(rectangle.Y), ConvertToPixels(rectangle.Width), ConvertToPixels(rectangle.Height));
-			});
+			}
 		}
 
 		/// <summary>Non-Windows sibling of <see cref="DrawRectangle(Pen, RectangleF)"/> - see <see cref="DrawLine(Color, float, RPLFormat.BorderStyles, float, float, float, float)"/>.</summary>
 		internal void DrawRectangle(Color color, float sizeInPixels, RPLFormat.BorderStyles style, RectangleF rectangle)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
-				using SKPaint paint = CreateSkiaStrokePaint(color, sizeInPixels, style);
+				SKPaint paint = GetStrokePaint(color, sizeInPixels, style);
 				m_skCanvas.DrawRect(SKRect.Create(ConvertToPixels(rectangle.X), ConvertToPixels(rectangle.Y), ConvertToPixels(rectangle.Width), ConvertToPixels(rectangle.Height)), paint);
-			});
+			}
 		}
 
 		internal void FillPolygon(Brush brush, PointF[] polygon)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				Point[] array = new Point[polygon.Length];
 				for (int i = 0; i < polygon.Length; i++)
@@ -332,16 +359,18 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					array[i].Y = ConvertToPixels(pointF.Y);
 				}
 				m_graphicsBase.FillPolygon(brush, array);
-			});
+			}
 		}
 
 		/// <summary>Non-Windows sibling of <see cref="FillPolygon(Brush, PointF[])"/> - takes a Color instead of a pre-built Brush.</summary>
 		internal void FillPolygon(Color color, PointF[] polygon)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
-				using SKPaint paint = new SKPaint { Style = SKPaintStyle.Fill, Color = ToSKColor(color) };
-				using SKPath path = new SKPath { FillType = SKPathFillType.EvenOdd };
+				SKPaint paint = GetFillPaint(color);
+				SKPath path = m_fillPath ??= new SKPath();
+				path.Reset();
+				path.FillType = SKPathFillType.EvenOdd;
 				path.MoveTo(ConvertToPixels(polygon[0].X), ConvertToPixels(polygon[0].Y));
 				for (int i = 1; i < polygon.Length; i++)
 				{
@@ -349,32 +378,32 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				}
 				path.Close();
 				m_skCanvas.DrawPath(path, paint);
-			});
+			}
 		}
 
 		internal void FillRectangle(Brush brush, RectangleF rectangle)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				m_graphicsBase.FillRectangle(brush, ConvertToPixels(rectangle.X), ConvertToPixels(rectangle.Y), ConvertToPixels(rectangle.Width), ConvertToPixels(rectangle.Height));
-			});
+			}
 		}
 
 		/// <summary>Non-Windows sibling of <see cref="FillRectangle(Brush, RectangleF)"/> - takes a Color instead of a pre-built Brush.</summary>
 		internal void FillRectangle(Color color, RectangleF rectangle)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
-				using SKPaint paint = new SKPaint { Style = SKPaintStyle.Fill, Color = ToSKColor(color) };
+				SKPaint paint = GetFillPaint(color);
 				m_skCanvas.DrawRect(SKRect.Create(ConvertToPixels(rectangle.X), ConvertToPixels(rectangle.Y), ConvertToPixels(rectangle.Width), ConvertToPixels(rectangle.Height)), paint);
-			});
+			}
 		}
 
 		internal void ResetClipAndTransform(RectangleF bounds)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				if (false)
 				{
@@ -394,13 +423,13 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				SKRect clipRect = SKRect.Create(ConvertToPixels(bounds.X), ConvertToPixels(bounds.Y), ConvertToPixels(bounds.Width), ConvertToPixels(bounds.Height));
 				m_skCanvas.ClipRect(clipRect);
 				m_skCanvas.Translate(clipRect.Left, clipRect.Top);
-			});
+			}
 		}
 
 		internal void RotateTransform(float angle)
 		{
 			ReleaseCachedHdc(releaseHdc: true);
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
 				if (false)
 				{
@@ -408,7 +437,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					return;
 				}
 				m_skCanvas.RotateDegrees(angle);
-			});
+			}
 		}
 
 		/// <summary>
@@ -420,11 +449,13 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		/// </summary>
 		internal void DrawText(string text, Microsoft.ReportingServices.Rendering.RichText.SkiaCachedFont font, Color color, float xPixels, float baselineYPixels)
 		{
-			ExecuteSync(delegate
+			lock (SyncRoot)
 			{
-				using SKPaint paint = new SKPaint { Color = ToSKColor(color), IsAntialias = true };
+				SKPaint paint = m_textPaint ??= new SKPaint();
+				paint.Color = ToSKColor(color);
+				paint.IsAntialias = true;
 				m_skCanvas.DrawText(text, xPixels, baselineYPixels, font.Font, paint);
-			});
+			}
 		}
 
 		internal void EndReport(PaginationSettings.FormatEncoding outputFormat)
@@ -475,15 +506,22 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			return m_encoders ??= ImageCodecInfo.GetImageEncoders();
 		}
 
-		/// <summary>Mirrors GdiPen/SkiaPen's DashStyle->SKPathEffect conversion (Rendering/Skia/SkiaPen.cs) for visual consistency with Chart's established dash-pattern ratios.</summary>
-		private static SKPaint CreateSkiaStrokePaint(Color color, float widthPixels, RPLFormat.BorderStyles style)
+		private SKPaint GetFillPaint(Color color)
 		{
-			SKPaint paint = new SKPaint
-			{
-				Style = SKPaintStyle.Stroke,
-				Color = ToSKColor(color),
-				StrokeWidth = widthPixels,
-			};
+			SKPaint paint = m_fillPaint ??= new SKPaint();
+			paint.Style = SKPaintStyle.Fill;
+			paint.Color = ToSKColor(color);
+			return paint;
+		}
+
+		/// <summary>Mirrors GdiPen/SkiaPen's DashStyle->SKPathEffect conversion (Rendering/Skia/SkiaPen.cs) for visual consistency with Chart's established dash-pattern ratios.</summary>
+		private SKPaint GetStrokePaint(Color color, float widthPixels, RPLFormat.BorderStyles style)
+		{
+			SKPaint paint = m_strokePaint ??= new SKPaint();
+			paint.Style = SKPaintStyle.Stroke;
+			paint.Color = ToSKColor(color);
+			paint.StrokeWidth = widthPixels;
+			paint.PathEffect?.Dispose();
 			float unit = widthPixels <= 0f ? 1f : widthPixels;
 			switch (style)
 			{
@@ -492,6 +530,9 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				break;
 			case RPLFormat.BorderStyles.Dotted:
 				paint.PathEffect = SKPathEffect.CreateDash(new[] { 1f * unit, 1f * unit }, 0f);
+				break;
+			default:
+				paint.PathEffect = null;
 				break;
 			}
 			return paint;

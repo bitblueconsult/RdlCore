@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Interfaces;
+﻿using Microsoft.ReportingServices.Interfaces;
 using Microsoft.ReportingServices.Rendering.HPBProcessing;
 using Microsoft.ReportingServices.Rendering.RichText;
 using System;
@@ -21,7 +21,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private static BoolRef m_isAnamorphicResult = new BoolRef();
 
-		private static object m_syncRoot = new object();
+
 
 		private Metafile m_metafile;
 
@@ -34,10 +34,10 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		{
 			if (disposing && m_metafile != null)
 			{
-				ExecuteSync(delegate
+				lock (SyncRoot)
 				{
 					m_metafile.Dispose();
-				});
+				}
 				m_metafile = null;
 			}
 			base.Dispose(disposing);
@@ -53,22 +53,16 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			base.ReleaseCachedHdc(releaseHdc: true);
 		}
 
-		internal override void ExecuteSync(SynchronizedOperation synchronizedOperation)
-		{
-			lock (m_syncRoot)
-			{
-				synchronizedOperation();
-			}
-		}
+
 
 		internal override void Save(Stream outputStream, PaginationSettings.FormatEncoding outputFormat)
 		{
 			if (m_metafile != null)
 			{
-				ExecuteSync(delegate
+				lock (SyncRoot)
 				{
 					m_metafile.Dispose();
-				});
+				}
 				m_metafile = null;
 			}
 			outputStream.Flush();
@@ -93,12 +87,12 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			try
 			{
 				RectangleF rect = CalculateMetafileRectangle(hdc, pageWidth, pageHeight, dpiX, dpiY);
-				ExecuteSync(delegate
+				lock (SyncRoot)
 				{
 					m_metafile = new Metafile(stream, hdc, rect, MetafileFrameUnit.GdiCompatible, emfType);
 					m_graphicsBase = System.Drawing.Graphics.FromImage(m_metafile);
 					Graphics.SetGraphicsProperties(m_graphicsBase);
-				});
+				}
 			}
 			finally
 			{

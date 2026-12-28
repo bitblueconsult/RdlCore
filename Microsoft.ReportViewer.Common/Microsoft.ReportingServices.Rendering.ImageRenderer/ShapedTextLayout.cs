@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.ReportingServices.Rendering.RichText;
 
@@ -229,6 +229,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 	{
 		internal static List<List<StyledLineFragment>> WrapParagraph(IReadOnlyList<(string Text, ITextRunProps Style)> runs, float maxWidthPoints, ShapedFontCache fontCache)
 		{
+			return WrapParagraph(runs, maxWidthPoints, fontCache, 1f);
+		}
+
+		internal static List<List<StyledLineFragment>> WrapParagraph(IReadOnlyList<(string Text, ITextRunProps Style)> runs, float maxWidthPoints, ShapedFontCache fontCache, float fontSizeScale)
+		{
 			var lines = new List<List<StyledLineFragment>>();
 			var currentLine = new List<StyledLineFragment>();
 			float currentWidth = 0f;
@@ -252,7 +257,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				{
 					StyledLineFragment last = currentLine[currentLine.Count - 1];
 					string mergedText = last.Text + text;
-					float mergedWidth = ShapedTextMetrics.MeasureTotalWidthPoints(mergedText, style.FontFamily, style.FontSize, style.Bold, style.Italic, fontCache);
+					float mergedWidth = ShapedTextMetrics.MeasureTotalWidthPoints(mergedText, style.FontFamily, style.FontSize * fontSizeScale, style.Bold, style.Italic, fontCache);
 					currentLine[currentLine.Count - 1] = new StyledLineFragment(mergedText, style, mergedWidth);
 				}
 				else
@@ -270,7 +275,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					string piece = pieces[pieceIndex];
 					if (piece.Length > 0)
 					{
-						ShapedTextMetrics.Measure(piece, style.FontFamily, style.FontSize, style.Bold, style.Italic, fontCache, out float[] charWidths, out bool[] canBreakBefore);
+						ShapedTextMetrics.Measure(piece, style.FontFamily, style.FontSize * fontSizeScale, style.Bold, style.Italic, fontCache, out float[] charWidths, out bool[] canBreakBefore);
 
 						int segStart = 0;
 						int lastBreak = -1;

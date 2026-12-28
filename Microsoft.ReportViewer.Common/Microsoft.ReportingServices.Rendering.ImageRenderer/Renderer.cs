@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.HPBProcessing;
+﻿using Microsoft.ReportingServices.Rendering.HPBProcessing;
 using Microsoft.ReportingServices.Rendering.RichText;
 using Microsoft.ReportingServices.Rendering.RPLProcessing;
 using System;
@@ -757,27 +757,39 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					RectangleF position = default(RectangleF);
 					position.X = measurementRectangle.X + rPLTablix.ContentLeft;
 					position.Y = measurementRectangle.Y + rPLTablix.ContentTop;
-					float[] array = new float[rPLTablix.RowHeights.Length];
-					float[] array2 = new float[rPLTablix.ColumnWidths.Length];
-					for (int i = 1; i < rPLTablix.RowHeights.Length; i++)
+					int rowCount = rPLTablix.RowHeights.Length;
+					int columnCount = rPLTablix.ColumnWidths.Length;
+					float[] array = System.Buffers.ArrayPool<float>.Shared.Rent(rowCount);
+					float[] array2 = System.Buffers.ArrayPool<float>.Shared.Rent(columnCount);
+					try
 					{
-						array[i] = array[i - 1] + rPLTablix.RowHeights[i - 1];
+						array[0] = 0f;
+						array2[0] = 0f;
+						for (int i = 1; i < rowCount; i++)
+						{
+							array[i] = array[i - 1] + rPLTablix.RowHeights[i - 1];
+						}
+						for (int j = 1; j < columnCount; j++)
+						{
+							array2[j] = array2[j - 1] + rPLTablix.ColumnWidths[j - 1];
+						}
+						position.Height = array[rowCount - 1] + rPLTablix.RowHeights[rowCount - 1];
+						position.Width = array2[columnCount - 1] + rPLTablix.ColumnWidths[columnCount - 1];
+						if (!hasTablixCellParent)
+						{
+							measurementRectangle.X += rPLTablix.ContentLeft;
+							measurementRectangle.Y += rPLTablix.ContentTop;
+							measurementRectangle.Height = position.Height;
+							measurementRectangle.Width = position.Width;
+						}
+						ProcessBackgroundColorAndImage(elementProps, measurementRectangle, measurementRectangle);
+						ProcessTablixContainer(rPLTablix, position, array, array2, rowCount, columnCount);
 					}
-					for (int j = 1; j < rPLTablix.ColumnWidths.Length; j++)
+					finally
 					{
-						array2[j] = array2[j - 1] + rPLTablix.ColumnWidths[j - 1];
+						System.Buffers.ArrayPool<float>.Shared.Return(array);
+						System.Buffers.ArrayPool<float>.Shared.Return(array2);
 					}
-					position.Height = array[array.Length - 1] + rPLTablix.RowHeights[rPLTablix.RowHeights.Length - 1];
-					position.Width = array2[array2.Length - 1] + rPLTablix.ColumnWidths[rPLTablix.ColumnWidths.Length - 1];
-					if (!hasTablixCellParent)
-					{
-						measurementRectangle.X += rPLTablix.ContentLeft;
-						measurementRectangle.Y += rPLTablix.ContentTop;
-						measurementRectangle.Height = position.Height;
-						measurementRectangle.Width = position.Width;
-					}
-					ProcessBackgroundColorAndImage(elementProps, measurementRectangle, measurementRectangle);
-					ProcessTablixContainer(rPLTablix, position, array, array2);
 				}
 				else
 				{
@@ -870,13 +882,22 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			return result;
 		}
 
-		private void ProcessTablixContainer(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts)
+		private void ProcessTablixContainer(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts, int rowCount, int columnCount)
 		{
-			int[] array = new int[tablix.ColumnWidths.Length];
-			for (int i = 0; i < array.Length; i++)
+			int[] array = System.Buffers.ArrayPool<int>.Shared.Rent(columnCount);
+			try
 			{
-				array[i] = int.MaxValue;
+				Array.Fill(array, int.MaxValue, 0, columnCount);
+				ProcessTablixContainerCore(tablix, position, rowStarts, columnStarts, rowCount, columnCount, array);
 			}
+			finally
+			{
+				System.Buffers.ArrayPool<int>.Shared.Return(array);
+			}
+		}
+
+		private void ProcessTablixContainerCore(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts, int rowCount, int columnCount, int[] array)
+		{
 			Writer.ProcessFixedHeaders(tablix, position, rowStarts, columnStarts);
 			List<Border> list = null;
 			List<Border> list2 = null;
@@ -898,11 +919,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 						if (!string.IsNullOrEmpty(rPLTablixMemberCell.GroupLabel))
 						{
 							PointF point = new PointF(position.X, position.Y);
-							if (rPLTablixMemberCell.ColIndex < columnStarts.Length)
+							if (rPLTablixMemberCell.ColIndex < columnCount)
 							{
 								point.X = columnStarts[rPLTablixMemberCell.ColIndex];
 							}
-							if (num < rowStarts.Length)
+							if (num < rowCount)
 							{
 								point.Y = rowStarts[num];
 							}
@@ -919,11 +940,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 						if (!string.IsNullOrEmpty(rPLTablixMemberCell2.GroupLabel))
 						{
 							PointF point2 = new PointF(position.X, position.Y);
-							if (rPLTablixMemberCell2.ColIndex < columnStarts.Length)
+							if (rPLTablixMemberCell2.ColIndex < columnCount)
 							{
 								point2.X = columnStarts[rPLTablixMemberCell2.ColIndex];
 							}
-							if (num < rowStarts.Length)
+							if (num < rowCount)
 							{
 								point2.Y = rowStarts[num];
 							}
@@ -1138,7 +1159,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				richTextBox.ScriptItemize();
 			}
-			Writer.CommonGraphics.ExecuteSync(delegate
+			lock (GraphicsBase.SyncRoot)
 			{
 				Win32DCSafeHandle hdc = Win32DCSafeHandle.Zero;
 				bool acquiredHdc = false;
@@ -1187,7 +1208,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 						Writer.ReleaseHdc(release: false);
 					}
 				}
-			});
+			}
 		}
 
 		protected virtual void ProcessRichTextBox(RectangleF textPosition, RPLTextBox textbox, ReportTextBox rptTextBox, PointF offset)
@@ -1278,7 +1299,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				richTextBox.ScriptItemize();
 			}
-			Writer.CommonGraphics.ExecuteSync(delegate
+			lock (GraphicsBase.SyncRoot)
 			{
 				Win32DCSafeHandle hdc = Win32DCSafeHandle.Zero;
 				bool acquiredHdc = false;
@@ -1330,7 +1351,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 						Writer.ReleaseHdc(release: false);
 					}
 				}
-			});
+			}
 		}
 
 		/// <summary>

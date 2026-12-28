@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.RichText;
+﻿using Microsoft.ReportingServices.Rendering.RichText;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -8,6 +8,8 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 {
 	internal class GraphicsBase : IDisposable
 	{
+		internal static readonly object SyncRoot = new object();
+
 		internal delegate void SynchronizedOperation();
 
 		protected System.Drawing.Graphics m_graphicsBase;

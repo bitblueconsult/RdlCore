@@ -65,6 +65,41 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
             }
         }
 
+        private static void AssertWellFormedJpeg(byte[] actual)
+        {
+            Assert.IsTrue(actual.Length > 3, "JPEG output should not be empty");
+            Assert.AreEqual((byte)0xFF, actual[0], "JPEG output should start with SOI marker");
+            Assert.AreEqual((byte)0xD8, actual[1], "JPEG output should start with SOI marker");
+            Assert.AreEqual((byte)0xFF, actual[2], "JPEG output should include marker prefix");
+        }
+
+        [TestMethod]
+        public void ShapesOnly_RendersToJpeg()
+        {
+            var report = LoadReport("ShapesOnlyReport.rdlc");
+            const string deviceInfo = "<DeviceInfo><OutputFormat>JPEG</OutputFormat></DeviceInfo>";
+            byte[] actual = report.Render("IMAGE", deviceInfo);
+            AssertWellFormedJpeg(actual);
+        }
+
+        [TestMethod]
+        public void SimpleTextbox_RepeatedPngAndJpegRenders_AreStable()
+        {
+            var report = LoadReport("SimpleTextboxReport.rdlc");
+            const string pngInfo = "<DeviceInfo><OutputFormat>PNG</OutputFormat></DeviceInfo>";
+            const string jpegInfo = "<DeviceInfo><OutputFormat>JPEG</OutputFormat></DeviceInfo>";
+
+            byte[] png1 = report.Render("IMAGE", pngInfo);
+            byte[] jpeg1 = report.Render("IMAGE", jpegInfo);
+            byte[] png2 = report.Render("IMAGE", pngInfo);
+            byte[] jpeg2 = report.Render("IMAGE", jpegInfo);
+
+            AssertWellFormedPng(png1);
+            AssertWellFormedJpeg(jpeg1);
+            CollectionAssert.AreEqual(png1, png2, "Repeated PNG renders should be byte-identical");
+            CollectionAssert.AreEqual(jpeg1, jpeg2, "Repeated JPEG renders should be byte-identical");
+        }
+
         /// <summary>
         /// Text-free report (Rectangle border+fill, dashed Line) exercising Graphics.cs's Phase 2
         /// Skia raster path (tasks/image-renderer-cross-platform.md) - DrawRectangle/FillRectangle/
