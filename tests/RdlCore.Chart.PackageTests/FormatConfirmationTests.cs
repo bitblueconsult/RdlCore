@@ -112,6 +112,29 @@ public class FormatConfirmationTests
     }
 
     [TestMethod]
+    public void Csv2AndExcelTables_RenderTabularReport()
+    {
+        string rdl = ReportFactory.BuildTabularRdl();
+        var rows = ReportFactory.CreateRows();
+        byte[] csv2;
+        byte[] xlsx;
+        using (var report = new LocalReport())
+        {
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(rdl)))
+            {
+                report.LoadReportDefinition(stream);
+            }
+            report.DataSources.Add(new ReportDataSource("Data", rows));
+            csv2 = report.Render("CSV2");
+            xlsx = report.Render("EXCELTABLES");
+        }
+        string csv = Encoding.UTF8.GetString(csv2);
+        StringAssert.Contains(csv, "Category");
+        StringAssert.Contains(csv, "North America");
+        AssertZipContains(xlsx, "xl/workbook.xml");
+    }
+
+    [TestMethod]
     public void RplIsInternal_AndNotAvailableThroughPublicLocalReportRender()
     {
         var exception = CaptureException(() => RenderFormat("RPL"));

@@ -57,6 +57,8 @@ namespace Microsoft.Reporting
 				list.Add(new LocalRenderingExtensionInfo("HTML5", new ReportingServices.Rendering.HtmlRenderer.Html5RenderingExtension().LocalizedName, isVisible: true, typeof(ReportingServices.Rendering.HtmlRenderer.Html5RenderingExtension), isExposedExternally: true));
 
 				list.Add(new LocalRenderingExtensionInfo("CSV", new ReportingServices.Rendering.DataRenderer.CsvReport().LocalizedName, isVisible: true, typeof(ReportingServices.Rendering.DataRenderer.CsvReport), isExposedExternally: true));
+				list.Add(new LocalRenderingExtensionInfo("CSV2", new ReportingServices.Rendering.DataRenderer.Csv2Report().LocalizedName, isVisible: true, typeof(ReportingServices.Rendering.DataRenderer.Csv2Report), isExposedExternally: true));
+				list.Add(new LocalRenderingExtensionInfo("EXCELTABLES", new ReportingServices.Rendering.DataRenderer.ExcelTablesReport().LocalizedName, isVisible: true, typeof(ReportingServices.Rendering.DataRenderer.ExcelTablesReport), isExposedExternally: true));
 				list.Add(new LocalRenderingExtensionInfo("XML", new ReportingServices.Rendering.DataRenderer.XmlDataReport().LocalizedName, isVisible: true, typeof(ReportingServices.Rendering.DataRenderer.XmlDataReport), isExposedExternally: true));
 
 				m_renderingExtensions = list;
