@@ -135,6 +135,28 @@ public class FormatConfirmationTests
     }
 
     [TestMethod]
+    public void Pptx_RendersRasterSlidesForReportPages()
+    {
+        string rdl = ReportFactory.BuildTabularRdl();
+        byte[] pptx;
+        using (var report = new LocalReport())
+        {
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(rdl)))
+            {
+                report.LoadReportDefinition(stream);
+            }
+            report.DataSources.Add(new ReportDataSource("Data", ReportFactory.CreateRows()));
+            pptx = report.Render("PPTX");
+        }
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(pptx)))
+        {
+            Assert.IsNotNull(zip.GetEntry("ppt/presentation.xml"));
+            Assert.IsNotNull(zip.GetEntry("ppt/slides/slide1.xml"));
+            Assert.IsNotNull(zip.GetEntry("ppt/media/image1.png"));
+        }
+    }
+
+    [TestMethod]
     public void RplIsInternal_AndNotAvailableThroughPublicLocalReportRender()
     {
         var exception = CaptureException(() => RenderFormat("RPL"));
