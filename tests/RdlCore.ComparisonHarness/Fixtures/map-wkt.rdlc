@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Map Name="GeometryMap">
+            <MapLayers>
+              <MapPolygonLayer Name="PolygonLayer1">
+                <MapPolygonRules>
+                  <MapColorRangeRule>
+                    <DataValue>=50</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>1</BucketCount>
+                    <StartValue>0</StartValue>
+                    <EndValue>100</EndValue>
+                    <StartColor>Green</StartColor>
+                    <EndColor>Green</EndColor>
+                  </MapColorRangeRule>
+                </MapPolygonRules>
+                <MapPolygons>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((-1 -1, 1 -1, 1 1, -1 1, -1 -1))</VectorData>
+                  </MapPolygon>
+                </MapPolygons>
+              </MapPolygonLayer>
+              <MapLineLayer Name="LineLayer1">
+                <MapLineTemplate>
+                  <Width>4pt</Width>
+                </MapLineTemplate>
+                <MapLineRules>
+                  <MapColorRangeRule>
+                    <DataValue>=50</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>1</BucketCount>
+                    <StartValue>0</StartValue>
+                    <EndValue>100</EndValue>
+                    <StartColor>Blue</StartColor>
+                    <EndColor>Blue</EndColor>
+                  </MapColorRangeRule>
+                </MapLineRules>
+                <MapLines>
+                  <MapLine>
+                    <VectorData>LINESTRING (-2 0, 0 1.5, 2 0)</VectorData>
+                  </MapLine>
+                </MapLines>
+              </MapLineLayer>
+              <MapPointLayer Name="PointLayer1">
+                <MapPointRules>
+                  <MapColorRangeRule>
+                    <DataValue>=50</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>1</BucketCount>
+                    <StartValue>0</StartValue>
+                    <EndValue>100</EndValue>
+                    <StartColor>Red</StartColor>
+                    <EndColor>Red</EndColor>
+                  </MapColorRangeRule>
+                </MapPointRules>
+                <MapPoints>
+                  <MapPoint>
+                    <VectorData>POINT (0 0)</VectorData>
+                  </MapPoint>
+                  <MapPoint>
+                    <VectorData>POINT (-1.5 -1)</VectorData>
+                  </MapPoint>
+                </MapPoints>
+              </MapPointLayer>
+            </MapLayers>
+            <MapViewport>
+              <MapCoordinateSystem>Planar</MapCoordinateSystem>
+            </MapViewport>
+            <Top>0in</Top>
+            <Left>0in</Left>
+            <Height>3in</Height>
+            <Width>3in</Width>
+          </Map>
+        </ReportItems>
+        <Height>3in</Height>
+      </Body>
+      <Width>3in</Width>
+      <Page>
+        <PageHeight>3.5in</PageHeight>
+        <PageWidth>3.5in</PageWidth>
+      </Page>
+    </ReportSection>
+  </ReportSections>
+</Report>

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <EmbeddedImages>
+    <EmbeddedImage Name="LogoPng">
+      <MIMEType>image/png</MIMEType>
+      <ImageData>iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAlSURBVChTY/i/T+M/KZgBXYAQhmvYolGBgtEVjmqgjwZiMckaANKEjjBDC5yeAAAAAElFTkSuQmCC</ImageData>
+    </EmbeddedImage>
+  </EmbeddedImages>
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Textbox Name="RichText">
+            <Top>0.1in</Top>
+            <Left>0.1in</Left>
+            <Height>1.3in</Height>
+            <Width>4in</Width>
+            <CanGrow>true</CanGrow>
+            <Paragraphs>
+              <Paragraph>
+                <TextRuns>
+                  <TextRun>
+                    <Value>IMPORTANT: </Value>
+                    <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>11pt</FontSize><FontWeight>Bold</FontWeight><Color>#AA2020</Color></Style>
+                  </TextRun>
+                  <TextRun>
+                    <Value>rich text mixes bold, color and regular runs in one paragraph, wrapping across the box width.</Value>
+                    <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>11pt</FontSize><Color>#2040AA</Color></Style>
+                  </TextRun>
+                </TextRuns>
+              </Paragraph>
+              <Paragraph>
+                <TextRuns>
+                  <TextRun>
+                    <Value>Second paragraph in italic serif text.</Value>
+                    <Style><FontFamily>DejaVu Serif</FontFamily><FontSize>11pt</FontSize><FontStyle>Italic</FontStyle><Color>#303030</Color></Style>
+                  </TextRun>
+                </TextRuns>
+                <Style><TextAlign>Center</TextAlign></Style>
+              </Paragraph>
+            </Paragraphs>
+          </Textbox>
+          <Image Name="EmbeddedImage">
+            <Top>1.6in</Top>
+            <Left>0.1in</Left>
+            <Height>1in</Height>
+            <Width>1.2in</Width>
+            <Source>Embedded</Source>
+            <Value>LogoPng</Value>
+            <Sizing>Fit</Sizing>
+            <Style><Border><Style>Solid</Style><Color>#404040</Color></Border></Style>
+          </Image>
+          <Textbox Name="ImageCaption">
+            <Top>1.7in</Top>
+            <Left>1.4in</Left>
+            <Height>0.4in</Height>
+            <Width>2.5in</Width>
+            <Paragraphs><Paragraph><TextRuns><TextRun><Value>Embedded 12x12 PNG image fixture</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs>
+          </Textbox>
+        </ReportItems>
+        <Height>2.8in</Height>
+      </Body>
+      <Width>4.5in</Width>
+      <Page>
+        <PageHeight>3.2in</PageHeight>
+        <PageWidth>5in</PageWidth>
+      </Page>
+    </ReportSection>
+  </ReportSections>
+</Report>

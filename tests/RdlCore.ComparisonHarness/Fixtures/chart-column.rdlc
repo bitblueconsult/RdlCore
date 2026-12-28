@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSources>
+    <DataSource Name="LocalSource">
+      <ConnectionProperties>
+        <DataProvider>System.Data.DataSet</DataProvider>
+        <ConnectString>/* Local Connection */</ConnectString>
+      </ConnectionProperties>
+    </DataSource>
+  </DataSources>
+  <DataSets>
+    <DataSet Name="Data">
+      <Query>
+        <DataSourceName>LocalSource</DataSourceName>
+        <CommandText>/* Local Query */</CommandText>
+      </Query>
+      <Fields>
+        <Field Name="Category"><DataField>Category</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="SubCategory"><DataField>SubCategory</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="Series"><DataField>Series</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="Value"><DataField>Value</DataField><rd:TypeName>System.Double</rd:TypeName></Field>
+        <Field Name="Value2"><DataField>Value2</DataField><rd:TypeName>System.Double</rd:TypeName></Field>
+      </Fields>
+    </DataSet>
+  </DataSets>
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Chart Name="Chart1">
+            <DataSetName>Data</DataSetName>
+            <ChartSeriesHierarchy>
+              <ChartMembers>
+                <ChartMember>
+                  <Group Name="SeriesGroup">
+                    <GroupExpressions><GroupExpression>=Fields!Series.Value</GroupExpression></GroupExpressions>
+                  </Group>
+                  <SortExpressions><SortExpression><Value>=Fields!Series.Value</Value></SortExpression></SortExpressions>
+                  <Label>=Fields!Series.Value</Label>
+                </ChartMember>
+              </ChartMembers>
+            </ChartSeriesHierarchy>
+            <ChartCategoryHierarchy>
+              <ChartMembers>
+                <ChartMember>
+                  <Group Name="CategoryGroup">
+                    <GroupExpressions><GroupExpression>=Fields!Category.Value</GroupExpression></GroupExpressions>
+                  </Group>
+                  <SortExpressions><SortExpression><Value>=Fields!Category.Value</Value></SortExpression></SortExpressions>
+                  <Label>=Fields!Category.Value</Label>
+                </ChartMember>
+              </ChartMembers>
+            </ChartCategoryHierarchy>
+            <ChartData>
+              <ChartSeriesCollection>
+                <ChartSeries Name="Values">
+                  <ChartDataPoints>
+                    <ChartDataPoint>
+                      <ChartDataPointValues><Y>=Sum(Fields!Value.Value)</Y></ChartDataPointValues>
+                      <ChartDataLabel>
+                        <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>8pt</FontSize><FontWeight>Bold</FontWeight><Color>#222222</Color><BackgroundColor>#FFFFEECC</BackgroundColor></Style>
+                        <UseValueAsLabel>true</UseValueAsLabel>
+                        <Visible>true</Visible>
+                        <Position>Top</Position>
+                      </ChartDataLabel>
+                      <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize></Style>
+                      <ChartMarker>
+                        <Size>7pt</Size>
+                        <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize><BackgroundGradientEndColor>White</BackgroundGradientEndColor><Border><Color>Transparent</Color><Style>Solid</Style></Border></Style>
+                      </ChartMarker>
+                    </ChartDataPoint>
+                  </ChartDataPoints>
+                  <Type>Column</Type>
+                  <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize><Color>#3366AA</Color></Style>
+                  <ValueAxisName>Primary</ValueAxisName>
+                  <CategoryAxisName>Primary</CategoryAxisName>
+                </ChartSeries>
+              </ChartSeriesCollection>
+            </ChartData>
+            <ChartAreas>
+              <ChartArea Name="Default">
+                <ChartCategoryAxes>
+                  <ChartAxis Name="Primary">
+                    <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize><Color>#333333</Color></Style>
+                    <ChartAxisTitle>
+                      <Caption>Category Axis Label</Caption>
+                      <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize></Style>
+                    </ChartAxisTitle>
+                  </ChartAxis>
+                </ChartCategoryAxes>
+                <ChartValueAxes>
+                  <ChartAxis Name="Primary">
+                    <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize><Color>#333333</Color></Style>
+                    <ChartAxisTitle>
+                      <Caption>Value Axis Label</Caption>
+                      <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize></Style>
+                    </ChartAxisTitle>
+                  </ChartAxis>
+                </ChartValueAxes>
+              </ChartArea>
+            </ChartAreas>
+            <ChartLegends>
+              <ChartLegend Name="Default">
+                <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>9pt</FontSize></Style>
+                <Position>BottomCenter</Position>
+              </ChartLegend>
+            </ChartLegends>
+            <ChartTitles>
+              <ChartTitle Name="Default">
+                <Caption>Quarterly Revenue by Category</Caption>
+                <Style><FontFamily>DejaVu Sans</FontFamily><FontSize>11pt</FontSize><FontWeight>Bold</FontWeight><Color>#102040</Color></Style>
+                <Position>TopCenter</Position>
+              </ChartTitle>
+            </ChartTitles>
+            <Top>0in</Top>
+            <Left>0in</Left>
+            <Height>4in</Height>
+            <Width>6in</Width>
+          </Chart>
+        </ReportItems>
+        <Height>4in</Height>
+      </Body>
+      <Width>6in</Width>
+      <Page>
+        <PageHeight>4.5in</PageHeight>
+        <PageWidth>6.5in</PageWidth>
+      </Page>
+    </ReportSection>
+  </ReportSections>
+</Report>
