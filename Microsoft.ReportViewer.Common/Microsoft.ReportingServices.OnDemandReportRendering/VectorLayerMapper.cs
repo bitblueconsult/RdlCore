@@ -318,11 +318,14 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			{
 				return null;
 			}
-			ISpatialElement spatialElement = null;
-			if (spatialElement == null)
+			string wkt = vectorData as string ?? System.Convert.ToString(vectorData, CultureInfo.InvariantCulture);
+			ISpatialElement spatialElement = GetSpatialElementManager().CreateSpatialElement();
+			if (!SpatialGeometryBuilder.TryApplyGeometry(spatialElement, wkt))
 			{
 				return null;
 			}
+			spatialElement.Layer = m_mapVectorLayer.Name;
+			spatialElement.Category = m_mapVectorLayer.Name;
 			SpatialElementInfo spatialElementInfo = new SpatialElementInfo();
 			spatialElementInfo.CoreSpatialElement = spatialElement;
 			spatialElementInfo.MapSpatialElement = null;

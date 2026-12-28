@@ -62,6 +62,30 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		private void ProcessRow(int spatialFieldIndex, FieldInfo[] nonSpatialFieldInfos)
 		{
+			object spatialValue = m_dataSetInstance.Row[spatialFieldIndex].Value;
+			if (spatialValue == null)
+			{
+				return;
+			}
+			string wkt = spatialValue as string ?? System.Convert.ToString(spatialValue, System.Globalization.CultureInfo.InvariantCulture);
+			if (string.IsNullOrWhiteSpace(wkt))
+			{
+				return;
+			}
+			ISpatialElement spatialElement = m_spatialElementManager.CreateSpatialElement();
+			if (!SpatialGeometryBuilder.TryApplyGeometry(spatialElement, wkt))
+			{
+				return;
+			}
+			spatialElement.Layer = m_mapVectorLayer.Name;
+			spatialElement.Category = m_mapVectorLayer.Name;
+			ProcessNonSpatialFields(spatialElement, nonSpatialFieldInfos);
+			m_spatialElementManager.AddSpatialElement(spatialElement);
+			OnSpatialElementAdded(new SpatialElementInfo
+			{
+				CoreSpatialElement = spatialElement,
+				MapSpatialElement = null
+			});
 		}
 
 		private void ProcessNonSpatialFields(ISpatialElement spatialElement, FieldInfo[] nonSpatialFieldInfos)
