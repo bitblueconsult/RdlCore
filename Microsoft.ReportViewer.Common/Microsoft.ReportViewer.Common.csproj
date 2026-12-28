@@ -13,37 +13,9 @@
 		<NoWarn>$(NoWarn);CA1416</NoWarn>
 	</PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\ColorRuleMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\CorePathManager.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\CoreShapeManager.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\CoreSpatialElementManager.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\CoreSymbolManager.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\EmbeddedSpatialDataMapper.cs" />
     <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\GaugeMapper.cs" />
     <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\GaugeMapperFactory.cs" />
     <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\IGaugeMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\LineLayerMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\LineTemplateMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\MapMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\MapMapperFactory.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\IMapMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\MarkerRuleMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\PointLayerMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\PointTemplateMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\PolygonLayerMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\PolygonTemplateMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\RuleMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\ShapefileMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SizeRuleMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SpatialDataMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SpatialDataSetMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SpatialElementInfo.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SpatialElementInfoGroup.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SpatialElementTemplateMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\SymbolMarkerTemplateMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\TileLayerMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\VectorLayerMapper.cs" />
-    <Compile Remove="Microsoft.ReportingServices.OnDemandReportRendering\WktGeometryParser.cs" />
     <Compile Remove="Microsoft.ReportingServices.Rendering.WordRenderer\WordDocumentRenderer.cs" />
     <Compile Remove="Microsoft.ReportingServices.Rendering.ExcelRenderer\Windows\**\*.cs" />
     <Compile Remove="Microsoft.ReportingServices.Rendering.ExcelRenderer.Excel.BIFF8\**\*.cs" />
