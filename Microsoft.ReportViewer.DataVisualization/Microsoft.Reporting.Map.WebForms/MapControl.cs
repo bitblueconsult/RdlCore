@@ -793,6 +793,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		public MapTileProvider TileProvider
+		{
+			get
+			{
+				return mapCore.TileProvider;
+			}
+			set
+			{
+				mapCore.TileProvider = value;
+			}
+		}
+
 		[SRCategory("CategoryAttribute_Image")]
 		[SRDescription("DescriptionAttributeMapControl_ContentCachingEnabled")]
 		[DefaultValue(false)]

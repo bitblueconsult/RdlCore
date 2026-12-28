@@ -208,7 +208,7 @@ namespace Microsoft.ReportViewer.DataVisualization.VisualRegressionTests
 				mapControl.mapCore.AutoUpdates = false;
 				using var stream = new MemoryStream();
 				PlatformNotSupportedException ex = Assert.ThrowsExactly<PlatformNotSupportedException>(() => mapControl.mapCore.SaveIntoMetafile(stream));
-				StringAssert.Contains("Windows", ex.Message);
+				Assert.IsTrue(ex.Message.Contains("Windows", StringComparison.Ordinal), $"Unexpected EMF guard message: {ex.Message}");
 			}
 		}
 

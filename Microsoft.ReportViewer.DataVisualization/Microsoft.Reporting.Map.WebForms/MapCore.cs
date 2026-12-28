@@ -1350,6 +1350,10 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		public MapTileProvider TileProvider { get; set; }
+
+		private MapTileProvider EffectiveTileProvider => TileProvider ?? MapTileProvider.Default;
+
 		[DefaultValue(ImageType.Png)]
 		public ImageType ImageType
 		{
@@ -3142,23 +3146,70 @@ namespace Microsoft.Reporting.Map.WebForms
 			return result;
 		}
 
+		private string[,] DetermineXyzTileUrls(MapTileProvider provider, int zoom, int xStartIndex, int yStartIndex, int horizontalCount, int verticalCount)
+		{
+			string[,] array = new string[horizontalCount, verticalCount];
+			for (int i = 0; i < verticalCount; i++)
+			{
+				for (int j = 0; j < horizontalCount; j++)
+				{
+					array[j, i] = provider.ResolveUrl(zoom, j + xStartIndex, i + yStartIndex);
+				}
+			}
+			return array;
+		}
+
+		private TileLoadResult LoadProviderTileImages(MapTileProvider provider, int zoom, int xStartIndex, int yStartIndex, int horizontalCount, int verticalCount, IMapDrawingResourceFactory factory)
+		{
+			TileLoadResult result = new TileLoadResult
+			{
+				Images = new IChartImage[horizontalCount, verticalCount],
+				Errors = new string[horizontalCount, verticalCount]
+			};
+			for (int i = 0; i < verticalCount; i++)
+			{
+				for (int j = 0; j < horizontalCount; j++)
+				{
+					byte[] data = provider.FetchTile(zoom, j + xStartIndex, i + yStartIndex, out string error);
+					result.Errors[j, i] = error;
+					if (data != null)
+					{
+						try
+						{
+							result.Images[j, i] = factory.CreateImage(data);
+						}
+						catch (Exception ex)
+						{
+							result.Errors[j, i] = ex.Message;
+						}
+					}
+				}
+			}
+			return result;
+		}
+
 		private void RenderTiles(MapGraphics g, Layer layer, RectangleF clipRect)
 		{
-			if (!IsLocaleAllowedToAccessBing())
+			MapTileProvider provider = EffectiveTileProvider;
+			bool useProvider = provider != null && provider.IsConfigured;
+			if (!useProvider)
 			{
-				RenderTileImageError(g, SR.Map_BackgroundNotAvailable, Rectangle.Round(clipRect));
-				return;
-			}
-			if (!layer.IsVirtualEarthServiceQueried())
-			{
-				if (Viewport.LoadTilesAsynchronously || (Viewport.QueryVirtualEarthAsynchronously && string.IsNullOrEmpty(layer.TileError)))
+				if (!IsLocaleAllowedToAccessBing())
 				{
-					layer.QueryVirtualEarthService(asyncQuery: true);
+					RenderTileImageError(g, SR.Map_BackgroundNotAvailable, Rectangle.Round(clipRect));
 					return;
 				}
-				if (!layer.QueryVirtualEarthService(asyncQuery: false))
+				if (!layer.IsVirtualEarthServiceQueried())
 				{
-					return;
+					if (Viewport.LoadTilesAsynchronously || (Viewport.QueryVirtualEarthAsynchronously && string.IsNullOrEmpty(layer.TileError)))
+					{
+						layer.QueryVirtualEarthService(asyncQuery: true);
+						return;
+					}
+					if (!layer.QueryVirtualEarthService(asyncQuery: false))
+					{
+						return;
+					}
 				}
 			}
 			PointF location = GeographicToContent(new MapPoint(-180.0, 90.0));
@@ -3211,25 +3262,33 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				imageAttributes.SetChannelScale(1f, 1f, 1f, num16);
 			}
-			string[,] array = DetermineTileUrls(layer, num2, num8, num9, num14, num15);
-			TileLoadResult tileResult = LoadTilesHandler?.Invoke(layer, array, g.ResourceFactory);
-			if (tileResult == null)
+			TileLoadResult tileResult;
+			if (useProvider)
 			{
-				tileResult = LoadTileImages(array, layer, g.ResourceFactory);
+				tileResult = LoadProviderTileImages(provider, num2, num8, num9, num14, num15, g.ResourceFactory);
 			}
-			SaveTilesHandler?.Invoke(layer, array, tileResult);
-			if (!Viewport.LoadTilesAsynchronously)
+			else
 			{
-				for (int i = 0; i < num15; i++)
+				string[,] array = DetermineTileUrls(layer, num2, num8, num9, num14, num15);
+				tileResult = LoadTilesHandler?.Invoke(layer, array, g.ResourceFactory);
+				if (tileResult == null)
 				{
-					for (int j = 0; j < num14; j++)
+					tileResult = LoadTileImages(array, layer, g.ResourceFactory);
+				}
+				SaveTilesHandler?.Invoke(layer, array, tileResult);
+				if (!Viewport.LoadTilesAsynchronously)
+				{
+					for (int i = 0; i < num15; i++)
 					{
-						if (TileImagesCache[array[j, i]] == null)
+						for (int j = 0; j < num14; j++)
 						{
-							TileImagesCache[array[j, i]] = new TileCacheEntry
+							if (TileImagesCache[array[j, i]] == null)
 							{
-								Error = tileResult.Errors != null ? tileResult.Errors[j, i] : null
-							};
+								TileImagesCache[array[j, i]] = new TileCacheEntry
+								{
+									Error = tileResult.Errors != null ? tileResult.Errors[j, i] : null
+								};
+							}
 						}
 					}
 				}

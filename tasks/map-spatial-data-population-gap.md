@@ -1,6 +1,6 @@
 # Map engine: spatial-element population is a no-op (data-bound AND static)
 
-**Status: static-point (embedded `MapPoints`) population fixed 2026-07-31, along with 5 independent pre-existing `NullReferenceException` bugs it exposed, and — as of a follow-up pass later the same day — the color-scale legend now genuinely renders on Windows (see "Resolved, 2026-07-31 (later pass)" below). Dataset-bound population and non-point geometry (lines/polygons) remain unfixed. This is a functional correctness bug, independent of the cross-platform/GDI+ work — present on Windows too, not a Linux-specific gap.**
+**Status (2026-12-28): fixed end-to-end.** Static/embedded points were fixed 2026-07-31 (plus 5 unrelated pre-existing `NullReferenceException` bugs and the color-scale rendering fixes). M5 (2026-12-28) implemented `SpatialDataSetMapper.ProcessRow`, `VectorLayerMapper.CreateSpatialElementFromDataRegion`, and full WKT line/polygon/multipoint parsing/population (`SpatialGeometryBuilder`/`WktGeometryParser`), with `Category` propagation so shape/path rules and legends apply; added offline RDL fixtures for dataset-bound points (with `MapBindingFieldPairs`), embedded polygon/line/point geometry, and Skia/Linux rendering coverage. The older notes below are historical context only.
 
 ## The bug
 
