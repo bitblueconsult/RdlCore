@@ -401,17 +401,17 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			float fontSizePixels = style.FontSize * dpi / 72f;
 			SkiaCachedFont skiaFont = ShapedFontCache.GetFont(style.FontFamily, fontSizePixels, style.Bold, style.Italic);
 			float maxWidthPixels = ConvertToPixels(textPosition.Width);
-			List<string> lines = ShapedTextWrapper.Wrap(text, style.FontFamily, fontSizePixels, style.Bold, style.Italic, maxWidthPixels, ShapedFontCache);
+			List<WrappedTextLine> lines = ShapedTextWrapper.WrapLines(text, style.FontFamily, fontSizePixels, style.Bold, style.Italic, maxWidthPixels, ShapedFontCache);
 			float lineHeightPixels = fontSizePixels * 1.2f;
 			float boxLeftPixels = ConvertToPixels(textPosition.X + offset.X);
 			float boxTopPixels = ConvertToPixels(textPosition.Y + offset.Y);
 			float ascentPixels = skiaFont.GetAscent();
 			for (int i = 0; i < lines.Count; i++)
 			{
-				float lineWidthPixels = ShapedTextMetrics.MeasureTotalWidthPoints(lines[i], style.FontFamily, fontSizePixels, style.Bold, style.Italic, ShapedFontCache);
+				float lineWidthPixels = lines[i].WidthPoints;
 				float lineX = ComputeLineStartX(alignment, boxLeftPixels, maxWidthPixels, lineWidthPixels);
 				float baselineY = boxTopPixels + ascentPixels + i * lineHeightPixels;
-				m_graphics.DrawText(lines[i], skiaFont, style.Color, lineX, baselineY);
+				m_graphics.DrawText(lines[i].Text, skiaFont, style.Color, lineX, baselineY);
 			}
 		}
 
@@ -457,7 +457,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					float lineWidthPixels = 0f;
 					foreach (StyledLineFragment lineFragment in line)
 					{
-						lineWidthPixels += ShapedTextMetrics.MeasureTotalWidthPoints(lineFragment.Text, lineFragment.Style.FontFamily, lineFragment.Style.FontSize, lineFragment.Style.Bold, lineFragment.Style.Italic, ShapedFontCache);
+						lineWidthPixels += lineFragment.WidthPoints;
 					}
 					float lineX = ComputeLineStartX(alignment, boxLeftPixels, maxWidthPixels, lineWidthPixels);
 
@@ -473,7 +473,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					{
 						SkiaCachedFont fragmentSkiaFont = ShapedFontCache.GetFont(fragment.Style.FontFamily, fragment.Style.FontSize, fragment.Style.Bold, fragment.Style.Italic);
 						m_graphics.DrawText(fragment.Text, fragmentSkiaFont, fragment.Style.Color, currentX, currentBaselineY);
-						currentX += ShapedTextMetrics.MeasureTotalWidthPoints(fragment.Text, fragment.Style.FontFamily, fragment.Style.FontSize, fragment.Style.Bold, fragment.Style.Italic, ShapedFontCache);
+						currentX += fragment.WidthPoints;
 					}
 				}
 			}

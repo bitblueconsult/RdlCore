@@ -15,11 +15,18 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 	{
 		internal readonly string Text;
 		internal readonly ITextRunProps Style;
+		internal readonly float WidthPoints;
 
 		internal StyledLineFragment(string text, ITextRunProps style)
+			: this(text, style, 0f)
+		{
+		}
+
+		internal StyledLineFragment(string text, ITextRunProps style, float widthPoints)
 		{
 			Text = text;
 			Style = style;
+			WidthPoints = widthPoints;
 		}
 	}
 }

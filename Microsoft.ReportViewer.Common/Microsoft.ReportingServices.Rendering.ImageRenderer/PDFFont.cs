@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Rendering.RichText;
+﻿using Microsoft.ReportingServices.Rendering.RichText;
 using System;
 using System.Collections.Generic;
 
@@ -102,24 +102,27 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal GlyphData AddUniqueGlyph(ushort glyph, float width)
 		{
-			GlyphData glyphData = new GlyphData(glyph, width);
-			if (UniqueGlyphs.BinarySearch(glyphData) >= 0)
+			int low = 0;
+			int high = UniqueGlyphs.Count - 1;
+			while (low <= high)
 			{
-				return null;
-			}
-			int i;
-			for (i = 0; i < UniqueGlyphs.Count; i++)
-			{
-				if (glyphData.Glyph < UniqueGlyphs[i].Glyph)
+				int mid = low + ((high - low) >> 1);
+				ushort midGlyph = UniqueGlyphs[mid].Glyph;
+				if (midGlyph == glyph)
 				{
-					UniqueGlyphs.Insert(i, glyphData);
-					break;
+					return null;
+				}
+				if (midGlyph < glyph)
+				{
+					low = mid + 1;
+				}
+				else
+				{
+					high = mid - 1;
 				}
 			}
-			if (i == UniqueGlyphs.Count)
-			{
-				UniqueGlyphs.Add(glyphData);
-			}
+			GlyphData glyphData = new GlyphData(glyph, width);
+			UniqueGlyphs.Insert(low, glyphData);
 			return glyphData;
 		}
 	}

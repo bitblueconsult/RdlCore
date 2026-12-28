@@ -1,4 +1,4 @@
-using Microsoft.ReportingServices.Diagnostics.Utilities;
+﻿using Microsoft.ReportingServices.Diagnostics.Utilities;
 using Microsoft.ReportingServices.Interfaces;
 using Microsoft.ReportingServices.OnDemandReportRendering;
 using Microsoft.ReportingServices.Rendering.RichText;
@@ -36,7 +36,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private int m_contentsId;
 
-		private List<string> m_pageContentsSection;
+		private StringBuilder m_pageContents;
 
 		private List<int> m_pageIds = new List<int>();
 
@@ -75,7 +75,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private const string cp1252_data = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ";
 
-		private Dictionary<char, byte> m_ansiEncoding;
+		private static readonly Dictionary<char, byte> m_ansiEncoding;
+
+		private MemoryStream m_compressionBuffer;
+
+		private MemoryStream m_payloadBuffer;
 
 		private SizeF m_mediaBoxSize;
 
@@ -151,6 +155,15 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		static PDFWriter()
 		{
+			m_ansiEncoding = new Dictionary<char, byte>();
+			for (int i = 0; i < 128; i++)
+			{
+				m_ansiEncoding[(char)i] = (byte)i;
+			}
+			for (int i = 128; i < 256; i++)
+			{
+				m_ansiEncoding[cp1252_data[i - 128]] = (byte)i;
+			}
 			m_unicodeToWinAnsi = new Dictionary<char, char>();
 			m_unicodeToWinAnsi.Add('Œ', '\u008c');
 			m_unicodeToWinAnsi.Add('œ', '\u009c');
@@ -219,7 +232,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		internal override void BeginPage(float pageWidth, float pageHeight)
 		{
 			m_mediaBoxSize = new SizeF(pageWidth * 2.834646f, pageHeight * 2.834646f);
-			m_pageContentsSection = new List<string>();
+			m_pageContents = new StringBuilder();
 			m_pageId = ReserveObjectId();
 		}
 
@@ -227,9 +240,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		{
 			base.BeginPageSection(bounds);
 			m_bounds = ConvertBoundsToPDFUnits(bounds);
-			StringBuilder stringBuilder = new StringBuilder();
-			WriteClipBounds(stringBuilder, m_bounds.Left, m_bounds.Top - m_bounds.Height, m_bounds.Size);
-			m_pageContentsSection.Add(stringBuilder.ToString());
+			WriteClipBounds(m_pageContents, m_bounds.Left, m_bounds.Top - m_bounds.Height, m_bounds.Size);
 		}
 
 		internal override void BeginReport(int dpiX, int dpiY)
@@ -263,7 +274,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
             SizeF size = new SizeF(ConvertPixelsToPDFUnits(image.GdiProperties.Width, m_imageDpiX), ConvertPixelsToPDFUnits(image.GdiProperties.Height, m_imageDpiY));
 
-            StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			if (repeat == RPLFormat.BackgroundRepeatTypes.Clip)
 			{
 				RectangleF bounds = ConvertToPDFUnits(position);
@@ -293,12 +304,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					}
 				}
 			}
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		internal override void DrawLine(Color color, float size, RPLFormat.BorderStyles style, float x1, float y1, float x2, float y2)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\n");
 			WriteColor(stringBuilder, color, isStroke: true);
 			WriteSizeAndStyle(stringBuilder, size, style);
@@ -309,7 +319,6 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			Write(stringBuilder, point);
 			stringBuilder.Append(" l ");
 			stringBuilder.Append("S");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		internal override void DrawDynamicImage(string imageName, Stream imageStream, long imageDataOffset, RectangleF position)
@@ -335,9 +344,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				size.Width *= position.Width / size.Width;
 				size.Height *= position.Height / size.Height;
 			}
-			StringBuilder stringBuilder = new StringBuilder();
-			WriteImage(stringBuilder, pDFImage.ImageId, position, size);
-			m_pageContentsSection.Add(stringBuilder.ToString());
+			WriteImage(m_pageContents, pDFImage.ImageId, position, size);
 		}
 
 		internal override void DrawImage(RectangleF position, RPLImage image, RPLImageProps instanceProperties, RPLImagePropsDef definitionProperties)
@@ -352,7 +359,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			}
 			position = ConvertToPDFUnits(position);
 			SizeF size = new SizeF(ConvertPixelsToPDFUnits(pDFImage.GdiProperties.Width, m_imageDpiX), ConvertPixelsToPDFUnits(pDFImage.GdiProperties.Height, m_imageDpiY));
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			switch (sizings)
 			{
 			case RPLFormat.Sizings.AutoSize:
@@ -382,12 +389,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				WriteImage(stringBuilder, pDFImage.ImageId, position, size);
 				break;
 			}
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		internal override void DrawRectangle(Color color, float size, RPLFormat.BorderStyles style, RectangleF rectangle)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\n");
 			WriteColor(stringBuilder, color, isStroke: true);
 			WriteSizeAndStyle(stringBuilder, size, style);
@@ -407,7 +413,6 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			Write(stringBuilder, rectangle.Top);
 			stringBuilder.Append(" l ");
 			stringBuilder.Append("s");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		private void WriteTextRunTestOutput(StringBuilder sb, ReportTextBox textBox, Microsoft.ReportingServices.Rendering.RichText.TextRun run)
@@ -477,7 +482,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				lineWidth = SharedRenderer.ConvertToMillimeters(run.GetWidth(hdc, fontCache), fontCache.Dpi) * 2.834646f;
 			}
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\n");
 			WriteTextRunTestOutput(stringBuilder, textBox, run);
 			stringBuilder.Append("BT ");
@@ -631,7 +636,6 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				float lineOffset2 = 0f - (num8 - num10 / 2f - num11 / 2f);
 				DrawLine(stringBuilder, writingMode, num2, num3, lineOffset2, num11, lineWidth);
 			}
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		private void DrawLine(StringBuilder sb, RPLFormat.WritingModes writingMode, float textLineStart, float textBlockStart, float lineOffset, float lineHeight, float lineWidth)
@@ -672,12 +676,15 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void EndPage()
 		{
-			StringBuilder stringBuilder = new StringBuilder();
-			for (int i = 0; i < m_pageContentsSection.Count; i++)
+			int contentLength;
+			if (HumanReadablePDF)
 			{
-				stringBuilder.Append(m_pageContentsSection[i]);
+				contentLength = m_pageContents.Length;
 			}
-			string text = CompressString(stringBuilder.ToString());
+			else
+			{
+				contentLength = CompressBuilder(m_pageContents);
+			}
 			m_contentsId = ReserveObjectId();
 			UpdateCrossRefPosition(m_contentsId);
 			Write("\r\n");
@@ -685,7 +692,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			Write(" 0 obj");
 			Write("\r\n");
 			Write("<< /Length ");
-			Write(text.Length);
+			Write(contentLength);
 			if (!HumanReadablePDF)
 			{
 				Write(" /Filter /FlateDecode");
@@ -699,7 +706,14 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				Write("\r\n");
 			}
-			Write(text);
+			if (HumanReadablePDF)
+			{
+				WriteRawBuilder(m_pageContents);
+			}
+			else
+			{
+				Write(CompressionBuffer.GetBuffer(), 0, contentLength);
+			}
 			Write("\r\n");
 			Write("endstream");
 			Write("\r\n");
@@ -778,7 +792,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void EndPageSection()
 		{
-			m_pageContentsSection.Add("\r\nQ");
+			m_pageContents.Append("\r\nQ");
 		}
 
 		internal override void EndReport()
@@ -966,7 +980,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void FillPolygon(Color color, PointF[] polygon)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\n");
 			WriteColor(stringBuilder, color, isStroke: false);
 			Write(stringBuilder, ConvertToPDFUnits(polygon[0]));
@@ -977,18 +991,16 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				stringBuilder.Append(" l ");
 			}
 			stringBuilder.Append("f");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		internal override void FillRectangle(Color color, RectangleF rectangle)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\n");
 			WriteColor(stringBuilder, color, isStroke: false);
 			rectangle = ConvertToPDFUnits(rectangle);
 			WriteRectangle(stringBuilder, rectangle.Left, rectangle.Top - rectangle.Height, rectangle.Size);
 			stringBuilder.Append(" re f");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 		}
 
 		internal override void ProcessAction(string uniqueName, RPLActionInfo actionInfo, RectangleF position)
@@ -1014,7 +1026,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			m_fonts = null;
 			m_actions = null;
 			m_images = null;
-			m_pageContentsSection = null;
+			m_pageContents = null;
+			m_compressionBuffer?.Dispose();
+			m_compressionBuffer = null;
+			m_payloadBuffer?.Dispose();
+			m_payloadBuffer = null;
 			DocumentMapLabelPoints = null;
 			m_shapedFontCache?.Dispose();
 			m_shapedFontCache = null;
@@ -1026,95 +1042,101 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			Dispose(disposing: false);
 		}
 
-		private string CompressString(string text)
+		private MemoryStream CompressionBuffer => m_compressionBuffer ??= new MemoryStream();
+
+		private MemoryStream PayloadBuffer => m_payloadBuffer ??= new MemoryStream();
+
+		private static byte Encode1252Char(char c)
 		{
-			if (HumanReadablePDF)
+			if (c <= '\u00ff')
 			{
-				return text;
+				return (byte)c;
 			}
-			byte[] bytes = Encode1252(text);
-			byte[] bytes2 = CompressBytes(bytes);
-			StringBuilder stringBuilder = new StringBuilder();
-			AppendBytes(stringBuilder, bytes2);
-			return stringBuilder.ToString();
-		}
-
-		private void BuildAnsiEncoding()
-		{
-			var lookup = new Dictionary<char, byte>();
-			for (int i = 0; i < 128; i++) lookup[(char)i] = (byte)i;
-			for (int i = 128; i < 256; i++) lookup[cp1252_data[i - 128]] = (byte)i;
-			m_ansiEncoding = lookup;
-		}
-
-		private byte[] Encode1252(string text)
-		{
-			if (m_ansiEncoding == null) BuildAnsiEncoding();
-			var bytes = new byte[text.Length];
-			for (int i = 0; i < text.Length; i++)
+			if (m_ansiEncoding.TryGetValue(c, out byte value))
 			{
-				if (!m_ansiEncoding.TryGetValue(text[i], out var value)) value = (byte)'?';
-				bytes[i] = value;
+				return value;
 			}
-			return bytes;
+			return (byte)'?';
 		}
 
-		private byte[] CompressBytes(byte[] bytes)
+		private static byte RawEncodeChar(char c)
 		{
-			return ManagedCompress(bytes);
+			return (c <= '\u00ff') ? (byte)c : (byte)'?';
 		}
 
-		private static int CompressBytes(StringBuilder stringBuilder, byte[] bytes, int offset, int count)
+		private int CompressBuilder(StringBuilder text)
 		{
-			byte[] array = ManagedCompress(bytes, offset, count);
-			int num = array.Length;
-			AppendBytes(stringBuilder, array, num);
-			return num;
-		}
-
-		private static void AppendBytes(StringBuilder stringBuilder, byte[] bytes)
-		{
-			AppendBytes(stringBuilder, bytes, bytes.Length);
-		}
-
-		private static void AppendBytes(StringBuilder stringBuilder, byte[] bytes, int count)
-		{
-			for (int i = 0; i < count; i++)
+			int length = text.Length;
+			byte[] rented = null;
+			Span<byte> bytes = length <= 1024 ? stackalloc byte[length] : (rented = System.Buffers.ArrayPool<byte>.Shared.Rent(length));
+			try
 			{
-				stringBuilder.Append((char)bytes[i]);
+				for (int i = 0; i < length; i++)
+				{
+					bytes[i] = Encode1252Char(text[i]);
+				}
+				return ManagedCompress(bytes.Slice(0, length));
+			}
+			finally
+			{
+				if (rented != null)
+				{
+					System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+				}
 			}
 		}
 
-		private static byte[] ManagedCompress(byte[] bytes)
+		private int CompressStringToBuffer(string text)
 		{
-			return ManagedCompress(bytes, 0, bytes.Length);
+			int length = text.Length;
+			byte[] rented = null;
+			Span<byte> bytes = length <= 1024 ? stackalloc byte[length] : (rented = System.Buffers.ArrayPool<byte>.Shared.Rent(length));
+			try
+			{
+				for (int i = 0; i < length; i++)
+				{
+					bytes[i] = Encode1252Char(text[i]);
+				}
+				return ManagedCompress(bytes.Slice(0, length));
+			}
+			finally
+			{
+				if (rented != null)
+				{
+					System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+				}
+			}
 		}
 
-		private static byte[] ManagedCompress(byte[] bytes, int offset, int count)
+		private int CompressBytesToBuffer(byte[] bytes, int offset, int count)
 		{
-			MemoryStream memoryStream = new MemoryStream();
-			memoryStream.WriteByte(88);
-			memoryStream.WriteByte(9);
-			DeflateStream deflateStream = new DeflateStream(memoryStream, CompressionMode.Compress, leaveOpen: true);
-			deflateStream.Write(bytes, offset, count);
-			deflateStream.Close();
-			uint num = CalculateAdler32Checksum(bytes, offset, count);
-			memoryStream.WriteByte((byte)(num >> 24));
-			memoryStream.WriteByte((byte)((num & 0xFF0000) >> 16));
-			memoryStream.WriteByte((byte)((num & 0xFF00) >> 8));
-			memoryStream.WriteByte((byte)num);
-			return memoryStream.ToArray();
+			return ManagedCompress(bytes.AsSpan(offset, count));
 		}
 
-		private static uint CalculateAdler32Checksum(byte[] bytes, int offset, int count)
+		private int ManagedCompress(ReadOnlySpan<byte> bytes)
+		{
+			MemoryStream buffer = CompressionBuffer;
+			buffer.SetLength(0);
+			buffer.Position = 0;
+			buffer.WriteByte(88);
+			buffer.WriteByte(9);
+			using (DeflateStream deflateStream = new DeflateStream(buffer, CompressionMode.Compress, leaveOpen: true))
+			{
+				deflateStream.Write(bytes);
+			}
+			uint checksum = CalculateAdler32Checksum(bytes);
+			buffer.WriteByte((byte)(checksum >> 24));
+			buffer.WriteByte((byte)((checksum & 0xFF0000) >> 16));
+			buffer.WriteByte((byte)((checksum & 0xFF00) >> 8));
+			buffer.WriteByte((byte)checksum);
+			return (int)buffer.Length;
+		}
+
+		private static uint CalculateAdler32Checksum(ReadOnlySpan<byte> bytes)
 		{
 			uint num = 1u;
 			uint num2 = 0u;
-			if (bytes == null)
-			{
-				return 1u;
-			}
-			for (int i = offset; i < count; i++)
+			for (int i = 0; i < bytes.Length; i++)
 			{
 				num = (num + bytes[i]) % 65521u;
 				num2 = (num2 + num) % 65521u;
@@ -1180,45 +1202,60 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				return null;
 			}
-			StringBuilder stringBuilder = new StringBuilder(text);
-			for (int i = 0; i < stringBuilder.Length; i++)
+			int extra = 0;
+			for (int i = 0; i < text.Length; i++)
 			{
-				switch (stringBuilder[i])
+				switch (text[i])
 				{
 				case '(':
 				case ')':
 				case '\\':
-					stringBuilder.Insert(i, '\\');
-					i++;
-					break;
 				case '\n':
-					stringBuilder[i] = 'n';
-					stringBuilder.Insert(i, '\\');
-					i++;
-					break;
 				case '\r':
-					stringBuilder[i] = 'r';
-					stringBuilder.Insert(i, '\\');
-					i++;
-					break;
 				case '\t':
-					stringBuilder[i] = 't';
-					stringBuilder.Insert(i, '\\');
-					i++;
-					break;
 				case '\b':
-					stringBuilder[i] = 'b';
-					stringBuilder.Insert(i, '\\');
-					i++;
-					break;
 				case '\f':
-					stringBuilder[i] = 'f';
-					stringBuilder.Insert(i, '\\');
-					i++;
+					extra++;
 					break;
 				}
 			}
-			return stringBuilder.ToString();
+			if (extra == 0)
+			{
+				return text;
+			}
+			StringBuilder builder = new StringBuilder(text.Length + extra);
+			for (int j = 0; j < text.Length; j++)
+			{
+				char c = text[j];
+				switch (c)
+				{
+				case '(':
+				case ')':
+				case '\\':
+					builder.Append('\\');
+					builder.Append(c);
+					break;
+				case '\n':
+					builder.Append("\\n");
+					break;
+				case '\r':
+					builder.Append("\\r");
+					break;
+				case '\t':
+					builder.Append("\\t");
+					break;
+				case '\b':
+					builder.Append("\\b");
+					break;
+				case '\f':
+					builder.Append("\\f");
+					break;
+				default:
+					builder.Append(c);
+					break;
+				}
+			}
+			return builder.ToString();
 		}
 
 		private PDFImage GetDefaultImage()
@@ -1472,11 +1509,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				? GetOrCreateEmbeddedFont(style.FontFamily, style.Bold, style.Italic, skiaFont)
 				: GetOrCreateBase14Font(style.FontFamily, style.Bold, style.Italic);
 			float maxWidthPoints = textPosition.Width * 2.834646f;
-			List<string> lines = ShapedTextWrapper.Wrap(text, style.FontFamily, fontSizePoints, style.Bold, style.Italic, maxWidthPoints, ShapedFontCache);
+			List<WrappedTextLine> lines = ShapedTextWrapper.WrapLines(text, style.FontFamily, fontSizePoints, style.Bold, style.Italic, maxWidthPoints, ShapedFontCache);
 			float lineHeightPoints = fontSizePoints * 1.2f;
 			float ascentPoints = fontSizePoints * 0.75f;
 
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\nBT ");
 			stringBuilder.Append("/F");
 			Write(stringBuilder, pdfFont.FontId);
@@ -1492,7 +1529,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 			for (int i = 0; i < lines.Count; i++)
 			{
-				float lineWidthPoints = ShapedTextMetrics.MeasureTotalWidthPoints(lines[i], style.FontFamily, fontSizePoints, style.Bold, style.Italic, ShapedFontCache);
+				float lineWidthPoints = lines[i].WidthPoints;
 				float lineX = ComputeLineStartX(alignment, boxLeftPoints, maxWidthPoints, lineWidthPoints);
 
 				if (i == 0)
@@ -1513,25 +1550,24 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 				if (pdfFont.IsComposite)
 				{
-					WriteCompositeText(stringBuilder, pdfFont, lines[i], skiaFont, fontSizePoints);
+					WriteCompositeText(stringBuilder, pdfFont, lines[i].Text, skiaFont, fontSizePoints);
 				}
 				else
 				{
-					string escaped = EscapeString(lines[i]);
+					string escaped = EscapeString(lines[i].Text);
 					WriteText(null, stringBuilder, pdfFont, escaped, HumanReadablePDF);
 				}
 
-				if (lines[i].Length > 0)
+				if (lines[i].Text.Length > 0)
 				{
 					float baselineYPoints = startYPoints - i * lineHeightPoints;
 					AppendDecorationRectangle(decorationsBuilder, style.Color, lineX, baselineYPoints, lineWidthPoints, fontSizePoints, style.TextDecoration);
 				}
 			}
 			stringBuilder.Append("ET");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 			if (decorationsBuilder.Length > 0)
 			{
-				m_pageContentsSection.Add(decorationsBuilder.ToString());
+				stringBuilder.Append(decorationsBuilder);
 			}
 		}
 
@@ -1569,7 +1605,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			float lineHeightPoints = maxFontSizePoints * 1.2f;
 			float ascentPoints = maxFontSizePoints * 0.75f;
 
-			StringBuilder stringBuilder = new StringBuilder();
+			StringBuilder stringBuilder = m_pageContents;
 			stringBuilder.Append("\r\nBT ");
 			float boxLeftPoints = m_bounds.Left + (textPosition.X + offset.X) * 2.834646f;
 			float startYPoints = m_bounds.Top - (textPosition.Y + offset.Y) * 2.834646f - ascentPoints;
@@ -1586,7 +1622,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					float lineWidthPoints = 0f;
 					foreach (StyledLineFragment lineFragment in line)
 					{
-						lineWidthPoints += ShapedTextMetrics.MeasureTotalWidthPoints(lineFragment.Text, lineFragment.Style.FontFamily, lineFragment.Style.FontSize, lineFragment.Style.Bold, lineFragment.Style.Italic, ShapedFontCache);
+						lineWidthPoints += lineFragment.WidthPoints;
 					}
 					float lineX = ComputeLineStartX(alignment, boxLeftPoints, maxWidthPoints, lineWidthPoints);
 
@@ -1631,7 +1667,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 							WriteText(null, stringBuilder, pdfFont, escaped, HumanReadablePDF);
 						}
 
-						float fragmentWidthPoints = ShapedTextMetrics.MeasureTotalWidthPoints(fragment.Text, fragment.Style.FontFamily, fragment.Style.FontSize, fragment.Style.Bold, fragment.Style.Italic, ShapedFontCache);
+						float fragmentWidthPoints = fragment.WidthPoints;
 						if (fragment.Text.Length > 0)
 						{
 							AppendDecorationRectangle(decorationsBuilder, fragment.Style.Color, currentX, currentBaselineY, fragmentWidthPoints, fragment.Style.FontSize, fragment.Style.TextDecoration);
@@ -1641,10 +1677,9 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				}
 			}
 			stringBuilder.Append("ET");
-			m_pageContentsSection.Add(stringBuilder.ToString());
 			if (decorationsBuilder.Length > 0)
 			{
-				m_pageContentsSection.Add(decorationsBuilder.ToString());
+				stringBuilder.Append(decorationsBuilder);
 			}
 		}
 
@@ -1793,21 +1828,21 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private string GetFontKey(Font font)
 		{
-			StringBuilder stringBuilder = new StringBuilder(font.FontFamily.GetName(1033));
+			string familyName = font.FontFamily.GetName(1033);
 			FontStyle style = font.Style;
 			if ((style & FontStyle.Bold) > FontStyle.Regular && (style & FontStyle.Italic) > FontStyle.Regular)
 			{
-				stringBuilder.Append(",BoldItalic");
+				return familyName + ",BoldItalic";
 			}
-			else if ((style & FontStyle.Bold) > FontStyle.Regular)
+			if ((style & FontStyle.Bold) > FontStyle.Regular)
 			{
-				stringBuilder.Append(",Bold");
+				return familyName + ",Bold";
 			}
-			else if ((style & FontStyle.Italic) > FontStyle.Regular)
+			if ((style & FontStyle.Italic) > FontStyle.Regular)
 			{
-				stringBuilder.Append(",Italic");
+				return familyName + ",Italic";
 			}
-			return stringBuilder.ToString();
+			return familyName;
 		}
 
 		/// <summary>
@@ -2072,95 +2107,94 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			}
 		}
 
-		private unsafe int Process32bppArgbImage(StringBuilder sb, StringBuilder imageContent, PDFImage image)
+		private unsafe int Process32bppArgbImage(StringBuilder sb, PDFImage image, out bool compressed)
 		{
 			sb.Append(" /ColorSpace /DeviceRGB /BitsPerComponent 8 ");
 			if (!HumanReadablePDF)
 			{
 				sb.Append("/Filter /FlateDecode ");
 			}
-			MemoryStream memoryStream = new MemoryStream();
-			int i = 0;
-			bool flag = false;
-			byte[] pixelBuffer = Microsoft.ReportingServices.Rendering.ExcelRenderer.ImageProviderFactory.CreateProvider().DecodeToBgra32(new MemoryStream(image.ImageData), image.GdiProperties.Width, image.GdiProperties.Height);
+			int width = image.GdiProperties.Width;
+			int height = image.GdiProperties.Height;
+			int rawLength = width * height * 3;
+			byte[] output = System.Buffers.ArrayPool<byte>.Shared.Rent(rawLength);
+			byte[] pixelBuffer = Microsoft.ReportingServices.Rendering.ExcelRenderer.ImageProviderFactory.CreateProvider().DecodeToBgra32(new MemoryStream(image.ImageData), width, height);
+			int maskColor = 0;
+			bool hasTransparency = false;
+			int outputPosition = 0;
 			fixed (byte* pixelBufferPtr = pixelBuffer)
 			{
 				byte* ptr = pixelBufferPtr;
-				uint num = (uint)(image.GdiProperties.Width * 4);
-				bool flag2 = false;
-				bool flag3 = false;
-				for (int j = 0; j < image.GdiProperties.Height; j++)
+				uint rowBytes = (uint)(width * 4);
+				bool sawTransparentColorCollision = false;
+				bool collisionDetected = false;
+				for (int j = 0; j < height; j++)
 				{
-					for (int k = 0; k < image.GdiProperties.Width; k++)
+					for (int k = 0; k < width; k++)
 					{
-						byte* ptr2 = ptr + j * num + k * 4;
-						Color color = Color.FromArgb(ptr2[3], ptr2[2], ptr2[1], *ptr2);
-						int num2;
-						if (color.A == 0)
+						byte* pixel = ptr + j * rowBytes + k * 4;
+						int color;
+						if (pixel[3] == 0)
 						{
-							num2 = i;
-							flag = true;
+							color = maskColor;
+							hasTransparency = true;
 						}
 						else
 						{
-							num2 = (color.ToArgb() & 0xFFFFFF);
-							if (num2 == i)
+							color = (pixel[2] << 16) | (pixel[1] << 8) | pixel[0];
+							if (color == maskColor)
 							{
-								flag3 = true;
+								sawTransparentColorCollision = true;
 							}
 						}
-						if (flag && flag3)
+						if (hasTransparency && sawTransparentColorCollision)
 						{
-							flag2 = true;
+							collisionDetected = true;
 							break;
 						}
-						memoryStream.WriteByte((byte)((num2 & 0xFF0000) >> 16));
-						memoryStream.WriteByte((byte)((num2 & 0xFF00) >> 8));
-						memoryStream.WriteByte((byte)(num2 & 0xFF));
+						output[outputPosition++] = (byte)((color & 0xFF0000) >> 16);
+						output[outputPosition++] = (byte)((color & 0xFF00) >> 8);
+						output[outputPosition++] = (byte)(color & 0xFF);
 					}
-					if (flag2)
+					if (collisionDetected)
 					{
 						break;
 					}
 				}
-				if (flag2)
+				if (collisionDetected)
 				{
-					Dictionary<int, byte> dictionary = new Dictionary<int, byte>();
-					for (int l = 0; l < image.GdiProperties.Height; l++)
+					HashSet<int> colors = new HashSet<int>();
+					for (int l = 0; l < height; l++)
 					{
-						for (int m = 0; m < image.GdiProperties.Width; m++)
+						for (int m = 0; m < width; m++)
 						{
-							byte* ptr3 = ptr + l * num + m * 4;
-							int num2 = Color.FromArgb(ptr3[3], ptr3[2], ptr3[1], *ptr3).ToArgb() & 0xFFFFFF;
-							if (!dictionary.ContainsKey(num2))
-							{
-								dictionary.Add(num2, 0);
-							}
+							byte* pixel2 = ptr + l * rowBytes + m * 4;
+							int color2 = (pixel2[2] << 16) | (pixel2[1] << 8) | pixel2[0];
+							colors.Add(color2);
 						}
 					}
-					for (; dictionary.ContainsKey(i); i++)
+					for (; colors.Contains(maskColor); maskColor++)
 					{
 					}
-					memoryStream = new MemoryStream();
-					for (int n = 0; n < image.GdiProperties.Height; n++)
+					outputPosition = 0;
+					for (int n = 0; n < height; n++)
 					{
-						for (int num3 = 0; num3 < image.GdiProperties.Width; num3++)
+						for (int num3 = 0; num3 < width; num3++)
 						{
-							byte* ptr4 = ptr + n * num + num3 * 4;
-							Color color = Color.FromArgb(ptr4[3], ptr4[2], ptr4[1], *ptr4);
-							int num2 = (color.A != 0) ? (color.ToArgb() & 0xFFFFFF) : i;
-							memoryStream.WriteByte((byte)((num2 & 0xFF0000) >> 16));
-							memoryStream.WriteByte((byte)((num2 & 0xFF00) >> 8));
-							memoryStream.WriteByte((byte)(num2 & 0xFF));
+							byte* pixel3 = ptr + n * rowBytes + num3 * 4;
+							int color3 = (pixel3[3] != 0) ? ((pixel3[2] << 16) | (pixel3[1] << 8) | pixel3[0]) : maskColor;
+							output[outputPosition++] = (byte)((color3 & 0xFF0000) >> 16);
+							output[outputPosition++] = (byte)((color3 & 0xFF00) >> 8);
+							output[outputPosition++] = (byte)(color3 & 0xFF);
 						}
 					}
 				}
 			}
-			if (flag)
+			if (hasTransparency)
 			{
-				int value = (i & 0xFF0000) >> 16;
-				int value2 = (i & 0xFF00) >> 8;
-				int value3 = i & 0xFF;
+				int value = (maskColor & 0xFF0000) >> 16;
+				int value2 = (maskColor & 0xFF00) >> 8;
+				int value3 = maskColor & 0xFF;
 				sb.Append("/Mask [");
 				sb.Append(value);
 				sb.Append(" ");
@@ -2175,78 +2209,31 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				sb.Append(value3);
 				sb.Append("]");
 			}
+			int length;
 			if (HumanReadablePDF)
 			{
-				Write(imageContent, memoryStream.GetBuffer(), 0, (int)memoryStream.Length);
+				MemoryStream payload = PayloadBuffer;
+				payload.SetLength(0);
+				payload.Position = 0;
+				payload.Write(output, 0, rawLength);
+				length = rawLength;
+				compressed = false;
 			}
 			else
 			{
-				CompressBytes(imageContent, memoryStream.GetBuffer(), 0, (int)memoryStream.Length);
+				length = ManagedCompress(output.AsSpan(0, rawLength));
+				compressed = true;
 			}
-			return imageContent.Length;
+			System.Buffers.ArrayPool<byte>.Shared.Return(output);
+			return length;
 		}
 
-		private void ProcessImage(PDFImage image)
+		private static bool IsChunkType(byte[] data, int offset, byte a, byte b, byte c, byte d)
 		{
-			if (image.ImageData == null)
-			{
-				return;
-			}
-			StringBuilder stringBuilder = new StringBuilder();
-			stringBuilder.Append("<< /Type /XObject /Subtype /Image");
-			StringBuilder stringBuilder2 = new StringBuilder();
-			int num;
-			if (image.GdiProperties.RawFormat.Equals(ImageFormat.Jpeg))
-			{
-				stringBuilder.Append(" /BitsPerComponent 8 /Filter /DCTDecode /ColorSpace ");
-				if (image.IsMonochromeJpeg)
-				{
-					stringBuilder.Append("/DeviceGray");
-				}
-				else
-				{
-					stringBuilder.Append("/DeviceRGB");
-				}
-				Write(stringBuilder2, image.ImageData);
-				num = image.ImageData.Length;
-			}
-			else if (image.GdiProperties.RawFormat.Equals(ImageFormat.Png))
-			{
-				num = ProcessPngImage(stringBuilder, stringBuilder2, image);
-				if (num == -1)
-				{
-					num = Process32bppArgbImage(stringBuilder, stringBuilder2, image);
-				}
-			}
-			else
-			{
-				num = Process32bppArgbImage(stringBuilder, stringBuilder2, image);
-			}
-			image.ImageData = null;
-			stringBuilder.Append(" /Width ");
-			Write(stringBuilder, image.GdiProperties.Width);
-			stringBuilder.Append(" /Height ");
-			Write(stringBuilder, image.GdiProperties.Height);
-			stringBuilder.Append(" /Length ");
-			Write(stringBuilder, num);
-			stringBuilder.Append(" >>");
-			UpdateCrossRefPosition(image.ImageId);
-			Write("\r\n");
-			Write(image.ImageId);
-			Write(" 0 obj");
-			Write("\r\n");
-			Write(stringBuilder.ToString());
-			Write("\r\n");
-			Write("stream");
-			Write("\r\n");
-			Write(stringBuilder2.ToString());
-			Write("\r\n");
-			Write("endstream");
-			Write("\r\n");
-			Write("endobj");
+			return data[offset] == a && data[offset + 1] == b && data[offset + 2] == c && data[offset + 3] == d;
 		}
 
-		private static int ProcessPngImage(StringBuilder sb, StringBuilder imageContent, PDFImage image)
+		private static int ProcessPngImageHeader(StringBuilder sb, PDFImage image)
 		{
 			int num = 8;
 			int num2 = 0;
@@ -2258,15 +2245,15 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				throw new InvalidDataException();
 			}
-			ASCIIEncoding aSCIIEncoding = new ASCIIEncoding();
-			string @string;
+			bool isIend;
 			do
 			{
 				int @int = GetInt32(imageData, num);
-				@string = aSCIIEncoding.GetString(imageData, num + 4, 4);
-				switch (@string)
-				{
-				case "IHDR":
+				bool isIhdr = IsChunkType(imageData, num + 4, 73, 72, 68, 82);
+				bool isPlte = IsChunkType(imageData, num + 4, 80, 76, 84, 69);
+				bool isIdat = IsChunkType(imageData, num + 4, 73, 68, 65, 84);
+				isIend = IsChunkType(imageData, num + 4, 73, 69, 78, 68);
+				if (isIhdr)
 				{
 					num2 = imageData[num + 8 + 8];
 					num3 = imageData[num + 8 + 9];
@@ -2275,9 +2262,8 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					{
 						return -1;
 					}
-					break;
 				}
-				case "PLTE":
+				else if (isPlte)
 				{
 					flag = true;
 					sb.Append(" /ColorSpace [/Indexed /DeviceRGB ");
@@ -2290,16 +2276,14 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					}
 					sb.Append(">]");
 					sb.Append("\r\n");
-					break;
 				}
-				case "IDAT":
-					Write(imageContent, imageData, num + 8, @int);
+				else if (isIdat)
+				{
 					num4 += @int;
-					break;
 				}
 				num += @int + 8 + 4;
 			}
-			while (@string != "IEND" && num < imageData.Length);
+			while (!isIend && num < imageData.Length);
 			if (!flag)
 			{
 				if (num3 == 3)
@@ -2341,6 +2325,105 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			return num4;
 		}
 
+		private void WritePngIdat(byte[] imageData)
+		{
+			int num = 8;
+			bool isIend;
+			do
+			{
+				int length = GetInt32(imageData, num);
+				if (IsChunkType(imageData, num + 4, 73, 68, 65, 84))
+				{
+					m_outputStream.Write(imageData, num + 8, length);
+				}
+				isIend = IsChunkType(imageData, num + 4, 73, 69, 78, 68);
+				num += length + 8 + 4;
+			}
+			while (!isIend && num < imageData.Length);
+		}
+
+		private void ProcessImage(PDFImage image)
+		{
+			if (image.ImageData == null)
+			{
+				return;
+			}
+			byte[] imageData = image.ImageData;
+			StringBuilder header = new StringBuilder();
+			header.Append("<< /Type /XObject /Subtype /Image");
+			int num;
+			byte[] directBytes = null;
+			bool pngIdat = false;
+			bool compressed = false;
+			if (image.GdiProperties.RawFormat.Equals(ImageFormat.Jpeg))
+			{
+				header.Append(" /BitsPerComponent 8 /Filter /DCTDecode /ColorSpace ");
+				if (image.IsMonochromeJpeg)
+				{
+					header.Append("/DeviceGray");
+				}
+				else
+				{
+					header.Append("/DeviceRGB");
+				}
+				directBytes = imageData;
+				num = imageData.Length;
+			}
+			else if (image.GdiProperties.RawFormat.Equals(ImageFormat.Png))
+			{
+				num = ProcessPngImageHeader(header, image);
+				if (num == -1)
+				{
+					num = Process32bppArgbImage(header, image, out compressed);
+				}
+				else
+				{
+					pngIdat = true;
+				}
+			}
+			else
+			{
+				num = Process32bppArgbImage(header, image, out compressed);
+			}
+			image.ImageData = null;
+			header.Append(" /Width ");
+			Write(header, image.GdiProperties.Width);
+			header.Append(" /Height ");
+			Write(header, image.GdiProperties.Height);
+			header.Append(" /Length ");
+			Write(header, num);
+			header.Append(" >>");
+			UpdateCrossRefPosition(image.ImageId);
+			Write("\r\n");
+			Write(image.ImageId);
+			Write(" 0 obj");
+			Write("\r\n");
+			WriteRawBuilder(header);
+			Write("\r\n");
+			Write("stream");
+			Write("\r\n");
+			if (pngIdat)
+			{
+				WritePngIdat(imageData);
+			}
+			else if (directBytes != null)
+			{
+				Write(directBytes);
+			}
+			else if (compressed)
+			{
+				Write(CompressionBuffer.GetBuffer(), 0, num);
+			}
+			else
+			{
+				Write(PayloadBuffer.GetBuffer(), 0, num);
+			}
+			Write("\r\n");
+			Write("endstream");
+			Write("\r\n");
+			Write("endobj");
+		}
+
 		private void Write(string text)
 		{
 			if (string.IsNullOrEmpty(text))
@@ -2348,30 +2431,100 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				return;
 			}
 			int length = text.Length;
-			byte[] array = new byte[length];
-			for (int i = 0; i < length; i++)
+			byte[] rented = null;
+			Span<byte> bytes = length <= 256 ? stackalloc byte[length] : (rented = System.Buffers.ArrayPool<byte>.Shared.Rent(length));
+			try
 			{
-				char c = text[i];
-				if (c <= 'ÿ')
+				for (int i = 0; i < length; i++)
 				{
-					array[i] = (byte)c;
+					bytes[i] = RawEncodeChar(text[i]);
 				}
-				else
+				m_outputStream.Write(bytes.Slice(0, length));
+			}
+			finally
+			{
+				if (rented != null)
 				{
-					array[i] = 63;
+					System.Buffers.ArrayPool<byte>.Shared.Return(rented);
 				}
 			}
-			m_outputStream.Write(array, 0, length);
+		}
+
+		private void WriteRawBuilder(StringBuilder text)
+		{
+			int remaining = text.Length;
+			if (remaining == 0)
+			{
+				return;
+			}
+			if (remaining <= 256)
+			{
+				Span<byte> buffer = stackalloc byte[remaining];
+				for (int i = 0; i < remaining; i++)
+				{
+					buffer[i] = RawEncodeChar(text[i]);
+				}
+				m_outputStream.Write(buffer);
+				return;
+			}
+			byte[] rented = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Min(remaining, 4096));
+			try
+			{
+				int position = 0;
+				while (remaining > 0)
+				{
+					int chunk = Math.Min(remaining, rented.Length);
+					for (int i = 0; i < chunk; i++)
+					{
+						rented[i] = RawEncodeChar(text[position + i]);
+					}
+					m_outputStream.Write(rented, 0, chunk);
+					position += chunk;
+					remaining -= chunk;
+				}
+			}
+			finally
+			{
+				System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+			}
+		}
+
+		private void WriteInvariant(int value)
+		{
+			Span<char> chars = stackalloc char[16];
+			if (value.TryFormat(chars, out int written, "#########0", NumberFormatInfo.InvariantInfo))
+			{
+				Span<byte> bytes = stackalloc byte[written];
+				for (int i = 0; i < written; i++)
+				{
+					bytes[i] = (byte)chars[i];
+				}
+				m_outputStream.Write(bytes);
+			}
+		}
+
+		private void WriteInvariant(long value)
+		{
+			Span<char> chars = stackalloc char[24];
+			if (value.TryFormat(chars, out int written, "#########0", NumberFormatInfo.InvariantInfo))
+			{
+				Span<byte> bytes = stackalloc byte[written];
+				for (int i = 0; i < written; i++)
+				{
+					bytes[i] = (byte)chars[i];
+				}
+				m_outputStream.Write(bytes);
+			}
 		}
 
 		private void Write(int value)
 		{
-			Write(value.ToString("#########0", NumberFormatInfo.InvariantInfo));
+			WriteInvariant(value);
 		}
 
 		private void Write(long value)
 		{
-			Write(value.ToString("#########0", NumberFormatInfo.InvariantInfo));
+			WriteInvariant(value);
 		}
 
 		private void Write(byte[] buffer)
@@ -2379,25 +2532,45 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			m_outputStream.Write(buffer, 0, buffer.Length);
 		}
 
+		private void Write(byte[] buffer, int offset, int count)
+		{
+			m_outputStream.Write(buffer, offset, count);
+		}
+
 		private static void Write(StringBuilder sb, ushort value)
 		{
-			sb.Append(value.ToString("#########0", NumberFormatInfo.InvariantInfo));
+			Span<char> chars = stackalloc char[16];
+			if (value.TryFormat(chars, out int written, "#########0", NumberFormatInfo.InvariantInfo))
+			{
+				sb.Append(chars.Slice(0, written));
+			}
 		}
 
 		private static void Write(StringBuilder sb, int value)
 		{
-			sb.Append(value.ToString("#########0", NumberFormatInfo.InvariantInfo));
+			Span<char> chars = stackalloc char[16];
+			if (value.TryFormat(chars, out int written, "#########0", NumberFormatInfo.InvariantInfo))
+			{
+				sb.Append(chars.Slice(0, written));
+			}
 		}
 
 		private static void Write(StringBuilder sb, float value)
 		{
+			Span<char> chars = stackalloc char[32];
 			if ((float)(long)value == value)
 			{
-				sb.Append(value.ToString("#########0", NumberFormatInfo.InvariantInfo));
+				if (value.TryFormat(chars, out int written, "#########0", NumberFormatInfo.InvariantInfo))
+				{
+					sb.Append(chars.Slice(0, written));
+				}
 			}
 			else
 			{
-				sb.Append(value.ToString("#########0.0##", NumberFormatInfo.InvariantInfo));
+				if (value.TryFormat(chars, out int written, "#########0.0##", NumberFormatInfo.InvariantInfo))
+				{
+					sb.Append(chars.Slice(0, written));
+				}
 			}
 		}
 
@@ -2738,7 +2911,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		{
 			IEnumerable<CMapMapping> glyphIdToUnicodeMapping = embeddedFont.GetGlyphIdToUnicodeMapping();
 			string toUnicodeMap = GetToUnicodeMap(glyphIdToUnicodeMapping);
-			string text = CompressString(toUnicodeMap);
+			int compressedLength = CompressStringToBuffer(toUnicodeMap);
 			int toUnicodeId = embeddedFont.ToUnicodeId;
 			UpdateCrossRefPosition(toUnicodeId);
 			Write("\r\n");
@@ -2747,14 +2920,14 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			Write("\r\n");
 			Write("<< /Filter /FlateDecode ");
 			Write(" /Length ");
-			Write(text.Length);
+			Write(compressedLength);
 			Write(" /Length1 ");
 			Write(toUnicodeMap.Length);
 			Write(" >>");
 			Write("\r\n");
 			Write("stream");
 			Write("\r\n");
-			Write(text);
+			Write(CompressionBuffer.GetBuffer(), 0, compressedLength);
 			Write("\r\n");
 			Write("endstream");
 			Write("\r\n");
@@ -3177,12 +3350,16 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		private static void WriteHex(StringBuilder sb, int value)
 		{
-			string text = Convert.ToString(value, 16);
-			if (text.Length != 2)
+			Span<char> buffer = stackalloc char[16];
+			if (!value.TryFormat(buffer, out int written, "x", CultureInfo.InvariantCulture))
 			{
-				sb.Append("0");
+				return;
 			}
-			sb.Append(text);
+			if (written != 2)
+			{
+				sb.Append('0');
+			}
+			sb.Append(buffer.Slice(0, written));
 		}
 
 		private static void WriteImage(StringBuilder sb, int id, RectangleF bounds, SizeF size)
@@ -3227,7 +3404,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		private void WriteFontBuffer(int objectId, byte[] buffer, bool isOpenType = false)
 		{
 			UpdateCrossRefPosition(objectId);
-			byte[] array = CompressBytes(buffer);
+			int compressedLength = CompressBytesToBuffer(buffer, 0, buffer.Length);
 			Write("\r\n");
 			Write(objectId);
 			Write(" 0 obj");
@@ -3241,14 +3418,14 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				Write(" /Subtype /OpenType ");
 			}
 			Write(" /Length ");
-			Write(array.Length);
+			Write(compressedLength);
 			Write(" /Length1 ");
 			Write(buffer.Length);
 			Write(" >>");
 			Write("\r\n");
 			Write("stream");
 			Write("\r\n");
-			Write(array);
+			Write(CompressionBuffer.GetBuffer(), 0, compressedLength);
 			Write("\r\n");
 			Write("endstream");
 			Write("\r\n");
@@ -3326,14 +3503,12 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		internal override void ClipTextboxRectangle(Win32DCSafeHandle hdc, RectangleF textposition)
 		{
 			RectangleF rectangleF = ConvertToPDFUnits(textposition);
-			StringBuilder stringBuilder = new StringBuilder();
-			WriteClipBounds(stringBuilder, rectangleF.Left, rectangleF.Top - rectangleF.Height, rectangleF.Size);
-			m_pageContentsSection.Add(stringBuilder.ToString());
+			WriteClipBounds(m_pageContents, rectangleF.Left, rectangleF.Top - rectangleF.Height, rectangleF.Size);
 		}
 
 		internal override void UnClipTextboxRectangle(Win32DCSafeHandle hdc)
 		{
-			m_pageContentsSection.Add("\r\nQ");
+			m_pageContents.Append("\r\nQ");
 		}
 	}
 }

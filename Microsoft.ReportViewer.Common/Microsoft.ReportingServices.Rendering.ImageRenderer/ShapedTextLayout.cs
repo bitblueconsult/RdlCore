@@ -86,13 +86,44 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal static float MeasureTotalWidthPoints(string text, string fontFamily, float fontSizePoints, bool bold, bool italic, ShapedFontCache fontCache)
 		{
-			Measure(text, fontFamily, fontSizePoints, bold, italic, fontCache, out float[] charWidths, out _);
-			float total = 0f;
-			foreach (float w in charWidths)
+			if (string.IsNullOrEmpty(text))
 			{
-				total += w;
+				return 0f;
+			}
+
+			float total = 0f;
+			SkiaCachedFont font = fontCache.GetFont(fontFamily, fontSizePoints, bold, italic);
+			List<ShapedRunItem> items = UnicodeParagraphShaper.Shape(text, font);
+			foreach (ShapedRunItem item in items)
+			{
+				GlyphShapeData shape = item.GlyphData.GlyphScriptShapeData;
+				int[] rawAdvances = item.GlyphData.RawAdvances;
+				for (int c = 0; c < item.Length; c++)
+				{
+					bool isFirstCharOfCluster = c == 0 || shape.Clusters[c] != shape.Clusters[c - 1];
+					if (isFirstCharOfCluster)
+					{
+						int glyphIndex = shape.Clusters[c];
+						if (glyphIndex >= 0 && glyphIndex < rawAdvances.Length)
+						{
+							total += rawAdvances[glyphIndex];
+						}
+					}
+				}
 			}
 			return total;
+		}
+	}
+
+	internal readonly struct WrappedTextLine
+	{
+		internal readonly string Text;
+		internal readonly float WidthPoints;
+
+		internal WrappedTextLine(string text, float widthPoints)
+		{
+			Text = text;
+			WidthPoints = widthPoints;
 		}
 	}
 
@@ -109,10 +140,21 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 	{
 		internal static List<string> Wrap(string text, string fontFamily, float fontSizePoints, bool bold, bool italic, float maxWidthPoints, ShapedFontCache fontCache)
 		{
-			var lines = new List<string>();
+			List<WrappedTextLine> wrapped = WrapLines(text, fontFamily, fontSizePoints, bold, italic, maxWidthPoints, fontCache);
+			List<string> lines = new List<string>(wrapped.Count);
+			foreach (WrappedTextLine line in wrapped)
+			{
+				lines.Add(line.Text);
+			}
+			return lines;
+		}
+
+		internal static List<WrappedTextLine> WrapLines(string text, string fontFamily, float fontSizePoints, bool bold, bool italic, float maxWidthPoints, ShapedFontCache fontCache)
+		{
+			var lines = new List<WrappedTextLine>();
 			if (string.IsNullOrEmpty(text))
 			{
-				lines.Add(string.Empty);
+				lines.Add(new WrappedTextLine(string.Empty, 0f));
 				return lines;
 			}
 
@@ -123,11 +165,14 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			return lines;
 		}
 
-		private static void WrapLine(string line, string fontFamily, float fontSizePoints, bool bold, bool italic, float maxWidthPoints, ShapedFontCache fontCache, List<string> lines)
+		private static void WrapLine(string line, string fontFamily, float fontSizePoints, bool bold, bool italic, float maxWidthPoints, ShapedFontCache fontCache, List<WrappedTextLine> lines)
 		{
 			if (maxWidthPoints <= 0f || line.Length == 0)
 			{
-				lines.Add(line);
+				float fallbackWidth = (maxWidthPoints <= 0f && line.Length > 0)
+					? ShapedTextMetrics.MeasureTotalWidthPoints(line, fontFamily, fontSizePoints, bold, italic, fontCache)
+					: 0f;
+				lines.Add(new WrappedTextLine(line, fallbackWidth));
 				return;
 			}
 
@@ -148,7 +193,12 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				bool overflow = i > segStart && widthSinceSegStart + charWidth > maxWidthPoints;
 				if (overflow && lastBreak > segStart)
 				{
-					lines.Add(line.Substring(segStart, lastBreak - segStart));
+					float lineWidth = 0f;
+					for (int k = segStart; k < lastBreak; k++)
+					{
+						lineWidth += charWidths[k];
+					}
+					lines.Add(new WrappedTextLine(line.Substring(segStart, lastBreak - segStart), lineWidth));
 					segStart = lastBreak;
 					lastBreak = -1;
 					widthSinceSegStart = 0f;
@@ -162,7 +212,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				widthSinceSegStart += charWidth;
 			}
 
-			lines.Add(line.Substring(segStart));
+			lines.Add(new WrappedTextLine(line.Substring(segStart), widthSinceSegStart));
 		}
 	}
 
@@ -192,7 +242,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				lineHasContent = false;
 			}
 
-			void AppendFragment(string text, ITextRunProps style)
+			void AppendFragment(string text, ITextRunProps style, float width)
 			{
 				if (text.Length == 0)
 				{
@@ -201,11 +251,13 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				if (currentLine.Count > 0 && ReferenceEquals(currentLine[currentLine.Count - 1].Style, style))
 				{
 					StyledLineFragment last = currentLine[currentLine.Count - 1];
-					currentLine[currentLine.Count - 1] = new StyledLineFragment(last.Text + text, style);
+					string mergedText = last.Text + text;
+					float mergedWidth = ShapedTextMetrics.MeasureTotalWidthPoints(mergedText, style.FontFamily, style.FontSize, style.Bold, style.Italic, fontCache);
+					currentLine[currentLine.Count - 1] = new StyledLineFragment(mergedText, style, mergedWidth);
 				}
 				else
 				{
-					currentLine.Add(new StyledLineFragment(text, style));
+					currentLine.Add(new StyledLineFragment(text, style, width));
 				}
 				lineHasContent = true;
 			}
@@ -235,7 +287,12 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 							bool overflow = (lineHasContent || i > segStart) && (currentWidth + widthSinceSegStart + charWidth > maxWidthPoints);
 							if (overflow && lastBreak > segStart)
 							{
-								AppendFragment(piece.Substring(segStart, lastBreak - segStart), style);
+								float breakWidth = 0f;
+								for (int k = segStart; k < lastBreak; k++)
+								{
+									breakWidth += charWidths[k];
+								}
+								AppendFragment(piece.Substring(segStart, lastBreak - segStart), style, breakWidth);
 								FlushLine();
 								segStart = lastBreak;
 								lastBreak = -1;
@@ -252,7 +309,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 						if (segStart < piece.Length)
 						{
-							AppendFragment(piece.Substring(segStart), style);
+							AppendFragment(piece.Substring(segStart), style, widthSinceSegStart);
 							currentWidth += widthSinceSegStart;
 						}
 					}
