@@ -30,6 +30,8 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 
 		public IChartImage WrapImage(Image image) => new GdiChartImage(image);
 
+		public IChartImage CreateImage(byte[] data) => new GdiChartImage(Image.FromStream(new System.IO.MemoryStream(data)));
+
 		public IChartFont CreateFont(string familyName, float sizeInPoints) => new GdiChartFont(new Font(familyName, sizeInPoints));
 
 		public IChartFont CreateFont(string familyName, float size, FontStyle style) => new GdiChartFont(new Font(familyName, size, style));

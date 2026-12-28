@@ -93,5 +93,42 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
             Directory.CreateDirectory(resultsDir);
             File.WriteAllBytes(Path.Combine(resultsDir, "MapColorScaleReport.png"), actual);
         }
+
+        [TestMethod]
+        public void MapWithSunkenBorderSkin_RendersToImage()
+        {
+            var report = new LocalReport();
+            using (var fs = new FileStream(Path.Combine(AppContext.BaseDirectory, "Reports", "MapBorderSkinReport.rdlc"), FileMode.Open))
+            {
+                report.LoadReportDefinition(fs);
+            }
+
+            const string deviceInfo = "<DeviceInfo><OutputFormat>PNG</OutputFormat></DeviceInfo>";
+            var actual = report.Render("IMAGE", deviceInfo);
+
+            Assert.IsTrue(actual.Length > 8, "IMAGE output should not be empty");
+            byte[] pngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+            for (int i = 0; i < pngSignature.Length; i++)
+            {
+                Assert.AreEqual(pngSignature[i], actual[i], "Output should be a well-formed PNG image");
+            }
+            using (SKBitmap bitmap = SKBitmap.Decode(actual))
+            {
+                Assert.IsNotNull(bitmap, "PNG output should decode.");
+                int nonWhite = 0;
+                for (int y = 0; y < bitmap.Height; y++)
+                {
+                    for (int x = 0; x < bitmap.Width; x++)
+                    {
+                        SKColor pixel = bitmap.GetPixel(x, y);
+                        if (pixel.Red < 245 || pixel.Green < 245 || pixel.Blue < 245)
+                        {
+                            nonWhite++;
+                        }
+                    }
+                }
+                Assert.IsTrue(nonWhite > 1000, $"Expected rendered border-skin map content, got only {nonWhite} non-white pixels.");
+            }
+        }
     }
 }

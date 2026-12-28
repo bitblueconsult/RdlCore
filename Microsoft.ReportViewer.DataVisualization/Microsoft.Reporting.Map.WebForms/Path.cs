@@ -1631,12 +1631,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						}
 					}
 				}
-				GraphicsPath[] nativePaths = new GraphicsPath[array.Length];
-				for (int i = 0; i < array.Length; i++)
-				{
-					nativePaths[i] = (array[i] != null) ? g.ResourceFactory.UnwrapPath(array[i]) : null;
-				}
-				hotRegions.SetHotRegion(g, this, nativePaths);
+				hotRegions.SetHotRegion(g, this, array);
 			}
 			finally
 			{

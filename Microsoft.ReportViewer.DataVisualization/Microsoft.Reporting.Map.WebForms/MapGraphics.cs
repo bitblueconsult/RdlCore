@@ -154,15 +154,14 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal ITextureBrush GetTextureBrush(string name, Color backImageTranspColor, MapImageWrapMode mode)
 		{
-			Image image = common.ImageLoader.LoadImage(name);
-			IChartImage chartImage = ResourceFactory.WrapImage(image);
+			IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, name);
 			IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 			imageAttributes.SetWrapMode((WrapMode)((mode == MapImageWrapMode.Unscaled) ? MapImageWrapMode.Scaled : mode));
 			if (backImageTranspColor != Color.Empty)
 			{
 				imageAttributes.SetTransparentColor(backImageTranspColor);
 			}
-			return ResourceFactory.CreateTextureBrush(chartImage, new RectangleF(0f, 0f, image.Width, image.Height), imageAttributes);
+			return ResourceFactory.CreateTextureBrush(chartImage, new RectangleF(0f, 0f, chartImage.Width, chartImage.Height), imageAttributes);
 		}
 
 		internal IBrush GetShadowBrush()
@@ -716,13 +715,12 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			if (!string.IsNullOrEmpty(markerImage))
 			{
-				Image image = common.ImageLoader.LoadImage(markerImage);
-				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, markerImage);
 				RectangleF empty = RectangleF.Empty;
 				if (imageScaleRect == RectangleF.Empty)
 				{
-					imageScaleRect.Height = image.Height;
-					imageScaleRect.Width = image.Width;
+					imageScaleRect.Height = chartImage.Height;
+					imageScaleRect.Width = chartImage.Width;
 				}
 				empty.X = point.X - imageScaleRect.Width / 2f;
 				empty.Y = point.Y - imageScaleRect.Height / 2f;
@@ -739,10 +737,10 @@ namespace Microsoft.Reporting.Map.WebForms
 					imageAttributes2.SetTransparentColor(markerImageTranspColor);
 					imageAttributes2.SetChannelScale(0.25f, 0.25f, 0.25f, 0.5f);
 					shadowDrawingMode = true;
-					DrawImage(chartImage, new Rectangle((int)empty.X + shadowSize, (int)empty.Y + shadowSize, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes2);
+					DrawImage(chartImage, new Rectangle((int)empty.X + shadowSize, (int)empty.Y + shadowSize, (int)empty.Width, (int)empty.Height), 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes2);
 					shadowDrawingMode = false;
 				}
-				DrawImage(chartImage, new Rectangle((int)empty.X, (int)empty.Y, (int)empty.Width, (int)empty.Height), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)empty.X, (int)empty.Y, (int)empty.Width, (int)empty.Height), 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -985,8 +983,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			FillRectangleShadowAbs(absoluteRectangle, shadowColor, shadowOffset, backColor, circular, circularSectorsCount);
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
-				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, backImage);
 				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -999,8 +996,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				rectangleF2.Height = rectangleF.Height;
 				if (backImageMode == MapImageWrapMode.Unscaled)
 				{
-					rectangleF2.Width = Math.Min(rectangleF.Width, image.Width);
-					rectangleF2.Height = Math.Min(rectangleF.Height, image.Height);
+					rectangleF2.Width = Math.Min(rectangleF.Width, chartImage.Width);
+					rectangleF2.Height = Math.Min(rectangleF.Height, chartImage.Height);
 					if (rectangleF2.Width < rectangleF.Width)
 					{
 						switch (backImageAlign)
@@ -1045,7 +1042,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						FillRectangle(brush, rectangleF);
 					}
 				}
-				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0f, 0f, (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Width : ((float)image.Width), (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Height : ((float)image.Height), GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0f, 0f, (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Width : ((float)chartImage.Width), (backImageMode == MapImageWrapMode.Unscaled) ? rectangleF2.Height : ((float)chartImage.Height), GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -1352,8 +1349,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			rectangleF.Height += 1f;
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
-				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, backImage);
 				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -1366,8 +1362,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				rectangleF2.Height = rectangleF.Height;
 				if (backImageMode == MapImageWrapMode.Unscaled)
 				{
-					rectangleF2.Width = image.Width;
-					rectangleF2.Height = image.Height;
+					rectangleF2.Width = chartImage.Width;
+					rectangleF2.Height = chartImage.Height;
 					if (rectangleF2.Width < rectangleF.Width)
 					{
 						switch (backImageAlign)
@@ -1402,7 +1398,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 				}
 				FillRectangle(brush, rect.X, rect.Y, rect.Width + 1f, rect.Height + 1f);
-				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF2.X), (int)Math.Round(rectangleF2.Y), (int)Math.Round(rectangleF2.Width), (int)Math.Round(rectangleF2.Height)), 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else
 			{
@@ -1498,8 +1494,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			RectangleF bounds2 = path.GetBounds();
 			if (!string.IsNullOrEmpty(backImage) && (backImageMode == MapImageWrapMode.Unscaled || backImageMode == MapImageWrapMode.Scaled))
 			{
-				Image image = common.ImageLoader.LoadImage(backImage);
-				IChartImage chartImage = ResourceFactory.WrapImage(image);
+				IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, backImage);
 				using IImageDrawOptions imageAttributes = ResourceFactory.CreateImageDrawOptions();
 				if (backImageTranspColor != Color.Empty)
 				{
@@ -1512,8 +1507,8 @@ namespace Microsoft.Reporting.Map.WebForms
 				rectangleF.Height = bounds2.Height;
 				if (backImageMode == MapImageWrapMode.Unscaled)
 				{
-					rectangleF.Width = image.Width;
-					rectangleF.Height = image.Height;
+					rectangleF.Width = chartImage.Width;
+					rectangleF.Height = chartImage.Height;
 					if (rectangleF.Width < bounds2.Width)
 					{
 						switch (backImageAlign)
@@ -1550,7 +1545,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				FillPath(brush, path);
 				GraphicsState clipState = Save();
 				SetClip(path, CombineMode.Replace);
-				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				DrawImage(chartImage, new Rectangle((int)Math.Round(rectangleF.X), (int)Math.Round(rectangleF.Y), (int)Math.Round(rectangleF.Width), (int)Math.Round(rectangleF.Height)), 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 				Restore(clipState);
 			}
 			else
@@ -1872,8 +1867,8 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal void DrawImageRel(string name, RectangleF position)
 		{
 			RectangleF absoluteRectangle = GetAbsoluteRectangle(position);
-			Image image = common.ImageLoader.LoadImage(name);
-			DrawImage(ResourceFactory.WrapImage(image), absoluteRectangle);
+			IChartImage chartImage = common.ImageLoader.LoadImageResource(ResourceFactory, name);
+			DrawImage(chartImage, absoluteRectangle);
 		}
 
 		internal static RectangleF Round(RectangleF rect)

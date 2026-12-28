@@ -1,17 +1,20 @@
 using System;
 using System.Drawing;
+using Microsoft.Reporting.Map.WebForms.Rendering.Gdi;
+using Microsoft.Reporting.Map.WebForms.Rendering.Skia;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
 	internal class BufferBitmap : IDisposable
 	{
-		private Bitmap bitmap;
-
-		private Graphics graphics;
+		private IMapRenderSurface surface;
 
 		private Size size;
 
 		private bool disposed;
+
+		private RenderingType? backend;
 
 		public Size Size
 		{
@@ -29,27 +32,31 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		public Bitmap Bitmap
+		internal IMapRenderSurface Surface
 		{
 			get
 			{
-				if (bitmap == null)
+				if (surface == null)
 				{
 					Invalidate();
 				}
-				return bitmap;
+				return surface;
 			}
 		}
 
-		public Graphics Graphics
+		internal RenderingType? Backend
 		{
 			get
 			{
-				if (graphics == null)
+				return backend;
+			}
+			set
+			{
+				if (backend != value)
 				{
+					backend = value;
 					Invalidate();
 				}
-				return graphics;
 			}
 		}
 
@@ -60,24 +67,28 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private void DisposeObjects()
 		{
-			if (graphics != null)
+			if (surface != null)
 			{
-				graphics.Dispose();
-				graphics = null;
-			}
-			if (bitmap != null)
-			{
-				bitmap.Dispose();
-				bitmap = null;
+				surface.Dispose();
+				surface = null;
 			}
 		}
 
-		public void Invalidate()
+		internal void Invalidate()
 		{
 			DisposeObjects();
-			bitmap = new Bitmap(size.Width, size.Height);
-			graphics = Graphics.FromImage(bitmap);
+			int width = Math.Max(1, size.Width);
+			int height = Math.Max(1, size.Height);
+			IMapRenderSurfaceFactory factory = backend switch
+			{
+				RenderingType.Skia => new SkiaMapRenderSurfaceFactory(),
+				RenderingType.Gdi => new GdiMapRenderSurfaceFactory(),
+				_ => MapRenderingBackendFactory.CreateRenderSurfaceFactory(),
+			};
+			surface = factory.CreateRasterSurface(width, height, 96f, 96f);
 		}
+
+		internal IChartImage CreateSnapshot() => Surface.CreateSnapshot();
 
 		public void Dispose()
 		{

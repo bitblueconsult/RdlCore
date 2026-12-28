@@ -461,9 +461,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				if (ImageSize.IsEmpty && !string.IsNullOrEmpty(Image))
 				{
-					Image image = GetLegend().Common.ImageLoader.LoadImage(Image);
-					result.Width = image.Width;
-					result.Height = image.Height;
+					IChartImage chartImage = GetLegend().Common.ImageLoader.LoadImageResource(g.ResourceFactory, Image);
+					result.Width = chartImage.Width;
+					result.Height = chartImage.Height;
 				}
 				else
 				{
@@ -711,9 +711,9 @@ namespace Microsoft.Reporting.Map.WebForms
 				return;
 			}
 			Rectangle empty = Rectangle.Empty;
-			Image image = GetLegend().Common.ImageLoader.LoadImage(Image);
-			empty.Width = image.Size.Width;
-			empty.Height = image.Size.Height;
+			IChartImage chartImage = GetLegend().Common.ImageLoader.LoadImageResource(chartGraph.ResourceFactory, Image);
+			empty.Width = chartImage.Width;
+			empty.Height = chartImage.Height;
 			Rectangle rectangle = cellPosition;
 			rectangle.Width = empty.Width;
 			rectangle.Height = empty.Height;
@@ -767,7 +767,6 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				empty.Y = cellPosition.Y;
 			}
-			IChartImage chartImage = chartGraph.ResourceFactory.WrapImage(image);
 			using IImageDrawOptions imageAttributes = chartGraph.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTranspColor != Color.Empty)
 			{
@@ -779,7 +778,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			chartGraph.SmoothingMode = SmoothingMode.AntiAlias;
 			chartGraph.CompositingQuality = CompositingQuality.HighQuality;
 			chartGraph.InterpolationMode = InterpolationMode.HighQualityBicubic;
-			chartGraph.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+			chartGraph.DrawImage(chartImage, empty, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			chartGraph.SmoothingMode = smoothingMode;
 			chartGraph.CompositingQuality = compositingQuality;
 			chartGraph.InterpolationMode = interpolationMode;
@@ -832,9 +831,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			if (!string.IsNullOrEmpty(legendItem.Image))
 			{
 				Rectangle empty = Rectangle.Empty;
-				Image image = GetLegend().Common.ImageLoader.LoadImage(legendItem.Image);
-				empty.Width = image.Size.Width;
-				empty.Height = image.Size.Height;
+				IChartImage chartImage = GetLegend().Common.ImageLoader.LoadImageResource(g.ResourceFactory, legendItem.Image);
+				empty.Width = chartImage.Width;
+				empty.Height = chartImage.Height;
 				float num3 = 1f;
 				if (empty.Height > r.Height)
 				{
@@ -848,13 +847,12 @@ namespace Microsoft.Reporting.Map.WebForms
 				empty.Width = (int)((float)empty.Width / num3);
 				empty.X = (int)((float)r.X + (float)r.Width / 2f - (float)empty.Width / 2f);
 				empty.Y = (int)((float)r.Y + (float)r.Height / 2f - (float)empty.Height / 2f);
-				IChartImage chartImage = g.ResourceFactory.WrapImage(image);
 				using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 				if (legendItem.ImageTranspColor != Color.Empty)
 				{
 					imageAttributes.SetTransparentColor(legendItem.ImageTranspColor);
 				}
-				g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, empty, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			else if (legendItem.ItemStyle == LegendItemStyle.Shape)
 			{
@@ -932,9 +930,9 @@ namespace Microsoft.Reporting.Map.WebForms
 					Rectangle empty2 = Rectangle.Empty;
 					if (!string.IsNullOrEmpty(legendItem.markerImage))
 					{
-						Image image2 = GetLegend().Common.ImageLoader.LoadImage(legendItem.markerImage);
-						empty2.Width = image2.Size.Width;
-						empty2.Height = image2.Size.Height;
+						IChartImage image2 = GetLegend().Common.ImageLoader.LoadImageResource(g.ResourceFactory, legendItem.markerImage);
+					empty2.Width = image2.Width;
+					empty2.Height = image2.Height;
 						float num8 = 1f;
 						if (empty2.Height > r.Height)
 						{

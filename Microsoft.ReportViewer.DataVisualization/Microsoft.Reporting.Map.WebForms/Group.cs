@@ -1061,6 +1061,10 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal IGraphicsPath GetPath(MapGraphics g, bool outlineOnly)
 		{
+			if (outlineOnly && (g.Graphics == null || !OperatingSystem.IsWindows()))
+			{
+				outlineOnly = false;
+			}
 			if (Shapes.Count == 0)
 			{
 				return null;

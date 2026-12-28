@@ -91,17 +91,14 @@ namespace Microsoft.Reporting.Map.WebForms
 			IGraphicsPath graphicsPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius);
 			graph.DrawPathAbs(graphicsPath, backColor, backHatchStyle, backImage, backImageMode, backImageTranspColor, backImageAlign, backGradientType, backSecondaryColor, borderColor, borderWidth, borderStyle, PenAlignment.Inset);
 			graphicsPath?.Dispose();
-			using (GraphicsPath outerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + val - val * 0.25f, rectangleF2.Height + val - val * 0.25f), cornerRadius)))
-			using (Region region = new Region(outerPath))
+			using (IGraphicsPath outerPath = graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + val - val * 0.25f, rectangleF2.Height + val - val * 0.25f), cornerRadius))
+			using (IGraphicsPath innerPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius))
 			{
-				using (GraphicsPath innerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
-				{
-					region.Complement(innerPath);
-				}
-				Region clip = graph.Clip;
-				graph.Clip = region;
+				GraphicsState clipState = graph.Save();
+				graph.SetClip(outerPath, CombineMode.Intersect);
+				graph.SetClip(innerPath, CombineMode.Exclude);
 				graph.DrawRoundedRectShadowAbs(rectangleF2, cornerRadius, val, Color.Transparent, Color.FromArgb(128, Color.Gray), 0.5f);
-				graph.Clip = clip;
+				graph.Restore(clipState);
 			}
 		}
 

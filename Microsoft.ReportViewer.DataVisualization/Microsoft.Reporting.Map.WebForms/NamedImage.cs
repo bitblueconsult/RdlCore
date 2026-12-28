@@ -1,5 +1,7 @@
+using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -9,6 +11,8 @@ namespace Microsoft.Reporting.Map.WebForms
 	internal class NamedImage : NamedElement
 	{
 		private Image image;
+
+		private byte[] imageData;
 
 		[SRDescription("DescriptionAttributeNamedImage_Image")]
 		public Image Image
@@ -23,6 +27,18 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		internal byte[] ImageData
+		{
+			get
+			{
+				return imageData;
+			}
+			set
+			{
+				imageData = value;
+			}
+		}
+
 		public NamedImage()
 		{
 		}
@@ -31,6 +47,28 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			Name = name;
 			this.image = image;
+		}
+
+		internal NamedImage(string name, byte[] imageData)
+		{
+			Name = name;
+			this.imageData = imageData;
+		}
+
+		internal byte[] GetImageData()
+		{
+			if (imageData != null)
+			{
+				return imageData;
+			}
+			if (image != null && OperatingSystem.IsWindows())
+			{
+				using MemoryStream stream = new MemoryStream();
+				image.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+				imageData = stream.ToArray();
+				return imageData;
+			}
+			return null;
 		}
 
 		public override string ToString()

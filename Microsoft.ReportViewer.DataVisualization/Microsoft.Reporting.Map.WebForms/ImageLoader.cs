@@ -1,12 +1,13 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.Design;
 using System.Drawing;
-using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Net.Http;
+using Microsoft.Reporting.Map.WebForms.Rendering;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -15,6 +16,8 @@ namespace Microsoft.Reporting.Map.WebForms
 		private static readonly HttpClient httpClient = new HttpClient();
 
 		private Hashtable imageData;
+
+		private readonly Dictionary<string, IChartImage> imageResources = new Dictionary<string, IChartImage>(StringComparer.OrdinalIgnoreCase);
 
 		private IServiceContainer serviceContainer;
 
@@ -43,16 +46,47 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public void Dispose()
 		{
-			if (imageData == null)
+			foreach (IChartImage image in imageResources.Values)
 			{
-				return;
+				image?.Dispose();
 			}
-			foreach (DictionaryEntry imageDatum in imageData)
-			{
-				((Image)imageDatum.Value).Dispose();
-			}
+			imageResources.Clear();
 			imageData = null;
 			GC.SuppressFinalize(this);
+		}
+
+		public IChartImage LoadImageResource(IMapDrawingResourceFactory factory, string imageURL, bool saveImage = true)
+		{
+			if (factory == null)
+			{
+				throw new ArgumentNullException(nameof(factory));
+			}
+			string key = factory.GetType().Name + "|" + imageURL;
+			if (saveImage)
+			{
+				lock (imageResources)
+				{
+					if (imageResources.TryGetValue(key, out IChartImage cached))
+					{
+						return cached;
+					}
+				}
+			}
+			byte[] data = LoadImageData(imageURL, saveImage);
+			IChartImage image = factory.CreateImage(data);
+			if (saveImage)
+			{
+				lock (imageResources)
+				{
+					if (imageResources.TryGetValue(key, out IChartImage existing))
+					{
+						image.Dispose();
+						return existing;
+					}
+					imageResources.Add(key, image);
+				}
+			}
+			return image;
 		}
 
 		public Image LoadImage(string imageURL)
@@ -62,7 +96,12 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public Image LoadImage(string imageURL, bool saveImage)
 		{
-			Image image = null;
+			byte[] data = LoadImageData(imageURL, saveImage);
+			return Image.FromStream(new MemoryStream(data, writable: false));
+		}
+
+		private byte[] LoadImageData(string imageURL, bool saveImage)
+		{
 			if (serviceContainer != null)
 			{
 				MapCore mapCore = (MapCore)serviceContainer.GetService(typeof(MapCore));
@@ -72,7 +111,11 @@ namespace Microsoft.Reporting.Map.WebForms
 					{
 						if (namedImage.Name == imageURL)
 						{
-							return namedImage.Image;
+							byte[] namedData = namedImage.GetImageData();
+							if (namedData != null)
+							{
+								return namedData;
+							}
 						}
 					}
 				}
@@ -83,89 +126,90 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (imageData.Contains(imageURL))
 			{
-				image = (Image)imageData[imageURL];
+				return (byte[])imageData[imageURL];
 			}
-			if (image == null)
+			byte[] data = null;
+			Uri uri = null;
+			try
 			{
-				Uri uri = null;
+				uri = new Uri(imageURL);
+			}
+			catch (Exception)
+			{
+			}
+			if (uri == null)
+			{
+				MapControl mapControl = (MapControl)serviceContainer?.GetService(typeof(MapControl));
+				if (mapControl != null)
+				{
+					if (imageURL.StartsWith("~", StringComparison.Ordinal) && !string.IsNullOrEmpty(mapControl.applicationDocumentURL))
+					{
+						try
+						{
+							uri = new Uri(mapControl.applicationDocumentURL + imageURL.Substring(1));
+						}
+						catch (Exception)
+						{
+						}
+					}
+					else
+					{
+						string text = mapControl.webFormDocumentURL;
+						int num = text.LastIndexOf('/');
+						if (num != -1)
+						{
+							text = text.Substring(0, num + 1);
+						}
+						try
+						{
+							uri = new Uri(new Uri(text), imageURL);
+						}
+						catch (Exception)
+						{
+						}
+					}
+				}
+			}
+			if (uri != null)
+			{
 				try
 				{
-					uri = new Uri(imageURL);
+					using HttpResponseMessage response = httpClient.Send(new HttpRequestMessage(HttpMethod.Get, uri));
+					response.EnsureSuccessStatusCode();
+					using Stream responseStream = response.Content.ReadAsStream();
+					using MemoryStream memoryStream = new MemoryStream();
+					responseStream.CopyTo(memoryStream);
+					data = memoryStream.ToArray();
 				}
 				catch (Exception)
 				{
-				}
-				if (uri == null)
-				{
-					MapControl mapControl = (MapControl)serviceContainer.GetService(typeof(MapControl));
-					if (mapControl != null)
-					{
-						if (imageURL.StartsWith("~", StringComparison.Ordinal) && !string.IsNullOrEmpty(mapControl.applicationDocumentURL))
-						{
-							try
-							{
-								uri = new Uri(mapControl.applicationDocumentURL + imageURL.Substring(1));
-							}
-							catch (Exception)
-							{
-							}
-						}
-						else
-						{
-							string text = mapControl.webFormDocumentURL;
-							int num = text.LastIndexOf('/');
-							if (num != -1)
-							{
-								text = text.Substring(0, num + 1);
-							}
-							try
-							{
-								uri = new Uri(new Uri(text), imageURL);
-							}
-							catch (Exception)
-							{
-							}
-						}
-					}
-				}
-				if (uri != null)
-				{
-					try
-					{
-						using HttpResponseMessage response = httpClient.Send(new HttpRequestMessage(HttpMethod.Get, uri));
-						MemoryStream memoryStream = new MemoryStream();
-						using (Stream responseStream = response.Content.ReadAsStream())
-						{
-							responseStream.CopyTo(memoryStream);
-						}
-						memoryStream.Position = 0;
-						image = Image.FromStream(memoryStream);
-					}
-					catch (Exception)
-					{
-					}
+					data = null;
 				}
 			}
-			if (image == null)
+			if (data == null)
 			{
-				image = LoadFromFile(imageURL);
+				data = LoadFromFile(imageURL);
 			}
-			if (image == null)
+			if (data == null)
 			{
 				throw new ArgumentException(SR.ExceptionCannotLoadImageFromLocation(imageURL));
 			}
 			if (saveImage)
 			{
-				imageData[imageURL] = image;
+				imageData[imageURL] = data;
 			}
-			return image;
+			return data;
 		}
 
-		private Image LoadFromFile(string fileName)
+		private byte[] LoadFromFile(string fileName)
 		{
 			try
 			{
-				return Image.FromFile(fileName);
+				if (File.Exists(fileName))
+				{
+					return File.ReadAllBytes(fileName);
+				}
+				return null;
 			}
 			catch (Exception)
 			{

@@ -1,9 +1,10 @@
 using Microsoft.Reporting.Map.WebForms;
+using Microsoft.Reporting.Map.WebForms.Rendering;
+using Microsoft.Reporting.Rendering;
 using Microsoft.ReportingServices.Common;
 using Microsoft.ReportingServices.ReportProcessing;
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 
@@ -80,29 +81,33 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 			return value;
 		}
 
-		private System.Drawing.Image[,] LoadTilesHandler(Layer layer, string[,] tileUrls)
+		private TileLoadResult LoadTilesHandler(Layer layer, string[,] tileUrls, IMapDrawingResourceFactory factory)
 		{
-			System.Drawing.Image[,] array = null;
-			int num = tileUrls.GetUpperBound(0) + 1;
-			int num2 = tileUrls.GetUpperBound(1) + 1;
-			MapTileLayer layer2 = GetLayer(layer.Name);
+			TileLoadResult result = new TileLoadResult
+			{
+				Images = new IChartImage[tileUrls.GetUpperBound(0) + 1, tileUrls.GetUpperBound(1) + 1],
+				Errors = new string[tileUrls.GetUpperBound(0) + 1, tileUrls.GetUpperBound(1) + 1]
+			};
+			MapTileLayer tileLayer = GetLayer(layer.Name);
 			try
 			{
-				for (int i = 0; i < num; i++)
+				for (int i = 0; i < result.Images.GetLength(0); i++)
 				{
-					for (int j = 0; j < num2; j++)
+					for (int j = 0; j < result.Images.GetLength(1); j++)
 					{
-						System.Drawing.Image image = (!Embedded(layer2)) ? GetSnapshotTile(layer2, tileUrls[i, j]) : GetEmbeddedTile(layer2, tileUrls[i, j]);
-						if (image == null)
+						byte[] data = !Embedded(tileLayer) ? GetSnapshotTileData(tileLayer, tileUrls[i, j]) : GetEmbeddedTileData(tileLayer, tileUrls[i, j]);
+						if (data == null)
 						{
-							DisposeTiles(array, num, num2);
 							return null;
 						}
-						if (array == null)
+						try
 						{
-							array = new System.Drawing.Image[num, num2];
+							result.Images[i, j] = factory.CreateImage(data);
 						}
-						array[i, j] = image;
+						catch (Exception)
+						{
+							return null;
+						}
 					}
 				}
 			}
@@ -112,79 +117,40 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 				{
 					throw;
 				}
-				DisposeTiles(array, num, num2);
 				return null;
 			}
-			m_success = (array != null);
-			return array;
+			m_success = result.Images != null;
+			return result;
 		}
 
-		private void DisposeTiles(System.Drawing.Image[,] tiles, int row, int col)
+		private byte[] GetSnapshotTileData(MapTileLayer mapTileLayer, string url)
 		{
-			if (tiles == null)
-			{
-				return;
-			}
-			for (int i = 0; i < row; i++)
-			{
-				for (int j = 0; j < col; j++)
-				{
-					if (tiles[i, j] != null)
-					{
-						tiles[i, j].Dispose();
-					}
-				}
-			}
-		}
-
-		private System.Drawing.Image GetSnapshotTile(MapTileLayer mapTileLayer, string url)
-		{
-			string mimeType;
-			Stream tileData = mapTileLayer.Instance.GetTileData(url, out mimeType);
+			Stream tileData = mapTileLayer.Instance.GetTileData(url, out string _);
 			if (tileData == null)
 			{
 				return null;
 			}
-			try
-			{
-				return System.Drawing.Image.FromStream(tileData);
-			}
-			catch (DllNotFoundException) when (!System.OperatingSystem.IsWindows())
-			{
-				// On non-Windows platforms (e.g., Linux), System.Drawing.Image.FromStream fails due to GDI+ unavailability.
-				// Return null to allow report rendering to continue without the tile.
-				return null;
-			}
+			using MemoryStream memory = new MemoryStream();
+			tileData.CopyTo(memory);
+			return memory.ToArray();
 		}
 
-		private System.Drawing.Image GetEmbeddedTile(MapTileLayer mapTileLayer, string url)
+		private byte[] GetEmbeddedTileData(MapTileLayer mapTileLayer, string url)
 		{
 			foreach (MapTile mapTile in mapTileLayer.MapTiles)
 			{
 				if (mapTile.Name == url)
 				{
-					using (MemoryStream stream = new MemoryStream(Convert.FromBase64String(mapTile.TileData)))
-					{
-						try
-						{
-							return System.Drawing.Image.FromStream(stream);
-						}
-						catch (DllNotFoundException) when (!System.OperatingSystem.IsWindows())
-						{
-							// On non-Windows platforms (e.g., Linux), System.Drawing.Image.FromStream fails due to GDI+ unavailability.
-							// Return null to allow report rendering to continue without the tile.
-							return null;
-						}
-					}
+					return Convert.FromBase64String(mapTile.TileData);
 				}
 			}
 			return null;
 		}
 
-		private void SaveTilesHandler(Layer layer, string[,] tileUrls, System.Drawing.Image[,] tileImages)
+		private void SaveTilesHandler(Layer layer, string[,] tileUrls, TileLoadResult result)
 		{
 			MapTileLayer layer2 = GetLayer(layer.Name);
-			if (Embedded(layer2) || m_success)
+			if (Embedded(layer2) || m_success || result == null)
 			{
 				return;
 			}
@@ -195,14 +161,24 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 				for (int j = 0; j < num2; j++)
 				{
 					string url = tileUrls[i, j];
-					System.Drawing.Image image = tileImages[i, j];
-					using (MemoryStream memoryStream = new MemoryStream())
+					byte[] data = null;
+					IChartImage image = result.Images[i, j];
+					if (image is Microsoft.Reporting.Map.WebForms.Rendering.Skia.SkiaChartImage skiaImage)
 					{
-						image.Save(memoryStream, ImageFormat.Png);
-						if (layer2.Instance.GetTileData(url, out string _) == null)
-						{
-							layer2.Instance.SetTileData(url, memoryStream.ToArray(), null);
-						}
+						using SkiaSharp.SKImage snapshot = SkiaSharp.SKImage.FromBitmap(skiaImage.NativeBitmap);
+						using SkiaSharp.SKData encoded = snapshot.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+						data = encoded.ToArray();
+					}
+					else if (image != null && OperatingSystem.IsWindows())
+					{
+						System.Drawing.Image gdiImage = ((Microsoft.Reporting.Map.WebForms.Rendering.Gdi.GdiChartImage)image).NativeImage;
+						using MemoryStream png = new MemoryStream();
+						gdiImage.Save(png, ImageFormat.Png);
+						data = png.ToArray();
+					}
+					if (data != null && layer2.Instance.GetTileData(url, out string _) == null)
+					{
+						layer2.Instance.SetTileData(url, data, null);
 					}
 				}
 			}

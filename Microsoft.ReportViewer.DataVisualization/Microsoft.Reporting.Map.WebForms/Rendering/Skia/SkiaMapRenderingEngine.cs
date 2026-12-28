@@ -209,8 +209,23 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Skia
 			}
 			try
 			{
-				SKRect srcRect = new SKRect(srcX, srcY, srcX + srcWidth, srcY + srcHeight);
-				Canvas.DrawBitmap(bitmap, srcRect, SkiaConvert.ToSKRect(destRect), paint);
+				float left = Math.Max(0f, srcX);
+				float top = Math.Max(0f, srcY);
+				float right = Math.Min(bitmap.Width, srcX + srcWidth);
+				float bottom = Math.Min(bitmap.Height, srcY + srcHeight);
+				if (right <= left || bottom <= top)
+				{
+					return;
+				}
+				SKRect srcRect = new SKRect(left, top, right, bottom);
+				SKRect dest = SkiaConvert.ToSKRect(destRect);
+				if (srcWidth > 0f && srcHeight > 0f && (left != srcX || top != srcY || right != srcX + srcWidth || bottom != srcY + srcHeight))
+				{
+					float scaleX = destRect.Width / srcWidth;
+					float scaleY = destRect.Height / srcHeight;
+					dest = new SKRect(destRect.X + (left - srcX) * scaleX, destRect.Y + (top - srcY) * scaleY, destRect.X + (right - srcX) * scaleX, destRect.Y + (bottom - srcY) * scaleY);
+				}
+				Canvas.DrawBitmap(bitmap, srcRect, dest, paint);
 			}
 			finally
 			{

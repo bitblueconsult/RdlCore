@@ -188,7 +188,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				g.DrawPathAbs(graphicsPath, BackColor, MapHatchStyle.None, string.Empty, MapImageWrapMode.Unscaled, Color.Black, MapImageAlign.Center, GradientType.None, Color.White, BorderColor, 1, MapDashStyle.Solid, PenAlignment.Center);
 				if (Common != null)
 				{
-					Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
+					Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
 				}
 			}
 			using (IGraphicsPath path = GetButtonFacePath(g))

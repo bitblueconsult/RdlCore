@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using Microsoft.Reporting.Map.WebForms;
 using Microsoft.Reporting.Map.WebForms.Rendering;
@@ -37,7 +38,9 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Skia
 			graphics.BindSkiaSurface(NativeSurface.Canvas, DpiX);
 		}
 
-		public void Encode(Stream stream, MapImageFormat format)
+		public void Encode(Stream stream, MapImageFormat format) => Encode(stream, format, -1);
+
+		public void Encode(Stream stream, MapImageFormat format, int compression)
 		{
 			SKEncodedImageFormat skiaFormat = format switch
 			{
@@ -45,14 +48,42 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Skia
 				MapImageFormat.Png => SKEncodedImageFormat.Png,
 				_ => throw new PlatformNotSupportedException($"Map image format {format} is not supported by the Skia renderer."),
 			};
+			int quality = compression >= 0 && compression <= 100 ? 100 - compression : 100;
 			using SKImage image = NativeSurface.Snapshot();
-			using SKData data = image.Encode(skiaFormat, 100);
+			using SKData data = image.Encode(skiaFormat, quality);
 			if (data == null || data.Size == 0)
 			{
 				throw new InvalidOperationException($"Skia failed to encode the map surface as {format}.");
 			}
 			byte[] bytes = data.ToArray();
 			stream.Write(bytes, 0, bytes.Length);
+		}
+
+		public Microsoft.Reporting.Rendering.IChartImage CreateSnapshot()
+		{
+			using SKImage image = NativeSurface.Snapshot();
+			SKBitmap bitmap = SKBitmap.FromImage(image);
+			return new SkiaChartImage(bitmap);
+		}
+
+		public void MakeTransparent(Color color)
+		{
+			SKColor key = SkiaConvert.ToSKColor(color);
+			using SKImage image = NativeSurface.Snapshot();
+			using SKBitmap bitmap = SKBitmap.FromImage(image);
+			for (int y = 0; y < bitmap.Height; y++)
+			{
+				for (int x = 0; x < bitmap.Width; x++)
+				{
+					SKColor pixel = bitmap.GetPixel(x, y);
+					if (pixel.Red == key.Red && pixel.Green == key.Green && pixel.Blue == key.Blue)
+					{
+						bitmap.SetPixel(x, y, SKColors.Transparent);
+					}
+				}
+			}
+			NativeSurface.Canvas.Clear(SKColors.Transparent);
+			NativeSurface.Canvas.DrawBitmap(bitmap, 0, 0);
 		}
 
 		public void Dispose() => NativeSurface.Dispose();

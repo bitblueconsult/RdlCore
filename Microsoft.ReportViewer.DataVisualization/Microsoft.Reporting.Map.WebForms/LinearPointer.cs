@@ -598,7 +598,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			if (markerStyleAttrib.path != null)
 			{
-				Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(markerStyleAttrib.path));
+				Common.MapCore.HotRegionList.SetHotRegion(g, this, markerStyleAttrib.path);
 			}
 			g.EndHotRegion();
 		}
@@ -609,27 +609,26 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			Image image = Common.ImageLoader.LoadImage(Image);
-			if (image.Width == 0 || image.Height == 0)
+			IChartImage chartImage = Common.ImageLoader.LoadImageResource(g.ResourceFactory, Image);
+			if (chartImage.Width == 0 || chartImage.Height == 0)
 			{
 				return;
 			}
 			Point point = new Point(ImageOrigin.X, ImageOrigin.Y);
 			if (point.X == 0 && point.Y == 0)
 			{
-				point.X = image.Width / 2;
-				point.Y = image.Height / 2;
+				point.X = chartImage.Width / 2;
+				point.Y = chartImage.Height / 2;
 			}
 			float absoluteDimension = g.GetAbsoluteDimension(Width);
 			float absoluteDimension2 = g.GetAbsoluteDimension(MarkerLength);
-			float num = absoluteDimension / (float)image.Width;
-			float num2 = absoluteDimension2 / (float)image.Height;
+			float num = absoluteDimension / (float)chartImage.Width;
+			float num2 = absoluteDimension2 / (float)chartImage.Height;
 			float num3 = CalculateMarkerDistance();
 			float positionFromValue = GetScale().GetPositionFromValue(Position);
 			PointF pointF = Point.Empty;
 			pointF = ((GetGauge().GetOrientation() != 0) ? g.GetAbsolutePoint(new PointF(num3, positionFromValue)) : g.GetAbsolutePoint(new PointF(positionFromValue, num3)));
-			Rectangle rectangle = new Rectangle((int)(pointF.X - (float)point.X * num) + 1, (int)(pointF.Y - (float)point.Y * num2) + 1, (int)((float)image.Width * num) + 1, (int)((float)image.Height * num2) + 1);
-			IChartImage chartImage = g.ResourceFactory.WrapImage(image);
+			Rectangle rectangle = new Rectangle((int)(pointF.X - (float)point.X * num) + 1, (int)(pointF.Y - (float)point.Y * num2) + 1, (int)((float)chartImage.Width * num) + 1, (int)((float)chartImage.Height * num2) + 1);
 			using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTransColor != Color.Empty)
 			{
@@ -639,13 +638,13 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				imageAttributes.SetChannelScale(0f, 0f, 0f, Common.MapCore.ShadowIntensity / 100f);
 			}
-			g.DrawImage(chartImage, rectangle, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+			g.DrawImage(chartImage, rectangle, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			if (!drawShadow)
 			{
 				using (IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath())
 				{
 					graphicsPath.AddRectangle(rectangle);
-					Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
+					Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
 				}
 			}
 		}

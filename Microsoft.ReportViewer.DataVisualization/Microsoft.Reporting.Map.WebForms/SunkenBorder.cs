@@ -162,44 +162,38 @@ namespace Microsoft.Reporting.Map.WebForms
 				rectangleF2 = rectangleF;
 				rectangleF2.Width -= val * 0.3f;
 				rectangleF2.Height -= val * 0.3f;
-				using (GraphicsPath outerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + 0.5f * val, rectangleF2.Height + 0.5f * val), cornerRadius)))
-				using (Region region = new Region(outerPath))
+				using (IGraphicsPath outerPath = graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X - val, rectangleF2.Y - val, rectangleF2.Width + 0.5f * val, rectangleF2.Height + 0.5f * val), cornerRadius))
+				using (IGraphicsPath innerPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius))
 				{
-					using (GraphicsPath innerPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
-					{
-						region.Complement(innerPath);
-					}
-					Region clip = graph.Clip;
-					graph.Clip = region;
+					GraphicsState clipState = graph.Save();
+					graph.SetClip(outerPath, CombineMode.Intersect);
+					graph.SetClip(innerPath, CombineMode.Exclude);
 					rectangleF2.X -= 0.5f * val;
 					rectangleF2.Width += 0.5f * val;
 					rectangleF2.Y -= 0.5f * val;
 					rectangleF2.Height += 0.5f * val;
 					graph.DrawRoundedRectShadowAbs(rectangleF2, cornerRadius, val, Color.Transparent, Color.FromArgb(175, sunken ? Color.White : color), 1f);
-					graph.Clip = clip;
+					graph.Restore(clipState);
 				}
 			}
 			rectangleF2 = rectangleF;
 			rectangleF2.Width -= val * 0.3f;
 			rectangleF2.Height -= val * 0.3f;
-			using (GraphicsPath outerPath2 = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X + val * 0.5f, rectangleF2.Y + val * 0.5f, rectangleF2.Width - 0.2f * val, rectangleF2.Height - 0.2f * val), cornerRadius)))
-			using (Region region2 = new Region(outerPath2))
+			using (IGraphicsPath outerPath2 = graph.CreateRoundedRectPath(new RectangleF(rectangleF2.X + val * 0.5f, rectangleF2.Y + val * 0.5f, rectangleF2.Width - 0.2f * val, rectangleF2.Height - 0.2f * val), cornerRadius))
 			{
 				RectangleF rect2 = rectangleF2;
 				rect2.Width += val;
 				rect2.Height += val;
-				using (GraphicsPath complementPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rect2, cornerRadius)))
+				using (IGraphicsPath complementPath = graph.CreateRoundedRectPath(rect2, cornerRadius))
+				using (IGraphicsPath intersectPath = graph.CreateRoundedRectPath(rectangleF2, cornerRadius))
 				{
-					region2.Complement(complementPath);
+					GraphicsState clipState2 = graph.Save();
+					graph.SetClip(outerPath2, CombineMode.Intersect);
+					graph.SetClip(complementPath, CombineMode.Exclude);
+					graph.SetClip(intersectPath, CombineMode.Intersect);
+					graph.DrawRoundedRectShadowAbs(rect2, cornerRadius, val, Color.Transparent, Color.FromArgb(175, sunken ? color : Color.White), 1f);
+					graph.Restore(clipState2);
 				}
-				using (GraphicsPath intersectPath = graph.ResourceFactory.UnwrapPath(graph.CreateRoundedRectPath(rectangleF2, cornerRadius)))
-				{
-					region2.Intersect(intersectPath);
-				}
-				Region clip2 = graph.Clip;
-				graph.Clip = region2;
-				graph.DrawRoundedRectShadowAbs(rect2, cornerRadius, val, Color.Transparent, Color.FromArgb(175, sunken ? color : Color.White), 1f);
-				graph.Clip = clip2;
 			}
 		}
 

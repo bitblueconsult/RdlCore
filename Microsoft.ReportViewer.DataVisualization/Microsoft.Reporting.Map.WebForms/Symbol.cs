@@ -1688,16 +1688,16 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					if (ImageInt != string.Empty)
 					{
-						Image image = Common.ImageLoader.LoadImage(ImageInt);
-						RectangleF rectangleF = new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y, 0f, 0f);
-						if (ImageResizeModeInt == ResizeMode.AutoFit)
-						{
-							rectangleF.Inflate(WidthInt / 2f, HeightInt / 2f);
-						}
-						else
-						{
-							rectangleF.Inflate((float)image.Width / 2f, (float)image.Height / 2f);
-						}
+						IChartImage image = Common.ImageLoader.LoadImageResource(g.ResourceFactory, ImageInt);
+					RectangleF rectangleF = new RectangleF(centerPointInContentPixels.X, centerPointInContentPixels.Y, 0f, 0f);
+					if (ImageResizeModeInt == ResizeMode.AutoFit)
+					{
+						rectangleF.Inflate(WidthInt / 2f, HeightInt / 2f);
+					}
+					else
+					{
+						rectangleF.Inflate((float)image.Width / 2f, (float)image.Height / 2f);
+					}
 						IGraphicsPath graphicsPath = g.ResourceFactory.CreatePath();
 						graphicsPath.AddRectangle(rectangleF);
 						array[i] = graphicsPath;
@@ -1892,13 +1892,12 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return null;
 			}
-			Image image = Common.ImageLoader.LoadImage(imageName);
-			if (image.Width == 0 || image.Height == 0)
+			IChartImage chartImage = Common.ImageLoader.LoadImageResource(g.ResourceFactory, imageName);
+			if (chartImage.Width == 0 || chartImage.Height == 0)
 			{
 				return null;
 			}
-			IChartImage chartImage = g.ResourceFactory.WrapImage(image);
-			using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
+						using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTransColorInt != Color.Empty)
 			{
 				imageAttributes.SetTransparentColor(ImageTransColorInt);
@@ -1933,7 +1932,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 					else
 					{
-						empty = new Rectangle(0, 0, image.Width, image.Height);
+						empty = new Rectangle(0, 0, chartImage.Width, chartImage.Height);
 						empty.X = (int)Math.Round(centerPointInContentPixels.X - (float)empty.Size.Width / 2f);
 						empty.Y = (int)Math.Round(centerPointInContentPixels.Y - (float)empty.Size.Height / 2f);
 					}
@@ -1942,7 +1941,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						empty.X += ShadowOffsetInt;
 						empty.Y += ShadowOffsetInt;
 					}
-					g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+					g.DrawImage(chartImage, empty, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 					array[i] = new RectangleF(empty.X, empty.Y, empty.Width, empty.Height);
 				}
 				else
@@ -2071,12 +2070,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						}
 					}
 				}
-				GraphicsPath[] nativePaths = new GraphicsPath[paths.Length];
-				for (int k = 0; k < paths.Length; k++)
-				{
-					nativePaths[k] = (paths[k] != null) ? g.ResourceFactory.UnwrapPath(paths[k]) : null;
-				}
-				hotRegions.SetHotRegion(g, this, nativePaths);
+				hotRegions.SetHotRegion(g, this, paths);
 			}
 			finally
 			{

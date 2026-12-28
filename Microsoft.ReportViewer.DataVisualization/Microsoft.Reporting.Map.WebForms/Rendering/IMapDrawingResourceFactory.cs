@@ -37,6 +37,9 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering
 
 		IChartImage WrapImage(Image image);
 
+		/// <summary>Decode image bytes into a portable IChartImage for the active backend.</summary>
+		IChartImage CreateImage(byte[] data);
+
 		IChartFont CreateFont(string familyName, float sizeInPoints);
 
 		IChartFont CreateFont(string familyName, float size, FontStyle style);

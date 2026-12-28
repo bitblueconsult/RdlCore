@@ -1,6 +1,6 @@
-using System.Drawing;
+using Microsoft.Reporting.Map.WebForms.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
-	internal delegate Image[,] LoadTilesHandler(Layer layer, string[,] tileUrls);
+	internal delegate TileLoadResult LoadTilesHandler(Layer layer, string[,] tileUrls, IMapDrawingResourceFactory factory);
 }

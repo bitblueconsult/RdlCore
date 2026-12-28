@@ -791,7 +791,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			using (IGraphicsPath graphicsPath = GetBarPath(gap.Inside, gap.Outside))
 			{
-				Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
+				Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
 			}
 		}
 
@@ -1238,14 +1238,12 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal void DrawTickMarkImage(MapGraphics g, CustomTickMark tickMark, Matrix3x2 matrix, PointF centerPoint, bool drawShadow)
 		{
 			float absoluteDimension = g.GetAbsoluteDimension(tickMark.Length);
-			Image image = null;
-			image = Common.ImageLoader.LoadImage(tickMark.Image);
-			if (image.Width != 0 && image.Height != 0)
+			IChartImage chartImage = Common.ImageLoader.LoadImageResource(g.ResourceFactory, tickMark.Image);
+			if (chartImage.Width != 0 && chartImage.Height != 0)
 			{
-				float num = image.Height;
+				float num = chartImage.Height;
 				float num2 = absoluteDimension / num;
-				Rectangle destRect = new Rectangle(0, 0, (int)((float)image.Width * num2), (int)((float)image.Height * num2));
-				IChartImage chartImage = g.ResourceFactory.WrapImage(image);
+				Rectangle destRect = new Rectangle(0, 0, (int)((float)chartImage.Width * num2), (int)((float)chartImage.Height * num2));
 				using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 				if (tickMark.ImageTransColor != Color.Empty)
 				{
@@ -1261,7 +1259,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				destRect.X = (int)(centerPoint.X - (float)(destRect.Width / 2));
 				destRect.Y = (int)(centerPoint.Y - (float)(destRect.Height / 2));
 				g.Transform3x2 = matrix2;
-				g.DrawImage(chartImage, destRect, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, destRect, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 				g.Transform3x2 = transform;
 			}
 		}

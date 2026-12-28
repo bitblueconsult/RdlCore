@@ -84,6 +84,16 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Skia
 
 		public IImageDrawOptions CreateImageDrawOptions() => new SkiaImageDrawOptions();
 
+		public IChartImage CreateImage(byte[] data)
+		{
+			SKBitmap bitmap = SKBitmap.Decode(data);
+			if (bitmap == null)
+			{
+				throw new InvalidDataException("Skia failed to decode map image data.");
+			}
+			return new SkiaChartImage(bitmap);
+		}
+
 		public IChartImage WrapImage(Image image)
 		{
 			if (!OperatingSystem.IsWindows())

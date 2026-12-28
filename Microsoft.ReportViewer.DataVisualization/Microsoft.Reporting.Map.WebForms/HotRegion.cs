@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Numerics;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -8,17 +10,13 @@ namespace Microsoft.Reporting.Map.WebForms
 	{
 		private GraphicsPath[] paths;
 
+		private IGraphicsPath[] resourcePaths;
+
 		private RectangleF boundingRectangle = RectangleF.Empty;
 
 		private object selectedObject;
 
 		private PointF circularPinPoint = PointF.Empty;
-
-		private Matrix relMatrix = new Matrix();
-
-		private Matrix absMatrix = new Matrix();
-
-		private PointF[] pointsRect = new PointF[4];
 
 		private PointF[] pointsPoint = new PointF[1];
 
@@ -41,21 +39,55 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		internal IGraphicsPath[] ResourcePaths
+		{
+			get
+			{
+				return resourcePaths;
+			}
+			set
+			{
+				resourcePaths = value;
+				BoundingRectangle = RectangleF.Empty;
+			}
+		}
+
 		internal RectangleF BoundingRectangle
 		{
 			get
 			{
-				if (boundingRectangle == RectangleF.Empty && paths.Length != 0)
+				if (boundingRectangle == RectangleF.Empty)
 				{
-					RectangleF a = paths[0].GetBounds();
-					for (int i = 1; i < paths.Length; i++)
+					bool has = false;
+					RectangleF a = RectangleF.Empty;
+					if (resourcePaths != null && resourcePaths.Length != 0)
 					{
-						if (paths[i] != null)
+						for (int i = 0; i < resourcePaths.Length; i++)
 						{
-							a = RectangleF.Union(a, paths[i].GetBounds());
+							if (resourcePaths[i] != null)
+							{
+								RectangleF bounds = resourcePaths[i].GetBounds();
+								a = has ? RectangleF.Union(a, bounds) : bounds;
+								has = true;
+							}
 						}
 					}
-					boundingRectangle = a;
+					if (!has && paths != null && paths.Length != 0)
+					{
+						for (int i = 0; i < paths.Length; i++)
+						{
+							if (paths[i] != null)
+							{
+								RectangleF bounds = paths[i].GetBounds();
+								a = has ? RectangleF.Union(a, bounds) : bounds;
+								has = true;
+							}
+						}
+					}
+					if (has)
+					{
+						boundingRectangle = a;
+					}
 				}
 				return boundingRectangle;
 			}
@@ -89,10 +121,6 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal Matrix AbsMatrix => absMatrix;
-
-		internal Matrix RelMatrix => relMatrix;
-
 		internal bool DoNotDispose
 		{
 			get
@@ -109,53 +137,6 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 		}
 
-		internal void BuildMatrices(MapGraphics g)
-		{
-			absMatrix.Reset();
-			RectangleF rectangleF = new RectangleF(0f, 0f, 1f, 1f);
-			RectangleF absoluteRectangle = g.GetAbsoluteRectangle(rectangleF);
-			absMatrix.Translate(g.Transform.OffsetX, g.Transform.OffsetY);
-			absMatrix.Scale(absoluteRectangle.Size.Width, absoluteRectangle.Size.Height);
-			absoluteRectangle = g.GetRelativeRectangle(rectangleF);
-			relMatrix.Reset();
-			relMatrix.Scale(absoluteRectangle.Size.Width, absoluteRectangle.Size.Height);
-			relMatrix.Translate(0f - g.Transform.OffsetX, 0f - g.Transform.OffsetY);
-		}
-
-		internal RectangleF GetAbsRectangle(RectangleF relRect)
-		{
-			return new RectangleF(GetAbsPoint(relRect.Location), GetAbsSize(relRect.Size));
-		}
-
-		internal RectangleF GetRelRectangle(RectangleF absRect)
-		{
-			return new RectangleF(GetRelPoint(absRect.Location), GetRelSize(absRect.Size));
-		}
-
-		internal PointF GetAbsPoint(PointF relPoint)
-		{
-			pointsPoint[0] = relPoint;
-			absMatrix.TransformPoints(pointsPoint);
-			return pointsPoint[0];
-		}
-
-		internal PointF GetRelPoint(PointF absPoint)
-		{
-			pointsPoint[0] = absPoint;
-			relMatrix.TransformPoints(pointsPoint);
-			return pointsPoint[0];
-		}
-
-		public SizeF GetAbsSize(SizeF relSize)
-		{
-			return new SizeF(GetAbsPoint(relSize.ToPointF()));
-		}
-
-		internal SizeF GetRelSize(SizeF absSize)
-		{
-			return new SizeF(GetRelPoint(absSize.ToPointF()));
-		}
-
 		public void Dispose()
 		{
 			Dispose(disposing: true);
@@ -164,14 +145,24 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		protected virtual void Dispose(bool disposing)
 		{
-			if (!disposed && !DoNotDispose && disposing && paths != null)
+			if (!disposed && !DoNotDispose && disposing)
 			{
-				GraphicsPath[] array = paths;
-				for (int i = 0; i < array.Length; i++)
+				if (paths != null)
 				{
-					array[i]?.Dispose();
+					for (int i = 0; i < paths.Length; i++)
+					{
+						paths[i]?.Dispose();
+					}
+					paths = null;
 				}
-				paths = null;
+				if (resourcePaths != null)
+				{
+					for (int i = 0; i < resourcePaths.Length; i++)
+					{
+						resourcePaths[i]?.Dispose();
+					}
+					resourcePaths = null;
+				}
 			}
 			disposed = true;
 		}
@@ -179,16 +170,25 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal void OffsetBy(PointF sectionOffset)
 		{
 			PointF pointF = new PointF(sectionOffset.X - lastOffset.X, sectionOffset.Y - lastOffset.Y);
-			using (Matrix matrix = new Matrix())
+			if (paths != null)
 			{
+				using Matrix matrix = new Matrix();
 				matrix.Translate(pointF.X, pointF.Y);
-				GraphicsPath[] array = Paths;
-				for (int i = 0; i < array.Length; i++)
+				for (int i = 0; i < paths.Length; i++)
 				{
-					array[i]?.Transform(matrix);
+					paths[i]?.Transform(matrix);
+				}
+			}
+			if (resourcePaths != null)
+			{
+				Matrix3x2 matrix = Matrix3x2.CreateTranslation(pointF.X, pointF.Y);
+				for (int i = 0; i < resourcePaths.Length; i++)
+				{
+					resourcePaths[i]?.Transform(matrix);
 				}
 			}
 			lastOffset = sectionOffset;
+			BoundingRectangle = RectangleF.Empty;
 		}
 	}
 }

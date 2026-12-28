@@ -16,6 +16,7 @@ using System.Net.Cache;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using Microsoft.Reporting.Map.WebForms.Rendering;
 using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
@@ -309,7 +310,6 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		private Hashtable tileImagesCache;
 
-		private Image tileWaitImage;
 
 		private bool uppercaseFieldKeywords = true;
 
@@ -1730,19 +1730,6 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		private Image TileWaitImage
-		{
-			get
-			{
-				if (tileWaitImage == null)
-				{
-					tileWaitImage = new Bitmap(256, 256);
-					Utils.SetImageCustomProperty(tileWaitImage, CustomPropertyTag.ImageError, SR.DownloadingTile);
-				}
-				return tileWaitImage;
-			}
-		}
-
 		internal bool UppercaseFieldKeywords
 		{
 			get
@@ -2055,17 +2042,6 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (imageLoader != null)
 				{
 					imageLoader.Dispose();
-				}
-				if (tileImagesCache != null)
-				{
-					foreach (DictionaryEntry item in tileImagesCache)
-					{
-						if (item.Value != null)
-						{
-							((Image)item.Value).Dispose();
-						}
-					}
-					tileImagesCache = null;
 				}
 			}
 			base.Dispose(disposing);
@@ -3097,138 +3073,6 @@ namespace Microsoft.Reporting.Map.WebForms
 			return array;
 		}
 
-		private Image[,] LoadTileImages(string[,] tileImageUrls, Rectangle[,] tileRectangles, Layer layer)
-		{
-			int num = tileImageUrls.GetUpperBound(0) + 1;
-			int num2 = tileImageUrls.GetUpperBound(1) + 1;
-			Image[,] array = new Image[num, num2];
-			openTileRequestCount = 0L;
-			requestsCompletedEvent.Reset();
-			for (int i = 0; i < num2; i++)
-			{
-				for (int j = 0; j < num; j++)
-				{
-					if (TileImagesCache.Contains(tileImageUrls[j, i]))
-					{
-						array[j, i] = (Image)TileImagesCache[tileImageUrls[j, i]];
-						continue;
-					}
-					if (Viewport.LoadTilesAsynchronously)
-					{
-						array[j, i] = TileWaitImage;
-						lock (TileImagesCache)
-						{
-							TileImagesCache[tileImageUrls[j, i]] = TileWaitImage;
-						}
-					}
-					else
-					{
-						Interlocked.Increment(ref openTileRequestCount);
-					}
-					try
-					{
-						HttpWebRequest obj = (HttpWebRequest)WebRequest.Create(tileImageUrls[j, i]);
-						obj.KeepAlive = true;
-						obj.CachePolicy = new RequestCachePolicy(TileCacheLevel);
-						TileRequestState state = new TileRequestState(obj, tileImageUrls[j, i], array, j, i, tileRectangles[j, i], layer, this);
-						ThreadPool.RegisterWaitForSingleObject(obj.BeginGetResponse(WebResponseCallback, state).AsyncWaitHandle, TimeoutCallback, state, TileServerTimeout, executeOnlyOnce: true);
-					}
-					catch
-					{
-						if (!Viewport.LoadTilesAsynchronously)
-						{
-							Interlocked.Decrement(ref openTileRequestCount);
-						}
-					}
-				}
-			}
-			if (!Viewport.LoadTilesAsynchronously)
-			{
-				while (Interlocked.Read(ref openTileRequestCount) > 0)
-				{
-					requestsCompletedEvent.WaitOne(10, exitContext: false);
-				}
-			}
-			return array;
-		}
-
-		private void TimeoutCallback(object state, bool timedOut)
-		{
-			if (timedOut)
-			{
-				TileRequestState obj = (TileRequestState)state;
-				obj.Timeout = true;
-				obj.Request.Abort();
-			}
-		}
-
-		private void WebResponseCallback(IAsyncResult asyncResult)
-		{
-			TileRequestState tileRequestState = (TileRequestState)asyncResult.AsyncState;
-			Image image = null;
-			try
-			{
-				HttpWebResponse httpWebResponse = (HttpWebResponse)tileRequestState.Request.EndGetResponse(asyncResult);
-				using (Stream stream = httpWebResponse.GetResponseStream())
-				{
-					MemoryStream memoryStream = new MemoryStream();
-					byte[] buffer = new byte[4096];
-					int count;
-					while ((count = stream.Read(buffer, 0, 4096)) > 0)
-					{
-						memoryStream.Write(buffer, 0, count);
-					}
-					image = Image.FromStream(memoryStream);
-					Utils.SetImageCustomProperty(image, CustomPropertyTag.ImageProviders, tileRequestState.Layer.GetAttributionStrings());
-				}
-				httpWebResponse.Close();
-			}
-			catch (Exception ex)
-			{
-				image = new Bitmap(256, 256);
-				if (tileRequestState.Timeout)
-				{
-					Utils.SetImageCustomProperty(image, CustomPropertyTag.ImageError, SR.TileServerRequestTimeout(tileRequestState.MapCore.TileServerTimeout));
-				}
-				else
-				{
-					Utils.SetImageCustomProperty(image, CustomPropertyTag.ImageError, ex.Message);
-				}
-			}
-			lock (tileRequestState.TileImages)
-			{
-				tileRequestState.TileImages[tileRequestState.X, tileRequestState.Y] = image;
-			}
-			if (tileRequestState.MapCore.Viewport.LoadTilesAsynchronously)
-			{
-				lock (tileRequestState.MapCore.TileImagesCache)
-				{
-					TileImagesCache[tileRequestState.Url] = image;
-				}
-				if (UseGridSectionRendering())
-				{
-					InvalidateGridSections(tileRequestState.Rectangle);
-				}
-				PointF contentOffsetInPixels = tileRequestState.MapCore.Viewport.GetContentOffsetInPixels();
-				tileRequestState.Rectangle.Offset((int)(contentOffsetInPixels.X + (float)Viewport.Margins.Left), (int)(contentOffsetInPixels.Y + (float)Viewport.Margins.Top));
-				if (tileRequestState.Rectangle.Width != 256)
-				{
-					tileRequestState.Rectangle.Inflate(3, 3);
-				}
-			}
-			if (!tileRequestState.MapCore.Viewport.LoadTilesAsynchronously)
-			{
-				if (Interlocked.Read(ref openTileRequestCount) > 0)
-				{
-					Interlocked.Decrement(ref openTileRequestCount);
-				}
-				if (Interlocked.Read(ref openTileRequestCount) == 0L)
-				{
-					requestsCompletedEvent.Set();
-				}
-			}
-		}
-
 		public void SetUserLocales(string[] userLocales)
 		{
 			this.userLocales = userLocales;
@@ -3238,8 +3082,7 @@ namespace Microsoft.Reporting.Map.WebForms
 		{
 			if (userLocales != null)
 			{
-				string[] array = userLocales;
-				foreach (string key in array)
+				foreach (string key in userLocales)
 				{
 					if (_geoPoliticalBlockHashtableLocales.ContainsKey(key))
 					{
@@ -3249,6 +3092,54 @@ namespace Microsoft.Reporting.Map.WebForms
 				return true;
 			}
 			return !_geoPoliticalBlockHashtableLocales.ContainsKey(CultureInfo.CurrentCulture.Name);
+		}
+		private TileLoadResult LoadTileImages(string[,] tileImageUrls, Layer layer, IMapDrawingResourceFactory factory)
+		{
+			int num = tileImageUrls.GetUpperBound(0) + 1;
+			int num2 = tileImageUrls.GetUpperBound(1) + 1;
+			TileLoadResult result = new TileLoadResult
+			{
+				Images = new IChartImage[num, num2],
+				Errors = new string[num, num2]
+			};
+			for (int i = 0; i < num2; i++)
+			{
+				for (int j = 0; j < num; j++)
+				{
+					string url = tileImageUrls[j, i];
+					TileCacheEntry entry;
+					if (TileImagesCache.Contains(url))
+					{
+						entry = (TileCacheEntry)TileImagesCache[url];
+					}
+					else
+					{
+						byte[] data = TileHttpLoader.Download(url, TileServerTimeout, out string error);
+						entry = new TileCacheEntry
+						{
+							Data = data,
+							Error = error
+						};
+						lock (TileImagesCache)
+						{
+							TileImagesCache[url] = entry;
+						}
+					}
+					result.Errors[j, i] = entry.Error;
+					if (entry.Data != null)
+					{
+						try
+						{
+							result.Images[j, i] = factory.CreateImage(entry.Data);
+						}
+						catch (Exception ex)
+						{
+							result.Errors[j, i] = ex.Message;
+						}
+					}
+				}
+			}
+			return result;
 		}
 
 		private void RenderTiles(MapGraphics g, Layer layer, RectangleF clipRect)
@@ -3315,43 +3206,31 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				num16 = (100f - layer.Transparency) / 100f;
 			}
-			ImageAttributes imageAttributes = null;
+			using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 			if (num16 < 1f)
 			{
-				ColorMatrix colorMatrix = new ColorMatrix();
-				colorMatrix.Matrix33 = num16;
-				imageAttributes = new ImageAttributes();
-				imageAttributes.SetColorMatrix(colorMatrix);
-			}
-			Bitmap bitmap = null;
-			Graphics graphics = null;
-			if (num5 > 256)
-			{
-				bitmap = new Bitmap(256 * num14, 256 * num15);
-				graphics = Graphics.FromImage(bitmap);
+				imageAttributes.SetChannelScale(1f, 1f, 1f, num16);
 			}
 			string[,] array = DetermineTileUrls(layer, num2, num8, num9, num14, num15);
-			Rectangle[,] tileRectangles = DetermineTileRectangles(num14, num15, (int)num12, (int)num13, num5);
-			Image[,] array2 = null;
-			if (LoadTilesHandler != null)
+			TileLoadResult tileResult = LoadTilesHandler?.Invoke(layer, array, g.ResourceFactory);
+			if (tileResult == null)
 			{
-				array2 = LoadTilesHandler(layer, array);
+				tileResult = LoadTileImages(array, layer, g.ResourceFactory);
 			}
-			if (array2 == null)
-			{
-				array2 = LoadTileImages(array, tileRectangles, layer);
-			}
-			if (SaveTilesHandler != null)
-			{
-				SaveTilesHandler(layer, array, array2);
-			}
+			SaveTilesHandler?.Invoke(layer, array, tileResult);
 			if (!Viewport.LoadTilesAsynchronously)
 			{
 				for (int i = 0; i < num15; i++)
 				{
 					for (int j = 0; j < num14; j++)
 					{
-						TileImagesCache[array[j, i]] = array2[j, i];
+						if (TileImagesCache[array[j, i]] == null)
+						{
+							TileImagesCache[array[j, i]] = new TileCacheEntry
+							{
+								Error = tileResult.Errors != null ? tileResult.Errors[j, i] : null
+							};
+						}
 					}
 				}
 			}
@@ -3359,63 +3238,32 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				for (int l = 0; l < num14; l++)
 				{
-					Image image = array2[l, k];
+					IChartImage image = tileResult.Images[l, k];
 					if (image == null)
 					{
 						continue;
 					}
-					if (graphics != null)
-					{
-						Rectangle rect2 = new Rectangle(l * 256, k * 256, 256, 256);
-						graphics.DrawImageUnscaledAndClipped(image, rect2);
-						continue;
-					}
 					Rectangle rectangle = new Rectangle(l * num5, k * num5, num5, num5);
 					rectangle.Offset((int)num12, (int)num13);
-					if (imageAttributes != null)
-					{
-						g.Graphics.DrawImage(image, rectangle, 0, 0, 256, 256, GraphicsUnit.Pixel, imageAttributes);
-					}
-					else if (num5 < 256)
-					{
-						g.Graphics.DrawImage(image, rectangle);
-					}
-					else
-					{
-						g.Graphics.DrawImageUnscaledAndClipped(image, rectangle);
-					}
-				}
-			}
-			if (bitmap != null)
-			{
-				Rectangle rectangle2 = new Rectangle((int)num12, (int)num13, num14 * num5, num15 * num5);
-				if (imageAttributes != null)
-				{
-					g.Graphics.DrawImage(bitmap, rectangle2, 0, 0, bitmap.Width, bitmap.Height, GraphicsUnit.Pixel, imageAttributes);
-				}
-				else
-				{
-					g.Graphics.DrawImageUnscaledAndClipped(bitmap, rectangle2);
+					g.DrawImage(image, rectangle, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
 				}
 			}
 			for (int m = 0; m < num15; m++)
 			{
 				for (int n = 0; n < num14; n++)
 				{
-					if (array2[n, m] != null)
+					string error = tileResult.Errors != null ? tileResult.Errors[n, m] : null;
+					if (!string.IsNullOrEmpty(error))
 					{
-						string imageCustomProperty = Utils.GetImageCustomProperty(array2[n, m], CustomPropertyTag.ImageError);
-						if (!string.IsNullOrEmpty(imageCustomProperty))
-						{
-							Rectangle rect3 = new Rectangle(n * num5, m * num5, num5, num5);
-							rect3.Offset((int)num12, (int)num13);
-							RenderTileImageError(g, imageCustomProperty, rect3);
-						}
+						Rectangle rect3 = new Rectangle(n * num5, m * num5, num5, num5);
+						rect3.Offset((int)num12, (int)num13);
+						RenderTileImageError(g, error, rect3);
 					}
 				}
 			}
 			g.Restore(gstate);
 		}
+
 
 		internal void Paint(Graphics g)
 		{
@@ -3500,13 +3348,17 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		internal BufferBitmap InitBitmap(BufferBitmap bmp)
+		internal BufferBitmap InitBitmap(BufferBitmap bmp, RenderingType? renderingType = null)
 		{
 			if (bmp == null)
 			{
 				bmp = new BufferBitmap();
 			}
-			else if (dirtyFlag)
+			if (renderingType.HasValue)
+			{
+				bmp.Backend = renderingType.Value;
+			}
+			if (dirtyFlag)
 			{
 				bmp.Invalidate();
 			}
@@ -3523,9 +3375,6 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				bmp.Size = new Size(GetWidth(), GetHeight());
 			}
-			bmp.Graphics.SmoothingMode = GetSmootingMode();
-			bmp.Graphics.TextRenderingHint = GetTextRenderingHint();
-			bmp.Graphics.TextContrast = 2;
 			return bmp;
 		}
 
@@ -3744,7 +3593,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			RenderFrame(g);
 			using (IGraphicsPath graphicsPath = Viewport.GetHotRegionPath(g))
 			{
-				HotRegionList.SetHotRegion(g, Viewport, g.ResourceFactory.UnwrapPath(graphicsPath));
+				HotRegionList.SetHotRegion(g, Viewport, graphicsPath);
 			}
 			Viewport.Render(g);
 			GraphicsState gstate = g.Save();
@@ -3937,7 +3786,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				using (IGraphicsPath graphicsPath = PanelToRender.GetHotRegionPath(g))
 				{
-					HotRegionList.SetHotRegion(g, PanelToRender, g.ResourceFactory.UnwrapPath(graphicsPath));
+					HotRegionList.SetHotRegion(g, PanelToRender, graphicsPath);
 				}
 				RectangleF rect = new RectangleF((float)(-PanelToRender.Margins.Left) / (float)GetWidth() * 100f, (float)(-PanelToRender.Margins.Top) / (float)GetHeight() * 100f, absoluteSize.Width / (float)GetWidth() * 100f, absoluteSize.Height / (float)GetHeight() * 100f);
 				g.CreateDrawRegion(rect);
@@ -3971,7 +3820,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				{
 					using (IGraphicsPath graphicsPath = panel.GetHotRegionPath(g))
 					{
-						HotRegionList.SetHotRegion(g, panel, g.ResourceFactory.UnwrapPath(graphicsPath));
+						HotRegionList.SetHotRegion(g, panel, graphicsPath);
 					}
 					g.CreateDrawRegion(boundRect);
 					Common.InvokePrePaint(panel);
@@ -4022,45 +3871,40 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
+		private RectangleF bufferClipBounds = RectangleF.Empty;
+
 		internal void RenderElementsBufered(MapGraphics g)
 		{
-			if (dirtyFlag || bufferBitmap == null || bufferBitmap.Graphics.ClipBounds != RectangleF.Union(g.Graphics.ClipBounds, bufferBitmap.Graphics.ClipBounds))
+			RectangleF clipBounds = g.GetClipBounds();
+			if (dirtyFlag || bufferBitmap == null || bufferClipBounds != clipBounds)
 			{
-				bufferBitmap = InitBitmap(bufferBitmap);
-				Graphics graphics = g.Graphics;
+				bufferBitmap = InitBitmap(bufferBitmap, g.ActiveRenderingType);
+				MapGraphics bufferGraphics = GetGraphics(bufferBitmap.Surface);
 				try
 				{
-					g.Graphics = bufferBitmap.Graphics;
-					g.Graphics.SetClip(graphics);
-					RenderElements(g);
+					bufferGraphics.SetClip(clipBounds, CombineMode.Intersect);
+					RenderElements(bufferGraphics);
+					bufferClipBounds = clipBounds;
 				}
 				finally
 				{
-					g.Graphics = graphics;
+					bufferGraphics.Close();
+					Common.Graph = g;
 				}
 			}
-			if (!MapControl.Enabled)
+			IChartImage snapshot = bufferBitmap.CreateSnapshot();
+			try
 			{
-				ImageAttributes imageAttributes = new ImageAttributes();
-				ColorMatrix colorMatrix = new ColorMatrix();
+				using IImageDrawOptions imageOptions = g.ResourceFactory.CreateImageDrawOptions();
 				if (!MapControl.Enabled)
 				{
-					colorMatrix.Matrix00 = 0.3f;
-					colorMatrix.Matrix01 = 0.3f;
-					colorMatrix.Matrix02 = 0.3f;
-					colorMatrix.Matrix10 = 0.3f;
-					colorMatrix.Matrix11 = 0.3f;
-					colorMatrix.Matrix12 = 0.3f;
-					colorMatrix.Matrix20 = 0.3f;
-					colorMatrix.Matrix21 = 0.3f;
-					colorMatrix.Matrix22 = 0.3f;
+					imageOptions.SetChannelScale(0.3f, 0.3f, 0.3f, 1f);
 				}
-				imageAttributes.SetColorMatrix(colorMatrix);
-				g.Graphics.DrawImage(bufferBitmap.Bitmap, Rectangle.Round(g.Graphics.VisibleClipBounds), g.Graphics.VisibleClipBounds.X, g.Graphics.VisibleClipBounds.Y, g.Graphics.VisibleClipBounds.Width, g.Graphics.VisibleClipBounds.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(snapshot, Rectangle.Round(clipBounds), clipBounds.X, clipBounds.Y, clipBounds.Width, clipBounds.Height, GraphicsUnit.Pixel, imageOptions);
 			}
-			else
+			finally
 			{
-				g.Graphics.DrawImage(bufferBitmap.Bitmap, g.Graphics.VisibleClipBounds, g.Graphics.VisibleClipBounds, GraphicsUnit.Pixel);
+				snapshot.Dispose();
 			}
 		}
 
@@ -4839,7 +4683,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				g.AntiAliasing = AntiAliasing.None;
 			}
 			g.StartHotRegion(Parallels);
-			GraphicsPath[] array = new GraphicsPath[parallels.Length];
+			IGraphicsPath[] array = new IGraphicsPath[parallels.Length];
 			using (IPen pen = Parallels.GetPen(g))
 			{
 				int num = 0;
@@ -4849,7 +4693,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (gridLine.Path != null)
 					{
 						g.DrawPath(pen, gridLine.Path);
-						array[num++] = g.ResourceFactory.UnwrapPath(gridLine.Path);
+						array[num++] = gridLine.Path;
 					}
 				}
 			}
@@ -4866,7 +4710,7 @@ namespace Microsoft.Reporting.Map.WebForms
 				g.AntiAliasing = AntiAliasing.None;
 			}
 			g.StartHotRegion(Meridians);
-			GraphicsPath[] array = new GraphicsPath[meridians.Length];
+			IGraphicsPath[] array = new IGraphicsPath[meridians.Length];
 			using (IPen pen = Meridians.GetPen(g))
 			{
 				int num = 0;
@@ -4876,7 +4720,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					if (gridLine.Path != null)
 					{
 						g.DrawPath(pen, gridLine.Path);
-						array[num++] = g.ResourceFactory.UnwrapPath(gridLine.Path);
+						array[num++] = gridLine.Path;
 					}
 				}
 			}
@@ -5746,61 +5590,71 @@ namespace Microsoft.Reporting.Map.WebForms
 				return;
 			}
 			BufferBitmap bufferBitmap = InitBitmap(null);
-			RenderingType renderingType = RenderingType.Gdi;
-			ImageFormat imageFormat2 = null;
-			ImageCodecInfo imageCodecInfo = null;
-			EncoderParameter encoderParameter = null;
-			EncoderParameters encoderParameters = null;
-			string text = imageFormat.ToString();
-			imageFormat2 = (ImageFormat)new ImageFormatConverter().ConvertFromString(text);
-			Paint(bufferBitmap.Graphics, renderingType, stream, buffered: false);
-			if (renderingType == RenderingType.Gdi && compression >= 0 && compression <= 100 && "JPEG,PNG,BMP".IndexOf(text.ToUpperInvariant(), StringComparison.Ordinal) != -1)
+			IMapRenderSurface surface = bufferBitmap.Surface;
+			try
 			{
-				imageCodecInfo = GetEncoderInfo("image/" + text.ToLowerInvariant());
-				encoderParameters = new EncoderParameters(1);
-				encoderParameter = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 100L - (long)compression);
-				encoderParameters.Param[0] = encoderParameter;
-			}
-			if (!MapControl.Enabled)
-			{
-				ImageAttributes imageAttributes = new ImageAttributes();
-				ColorMatrix colorMatrix = new ColorMatrix();
-				colorMatrix.Matrix00 = 0.3f;
-				colorMatrix.Matrix01 = 0.3f;
-				colorMatrix.Matrix02 = 0.3f;
-				colorMatrix.Matrix10 = 0.3f;
-				colorMatrix.Matrix11 = 0.3f;
-				colorMatrix.Matrix12 = 0.3f;
-				colorMatrix.Matrix20 = 0.3f;
-				colorMatrix.Matrix21 = 0.3f;
-				colorMatrix.Matrix22 = 0.3f;
-				imageAttributes.SetColorMatrix(colorMatrix);
-				Region clip = bufferBitmap.Graphics.Clip;
-				bufferBitmap.Graphics.Clip = GetClipRegion();
-				bufferBitmap.Graphics.DrawImage(bufferBitmap.Bitmap, new Rectangle(0, 0, GetWidth(), GetHeight()), 0, 0, GetWidth(), GetHeight(), GraphicsUnit.Pixel, imageAttributes);
-				bufferBitmap.Graphics.Clip.Dispose();
-				bufferBitmap.Graphics.Clip = clip;
-			}
-			if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
-			{
-				bufferBitmap.Bitmap.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
-			}
-			if (renderingType == RenderingType.Gdi && imageFormat != MapImageFormat.Emf)
-			{
-				if (imageCodecInfo == null)
+				Paint(surface);
+				if (OperatingSystem.IsWindows() && surface is Microsoft.Reporting.Map.WebForms.Rendering.Gdi.GdiMapRenderSurface gdiSurface)
 				{
-					bufferBitmap.Bitmap.Save(stream, imageFormat2);
+					if (!MapControl.Enabled)
+					{
+						ImageAttributes imageAttributes = new ImageAttributes();
+						ColorMatrix colorMatrix = new ColorMatrix();
+						colorMatrix.Matrix00 = 0.3f;
+						colorMatrix.Matrix01 = 0.3f;
+						colorMatrix.Matrix02 = 0.3f;
+						colorMatrix.Matrix10 = 0.3f;
+						colorMatrix.Matrix11 = 0.3f;
+						colorMatrix.Matrix12 = 0.3f;
+						colorMatrix.Matrix20 = 0.3f;
+						colorMatrix.Matrix21 = 0.3f;
+						colorMatrix.Matrix22 = 0.3f;
+						imageAttributes.SetColorMatrix(colorMatrix);
+						Region clip = gdiSurface.NativeGraphics.Clip;
+						gdiSurface.NativeGraphics.Clip = GetClipRegion();
+						gdiSurface.NativeGraphics.DrawImage(gdiSurface.NativeBitmap, new Rectangle(0, 0, GetWidth(), GetHeight()), 0, 0, GetWidth(), GetHeight(), GraphicsUnit.Pixel, imageAttributes);
+						gdiSurface.NativeGraphics.Clip = clip;
+					}
+					if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
+					{
+						gdiSurface.NativeBitmap.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
+					}
+					string text = imageFormat.ToString();
+					ImageFormat imageFormat2 = (ImageFormat)new ImageFormatConverter().ConvertFromString(text);
+					ImageCodecInfo imageCodecInfo = null;
+					EncoderParameters encoderParameters = null;
+					if (compression >= 0 && compression <= 100 && "JPEG,PNG,BMP".IndexOf(text.ToUpperInvariant(), StringComparison.Ordinal) != -1)
+					{
+						imageCodecInfo = GetEncoderInfo("image/" + text.ToLowerInvariant());
+						encoderParameters = new EncoderParameters(1);
+						encoderParameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 100L - (long)compression);
+					}
+					if (imageCodecInfo == null)
+					{
+						gdiSurface.NativeBitmap.Save(stream, imageFormat2);
+					}
+					else
+					{
+						gdiSurface.NativeBitmap.Save(stream, imageCodecInfo, encoderParameters);
+					}
 				}
 				else
 				{
-					bufferBitmap.Bitmap.Save(stream, imageCodecInfo, encoderParameters);
+					if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
+					{
+						surface.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
+					}
+					surface.Encode(stream, imageFormat, compression);
 				}
 			}
-			dirtyFlag = flag;
-			if (panel != null)
+			finally
 			{
-				RenderingMode = RenderingMode.All;
-				PanelToRender = null;
+				dirtyFlag = flag;
+				if (panel != null)
+				{
+					RenderingMode = RenderingMode.All;
+					PanelToRender = null;
+				}
 			}
 		}
 
@@ -5819,6 +5673,10 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public void SaveIntoMetafile(Stream imageStream)
 		{
+			if (!OperatingSystem.IsWindows())
+			{
+				throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+.");
+			}
 			Bitmap bitmap = new Bitmap(GetWidth(), GetHeight());
 			Graphics graphics = Graphics.FromImage(bitmap);
 			IntPtr hdc = graphics.GetHdc();
@@ -6219,104 +6077,93 @@ namespace Microsoft.Reporting.Map.WebForms
 		internal MapAreaCollection GetMapAreasFromHotRegionList()
 		{
 			MapAreaCollection mapAreaCollection = new MapAreaCollection();
+			IMapDrawingResourceFactory factory = MapRenderingBackendFactory.CreateDrawingResourceFactory();
 			for (int num = HotRegionList.List.Count - 1; num >= 0; num--)
 			{
 				HotRegion hotRegion = (HotRegion)HotRegionList.List[num];
-				if (hotRegion.SelectedObject is IImageMapProvider)
+				if (!(hotRegion.SelectedObject is IImageMapProvider obj))
 				{
-					IImageMapProvider obj = (IImageMapProvider)hotRegion.SelectedObject;
-					string toolTip = obj.GetToolTip();
-					string href = obj.GetHref();
-					string mapAreaAttributes = obj.GetMapAreaAttributes();
-					if (!string.IsNullOrEmpty(toolTip) || !string.IsNullOrEmpty(href) || !string.IsNullOrEmpty(mapAreaAttributes))
+					continue;
+				}
+				string toolTip = obj.GetToolTip();
+				string href = obj.GetHref();
+				string mapAreaAttributes = obj.GetMapAreaAttributes();
+				if (string.IsNullOrEmpty(toolTip) && string.IsNullOrEmpty(href) && string.IsNullOrEmpty(mapAreaAttributes))
+				{
+					continue;
+				}
+				IGraphicsPath[] paths = hotRegion.ResourcePaths;
+				if (paths == null)
+				{
+					continue;
+				}
+				RectangleF rectangleF = new RectangleF(Point.Empty, GridSectionSize);
+				foreach (IGraphicsPath graphicsPath in paths)
+				{
+					if (graphicsPath == null)
 					{
-						RectangleF rectangleF = new RectangleF(Point.Empty, GridSectionSize);
-						if (hotRegion.SelectedObject is Path)
+						continue;
+					}
+					if (hotRegion.SelectedObject is Path path)
+					{
+						ISpatialElement spatial = path;
+						using IPen pen = factory.CreatePen(spatial.BorderColor, Math.Max(spatial.BorderWidth, 7f));
+						using IGraphicsPath widened = factory.CreatePath(graphicsPath.PathPoints, graphicsPath.PathTypes);
+						widened.FillMode = graphicsPath.FillMode;
+						widened.Widen(pen);
+						widened.Flatten(1f);
+						if (rectangleF.IntersectsWith(widened.GetBounds()))
 						{
-							for (int i = 0; i < hotRegion.Paths.Length; i++)
+							mapAreaCollection.Add(toolTip, href, mapAreaAttributes, widened);
+						}
+					}
+					else if (hotRegion.SelectedObject is Shape)
+					{
+						if (!rectangleF.IntersectsWith(graphicsPath.GetBounds()))
+						{
+							continue;
+						}
+						PointF[] pathPoints = graphicsPath.PathPoints;
+						if (pathPoints.Length == 0)
+						{
+							continue;
+						}
+						int[] array = new int[pathPoints.Length * 2];
+						int num2 = 0;
+						bool flag = true;
+						for (int k = 0; k < pathPoints.Length; k++)
+						{
+							PointF pt = pathPoints[k];
+							array[num2++] = (int)Math.Round(pt.X);
+							array[num2++] = (int)Math.Round(pt.Y);
+							if (flag && rectangleF.Contains(pt))
 							{
-								if (hotRegion.Paths[i] == null)
-								{
-									continue;
-								}
-								using (Pen pen = ((Path)hotRegion.SelectedObject).GetBorderPen())
-								{
-									if (pen != null)
-									{
-										if (pen.Width < 7f)
-										{
-											pen.Width = 7f;
-										}
-										GraphicsPath graphicsPath = (GraphicsPath)hotRegion.Paths[i].Clone();
-										graphicsPath.Widen(pen);
-										graphicsPath.Flatten(null, 1f);
-										if (rectangleF.IntersectsWith(graphicsPath.GetBounds()))
-										{
-											mapAreaCollection.Add(toolTip, href, mapAreaAttributes, graphicsPath);
-										}
-										graphicsPath.Dispose();
-									}
-								}
+								flag = false;
 							}
 						}
-						else if (hotRegion.SelectedObject is Shape)
+						if (flag)
 						{
-							for (int j = 0; j < hotRegion.Paths.Length; j++)
+							PointF point = new PointF(rectangleF.Width / 2f, rectangleF.Height / 2f);
+							if (graphicsPath.IsVisible(point))
 							{
-								if (hotRegion.Paths[j] == null || !rectangleF.IntersectsWith(hotRegion.Paths[j].GetBounds()))
+								int[] coord = new int[4]
 								{
-									continue;
-								}
-								PointF[] pathPoints = hotRegion.Paths[j].PathPoints;
-								if (pathPoints.Length == 0)
-								{
-									continue;
-								}
-								int[] array = new int[pathPoints.Length * 2];
-								int num2 = 0;
-								bool flag = true;
-								PointF[] array2 = pathPoints;
-								for (int k = 0; k < array2.Length; k++)
-								{
-									PointF pt = array2[k];
-									array[num2++] = (int)Math.Round(pt.X);
-									array[num2++] = (int)Math.Round(pt.Y);
-									if (flag && rectangleF.Contains(pt))
-									{
-										flag = false;
-									}
-								}
-								if (flag)
-								{
-									PointF point = new PointF(rectangleF.Width / 2f, rectangleF.Height / 2f);
-									if (hotRegion.Paths[j].IsVisible(point))
-									{
-										int[] coord = new int[4]
-										{
-											-1,
-											-1,
-											GridSectionSize.Width + 1,
-											GridSectionSize.Height + 1
-										};
-										mapAreaCollection.Add(MapAreaShape.Rectangle, toolTip, href, mapAreaAttributes, coord);
-									}
-								}
-								else
-								{
-									mapAreaCollection.Add(MapAreaShape.Polygon, toolTip, href, mapAreaAttributes, array);
-								}
+									-1,
+									-1,
+									GridSectionSize.Width + 1,
+									GridSectionSize.Height + 1
+								};
+								mapAreaCollection.Add(MapAreaShape.Rectangle, toolTip, href, mapAreaAttributes, coord);
 							}
 						}
-						else if (hotRegion.SelectedObject is IContentElement)
+						else
 						{
-							for (int l = 0; l < hotRegion.Paths.Length; l++)
-							{
-								if (hotRegion.Paths[l] != null)
-								{
-									mapAreaCollection.Add(toolTip, href, mapAreaAttributes, hotRegion.Paths[l]);
-								}
-							}
+							mapAreaCollection.Add(MapAreaShape.Polygon, toolTip, href, mapAreaAttributes, array);
 						}
+					}
+					else if (hotRegion.SelectedObject is IContentElement)
+					{
+						mapAreaCollection.Add(toolTip, href, mapAreaAttributes, graphicsPath);
 					}
 				}
 			}
@@ -6325,43 +6172,46 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void PopulateImageMaps()
 		{
+			IMapDrawingResourceFactory factory = MapRenderingBackendFactory.CreateDrawingResourceFactory();
 			for (int num = HotRegionList.List.Count - 1; num >= 0; num--)
 			{
 				HotRegion hotRegion = (HotRegion)HotRegionList.List[num];
-				if (hotRegion.SelectedObject is IImageMapProvider)
+				if (!(hotRegion.SelectedObject is IImageMapProvider imageMapProvider))
 				{
-					IImageMapProvider imageMapProvider = (IImageMapProvider)hotRegion.SelectedObject;
-					string toolTip = imageMapProvider.GetToolTip();
-					string href = imageMapProvider.GetHref();
-					string mapAreaAttributes = imageMapProvider.GetMapAreaAttributes();
-					if (!string.IsNullOrEmpty(toolTip) || !string.IsNullOrEmpty(href) || !string.IsNullOrEmpty(mapAreaAttributes))
+					continue;
+				}
+				string toolTip = imageMapProvider.GetToolTip();
+				string href = imageMapProvider.GetHref();
+				string mapAreaAttributes = imageMapProvider.GetMapAreaAttributes();
+				if (string.IsNullOrEmpty(toolTip) && string.IsNullOrEmpty(href) && string.IsNullOrEmpty(mapAreaAttributes))
+				{
+					continue;
+				}
+				object tag = imageMapProvider.Tag;
+				IGraphicsPath[] paths = hotRegion.ResourcePaths;
+				if (paths == null)
+				{
+					continue;
+				}
+				foreach (IGraphicsPath graphicsPath in paths)
+				{
+					if (graphicsPath == null)
 					{
-						object tag = imageMapProvider.Tag;
-						for (int i = 0; i < hotRegion.Paths.Length; i++)
-						{
-							if (hotRegion.Paths[i] == null)
-							{
-								continue;
-							}
-							if (hotRegion.SelectedObject is Path)
-							{
-								using (Pen pen = ((Path)hotRegion.SelectedObject).GetBorderPen())
-								{
-									if (pen != null)
-									{
-										GraphicsPath graphicsPath = (GraphicsPath)hotRegion.Paths[i].Clone();
-										graphicsPath.Widen(pen);
-										graphicsPath.Flatten(null, 1f);
-										MapAreas.Add(toolTip, href, mapAreaAttributes, graphicsPath, tag);
-										graphicsPath.Dispose();
-									}
-								}
-							}
-							else
-							{
-								MapAreas.Add(toolTip, href, mapAreaAttributes, hotRegion.Paths[i], tag);
-							}
-						}
+						continue;
+					}
+					if (hotRegion.SelectedObject is Path path)
+					{
+						ISpatialElement spatial = path;
+						using IPen pen = factory.CreatePen(spatial.BorderColor, Math.Max(spatial.BorderWidth, 7f));
+						using IGraphicsPath widened = factory.CreatePath(graphicsPath.PathPoints, graphicsPath.PathTypes);
+						widened.FillMode = graphicsPath.FillMode;
+						widened.Widen(pen);
+						widened.Flatten(1f);
+						MapAreas.Add(toolTip, href, mapAreaAttributes, widened, tag);
+					}
+					else
+					{
+						MapAreas.Add(toolTip, href, mapAreaAttributes, graphicsPath, tag);
 					}
 				}
 			}
@@ -7687,25 +7537,16 @@ namespace Microsoft.Reporting.Map.WebForms
 			gridSection.Origin.Y = (yIndex - 1) * GridSectionSize.Height - GridSectionsOffset.Y;
 			gridSection.HotRegions = new HotRegionList(this);
 			PointF gridSectionOffset = ContentToPixels(gridSection.Origin);
-			new Rectangle((int)gridSectionOffset.X, (int)gridSectionOffset.Y, GridSectionSize.Width, GridSectionSize.Height);
-			Graphics graphics = g.Graphics;
-			try
+			using (IBrush brush = g.ResourceFactory.CreateSolidBrush(GetGridSectionBackColor()))
 			{
-				using (Brush brush = new SolidBrush(GetGridSectionBackColor()))
-				{
-					g.Graphics.FillRectangle(brush, -1, -1, GridSectionSize.Width + 1, GridSectionSize.Height + 1);
-				}
-				RectangleF rect = new RectangleF(0f, 0f, GridSectionSize.Width, GridSectionSize.Height);
-				g.Graphics.SetClip(rect, CombineMode.Replace);
-				RenderContentElements(g, gridSectionOffset, gridSection.HotRegions);
-				if (!GridUnderContent)
-				{
-					RenderGrid(g, gridSectionOffset);
-				}
+				g.FillRectangle(brush, -1f, -1f, GridSectionSize.Width + 1, GridSectionSize.Height + 1);
 			}
-			finally
+			RectangleF rect = new RectangleF(0f, 0f, GridSectionSize.Width, GridSectionSize.Height);
+			g.SetClip(rect, CombineMode.Replace);
+			RenderContentElements(g, gridSectionOffset, gridSection.HotRegions);
+			if (!GridUnderContent)
 			{
-				g.Graphics = graphics;
+				RenderGrid(g, gridSectionOffset);
 			}
 			foreach (HotRegion item in gridSection.HotRegions.List)
 			{
@@ -7740,27 +7581,27 @@ namespace Microsoft.Reporting.Map.WebForms
 				if (visibleSections[i].Bitmap == null)
 				{
 					bufferedGridSectionCount++;
-					visibleSections[i].Bitmap = new BufferBitmap();
+					visibleSections[i].Bitmap = new BufferBitmap
+					{
+						Backend = g.ActiveRenderingType
+					};
 					visibleSections[i].Bitmap.Size = GridSectionSize;
-					visibleSections[i].Bitmap.Graphics.SmoothingMode = GetSmootingMode();
-					visibleSections[i].Bitmap.Graphics.TextRenderingHint = GetTextRenderingHint();
-					visibleSections[i].Bitmap.Graphics.TextContrast = 2;
 					visibleSections[i].HotRegions = new HotRegionList(this);
-					Graphics graphics = g.Graphics;
+					MapGraphics sectionGraphics = GetGraphics(visibleSections[i].Bitmap.Surface);
 					try
 					{
-						g.Graphics = visibleSections[i].Bitmap.Graphics;
-						using (Brush brush = new SolidBrush(GetGridSectionBackColor()))
+						using (IBrush brush = sectionGraphics.ResourceFactory.CreateSolidBrush(GetGridSectionBackColor()))
 						{
-							g.Graphics.FillRectangle(brush, -1, -1, GridSectionSize.Width + 1, GridSectionSize.Height + 1);
+							sectionGraphics.FillRectangle(brush, -1f, -1f, GridSectionSize.Width + 1, GridSectionSize.Height + 1);
 						}
 						RectangleF rect2 = new RectangleF(0f, 0f, GridSectionSize.Width, GridSectionSize.Height);
-						g.Graphics.SetClip(rect2, CombineMode.Intersect);
-						RenderContentElements(g, pointF, visibleSections[i].HotRegions);
+						sectionGraphics.SetClip(rect2, CombineMode.Intersect);
+						RenderContentElements(sectionGraphics, pointF, visibleSections[i].HotRegions);
 					}
 					finally
 					{
-						g.Graphics = graphics;
+						sectionGraphics.Close();
+					Common.Graph = g;
 					}
 				}
 				foreach (HotRegion item in visibleSections[i].HotRegions.List)
@@ -7774,7 +7615,15 @@ namespace Microsoft.Reporting.Map.WebForms
 				}
 				AntiAliasing antiAliasing = g.AntiAliasing;
 				g.AntiAliasing = AntiAliasing.None;
-				g.Graphics.DrawImageUnscaledAndClipped(visibleSections[i].Bitmap.Bitmap, rect);
+				IChartImage sectionImage = visibleSections[i].Bitmap.CreateSnapshot();
+				try
+				{
+					g.DrawImage(sectionImage, new RectangleF(rect.X, rect.Y, rect.Width, rect.Height));
+				}
+				finally
+				{
+					sectionImage.Dispose();
+				}
 				g.AntiAliasing = antiAliasing;
 			}
 		}

@@ -3,6 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Numerics;
+using Microsoft.Reporting.Map.WebForms.Rendering;
+using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms
 {
@@ -90,25 +93,72 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			bool hasPath = false;
+			IGraphicsPath[] resources = new IGraphicsPath[pathArray.Length];
 			for (int i = 0; i < pathArray.Length; i++)
 			{
 				if (pathArray[i] != null)
 				{
-					hasPath = true;
-					break;
+					resources[i] = g.ResourceFactory.WrapPath(pathArray[i]);
+				}
+			}
+			SetHotRegionCore(g, selectedObject, pinPoint, resources, pathArray);
+		}
+
+		internal void SetHotRegion(MapGraphics g, object selectedObject, params IGraphicsPath[] pathArray)
+		{
+			SetHotRegion(g, selectedObject, PointF.Empty, pathArray);
+		}
+
+		internal void SetHotRegion(MapGraphics g, object selectedObject, PointF pinPoint, params IGraphicsPath[] pathArray)
+		{
+			if (pathArray == null || pathArray.Length == 0)
+			{
+				return;
+			}
+			IGraphicsPath[] resources = new IGraphicsPath[pathArray.Length];
+			GraphicsPath[] native = g.ActiveRenderingType == RenderingType.Gdi ? new GraphicsPath[pathArray.Length] : null;
+			bool hasPath = false;
+			for (int i = 0; i < pathArray.Length; i++)
+			{
+				IGraphicsPath source = pathArray[i];
+				if (source == null)
+				{
+					continue;
+				}
+				hasPath = true;
+				IGraphicsPath clone = g.ResourceFactory.CreatePath(source.PathPoints, source.PathTypes);
+				clone.FillMode = source.FillMode;
+				resources[i] = clone;
+				if (native != null)
+				{
+					native[i] = new GraphicsPath(clone.PathPoints, clone.PathTypes, clone.FillMode);
 				}
 			}
 			if (!hasPath)
 			{
 				return;
 			}
-			GraphicsPath[] array = new GraphicsPath[pathArray.Length];
-			for (int i = 0; i < pathArray.Length; i++)
+			SetHotRegionCore(g, selectedObject, pinPoint, resources, native);
+		}
+
+		private void SetHotRegionCore(MapGraphics g, object selectedObject, PointF pinPoint, IGraphicsPath[] resourcePaths, GraphicsPath[] nativePaths)
+		{
+			System.Numerics.Matrix3x2 transform = g.Transform3x2;
+			IGraphicsPath[] resources = new IGraphicsPath[resourcePaths.Length];
+			GraphicsPath[] native = nativePaths != null ? new GraphicsPath[resourcePaths.Length] : null;
+			for (int i = 0; i < resourcePaths.Length; i++)
 			{
-				if (pathArray[i] != null)
+				if (resourcePaths[i] == null)
 				{
-					array[i] = (GraphicsPath)pathArray[i].Clone();
+					continue;
+				}
+				IGraphicsPath clone = g.ResourceFactory.CreatePath(resourcePaths[i].PathPoints, resourcePaths[i].PathTypes);
+				clone.FillMode = resourcePaths[i].FillMode;
+				clone.Transform(transform);
+				resources[i] = clone;
+				if (native != null && nativePaths[i] != null)
+				{
+					native[i] = new GraphicsPath(clone.PathPoints, clone.PathTypes, clone.FillMode);
 				}
 			}
 			HotRegion hotRegion;
@@ -124,37 +174,20 @@ namespace Microsoft.Reporting.Map.WebForms
 				hotRegion = (HotRegion)list[index];
 			}
 			hotRegion.SelectedObject = selectedObject;
-			Matrix transform = g.Transform;
-			if (transform != null)
-			{
-				for (int j = 0; j < array.Length; j++)
-				{
-					if (array[j] != null)
-					{
-						try
-						{
-							array[j].Transform(transform);
-						}
-						catch
-						{
-							return;
-						}
-					}
-				}
-			}
-			hotRegion.Paths = array;
+			hotRegion.Paths = native;
+			hotRegion.ResourcePaths = resources;
 			if (!pinPoint.IsEmpty)
 			{
-				pinPoint.X += transform.OffsetX;
-				pinPoint.Y += transform.OffsetY;
+				pinPoint.X += transform.M31;
+				pinPoint.Y += transform.M32;
 			}
 			hotRegion.PinPoint = pinPoint;
-			hotRegion.BuildMatrices(g);
 		}
 
 		internal HotRegion[] CheckHotRegions(int x, int y, Type[] objectTypes, bool needTooltipOnly)
 		{
 			ArrayList arrayList = new ArrayList();
+			IMapDrawingResourceFactory factory = MapRenderingBackendFactory.CreateDrawingResourceFactory();
 			for (int num = list.Count - 1; num >= 0; num--)
 			{
 				HotRegion hotRegion = (HotRegion)list[num];
@@ -178,14 +211,18 @@ namespace Microsoft.Reporting.Map.WebForms
 						continue;
 					}
 				}
-				GraphicsPath[] paths = ((HotRegion)list[num]).Paths;
-				foreach (GraphicsPath graphicsPath in paths)
+				IGraphicsPath[] paths = hotRegion.ResourcePaths;
+				if (paths == null || paths.Length == 0)
+				{
+					continue;
+				}
+				foreach (IGraphicsPath graphicsPath in paths)
 				{
 					if (graphicsPath == null)
 					{
 						continue;
 					}
-					GraphicsPath graphicsPath2 = graphicsPath;
+					IGraphicsPath graphicsPath2 = graphicsPath;
 					float x2 = x;
 					float y2 = y;
 					bool flag = false;
@@ -202,7 +239,8 @@ namespace Microsoft.Reporting.Map.WebForms
 								pathPoints[j].X /= num3;
 								pathPoints[j].Y /= num3;
 							}
-							graphicsPath2 = new GraphicsPath(pathPoints, graphicsPath.PathTypes, graphicsPath.FillMode);
+							graphicsPath2 = factory.CreatePath(pathPoints, graphicsPath.PathTypes);
+							graphicsPath2.FillMode = graphicsPath.FillMode;
 							flag = true;
 							x2 = (float)x / num3;
 							y2 = (float)y / num3;
@@ -210,46 +248,31 @@ namespace Microsoft.Reporting.Map.WebForms
 					}
 					if (path != null)
 					{
-						using (Pen pen = path.GetBorderPen())
+						ISpatialElement spatial = path;
+						float width = Math.Max(spatial.BorderWidth, 7f);
+						using IPen pen = factory.CreatePen(spatial.BorderColor, width);
+						if (graphicsPath2.IsOutlineVisible(new PointF(x2, y2), pen))
 						{
-							if (pen != null)
+							if (flag)
 							{
-								if (pen.Width < 7f)
-								{
-									pen.Width = 7f;
-								}
-								if (graphicsPath2.IsOutlineVisible(x2, y2, pen))
-								{
-									if (flag)
-									{
-										graphicsPath2.Dispose();
-									}
-									arrayList.Add(hotRegion);
-									goto IL_03ae;
-								}
+								graphicsPath2.Dispose();
 							}
+							arrayList.Add(hotRegion);
+							goto IL_03ae;
 						}
 					}
 					else if (gridAttributes != null)
 					{
-						using (Pen pen2 = gridAttributes.GetPen())
+						float width2 = Math.Max(gridAttributes.LineWidth, 5f);
+						using IPen pen2 = factory.CreatePen(gridAttributes.LineColor, width2);
+						if (graphicsPath2.IsOutlineVisible(new PointF(x2, y2), pen2))
 						{
-							if (pen2 != null)
+							if (flag)
 							{
-								if (pen2.Width < 5f)
-								{
-									pen2.Width = 5f;
-								}
-								if (graphicsPath2.IsOutlineVisible(x2, y2, pen2))
-								{
-									if (flag)
-									{
-										graphicsPath2.Dispose();
-									}
-									arrayList.Add(hotRegion);
-									goto IL_03ae;
-								}
+								graphicsPath2.Dispose();
 							}
+							arrayList.Add(hotRegion);
+							goto IL_03ae;
 						}
 					}
 					else if (symbol != null)
@@ -273,7 +296,7 @@ namespace Microsoft.Reporting.Map.WebForms
 							break;
 						}
 					}
-					if (gridAttributes == null && graphicsPath2.IsVisible(x2, y2))
+					if (gridAttributes == null && graphicsPath2.IsVisible(new PointF(x2, y2)))
 					{
 						if (flag)
 						{

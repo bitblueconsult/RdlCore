@@ -42,18 +42,42 @@ namespace Microsoft.Reporting.Map.WebForms.Rendering.Gdi
 			graphics.Graphics = NativeGraphics;
 		}
 
-		public void Encode(Stream stream, MapImageFormat format)
+		public void Encode(Stream stream, MapImageFormat format) => Encode(stream, format, -1);
+
+		public void Encode(Stream stream, MapImageFormat format, int compression)
 		{
-			ImageFormat imageFormat = format switch
+			string text = format.ToString();
+			ImageFormatConverter converter = new ImageFormatConverter();
+			ImageFormat imageFormat = (ImageFormat)converter.ConvertFromString(text);
+			ImageCodecInfo codec = null;
+			EncoderParameters parameters = null;
+			if (compression >= 0 && compression <= 100 && "JPEG,PNG,BMP".IndexOf(text.ToUpperInvariant(), StringComparison.Ordinal) != -1)
 			{
-				MapImageFormat.Jpeg => ImageFormat.Jpeg,
-				MapImageFormat.Bmp => ImageFormat.Bmp,
-				MapImageFormat.Gif => ImageFormat.Gif,
-				MapImageFormat.Tiff => ImageFormat.Tiff,
-				_ => ImageFormat.Png,
-			};
-			NativeBitmap.Save(stream, imageFormat);
+				string mime = "image/" + text.ToLowerInvariant();
+				foreach (ImageCodecInfo candidate in ImageCodecInfo.GetImageEncoders())
+				{
+					if (candidate.MimeType == mime)
+					{
+						codec = candidate;
+						break;
+					}
+				}
+				parameters = new EncoderParameters(1);
+				parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 100L - (long)compression);
+			}
+			if (codec != null)
+			{
+				NativeBitmap.Save(stream, codec, parameters);
+			}
+			else
+			{
+				NativeBitmap.Save(stream, imageFormat);
+			}
 		}
+
+		public Microsoft.Reporting.Rendering.IChartImage CreateSnapshot() => new GdiChartImage(NativeBitmap.Clone(new Rectangle(0, 0, NativeBitmap.Width, NativeBitmap.Height), NativeBitmap.PixelFormat));
+
+		public void MakeTransparent(Color color) => NativeBitmap.MakeTransparent(color);
 
 		public void Dispose()
 		{

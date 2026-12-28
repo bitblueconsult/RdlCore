@@ -103,6 +103,33 @@ namespace Microsoft.Reporting.Map.WebForms
 			return array.GetEnumerator();
 		}
 
+		public int Add(string toolTip, string href, string attr, Microsoft.Reporting.Rendering.IGraphicsPath path, object tag)
+		{
+			int num = Add(toolTip, href, attr, path);
+			if (num >= 0)
+			{
+				((IMapAreaAttributes)this[num]).Tag = tag;
+			}
+			return num;
+		}
+
+		public int Add(string toolTip, string href, string attr, Microsoft.Reporting.Rendering.IGraphicsPath path)
+		{
+			PointF[] pathPoints = path.PathPoints;
+			if (pathPoints.Length != 0)
+			{
+				int[] array = new int[pathPoints.Length * 2];
+				int num = 0;
+				for (int i = 0; i < pathPoints.Length; i++)
+				{
+					array[num++] = (int)Math.Round(pathPoints[i].X);
+					array[num++] = (int)Math.Round(pathPoints[i].Y);
+				}
+				return Add(MapAreaShape.Polygon, toolTip, href, attr, array);
+			}
+			return -1;
+		}
+
 		public int Add(string toolTip, string href, string attr, GraphicsPath path, object tag)
 		{
 			int num = Add(toolTip, href, attr, path);

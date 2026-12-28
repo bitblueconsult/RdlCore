@@ -1976,12 +1976,7 @@ namespace Microsoft.Reporting.Map.WebForms
 						}
 					}
 				}
-				GraphicsPath[] nativePaths = new GraphicsPath[paths.Length];
-				for (int j = 0; j < paths.Length; j++)
-				{
-					nativePaths[j] = (paths[j] != null) ? g.ResourceFactory.UnwrapPath(paths[j]) : null;
-				}
-				hotRegions.SetHotRegion(g, this, nativePaths);
+				hotRegions.SetHotRegion(g, this, paths);
 			}
 			finally
 			{

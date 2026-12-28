@@ -408,8 +408,8 @@ namespace Microsoft.Reporting.Map.WebForms
 			{
 				return;
 			}
-			Image image = Common.ImageLoader.LoadImage(imageName);
-			if (image.Width == 0 || image.Height == 0)
+			IChartImage chartImage = Common.ImageLoader.LoadImageResource(g.ResourceFactory, imageName);
+			if (chartImage.Width == 0 || chartImage.Height == 0)
 			{
 				return;
 			}
@@ -421,12 +421,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 			else
 			{
-				empty = new Rectangle(0, 0, image.Width, image.Height);
+				empty = new Rectangle(0, 0, chartImage.Width, chartImage.Height);
 				PointF absolutePoint = g.GetAbsolutePoint(new PointF(50f, 50f));
 				empty.X = (int)(absolutePoint.X - (float)(empty.Size.Width / 2));
 				empty.Y = (int)(absolutePoint.Y - (float)(empty.Size.Height / 2));
 			}
-			IChartImage chartImage = g.ResourceFactory.WrapImage(image);
 			using IImageDrawOptions imageAttributes = g.ResourceFactory.CreateImageDrawOptions();
 			if (ImageTransColor != Color.Empty)
 			{
@@ -459,7 +458,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					matrix = matrix * Matrix3x2.CreateTranslation(ShadowOffset, ShadowOffset);
 				}
 				g.Transform3x2 = matrix;
-				g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, empty, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 				g.Transform3x2 = transform;
 			}
 			else
@@ -469,7 +468,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					empty.X += (int)ShadowOffset;
 					empty.Y += (int)ShadowOffset;
 				}
-				g.DrawImage(chartImage, empty, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, imageAttributes);
+				g.DrawImage(chartImage, empty, 0, 0, chartImage.Width, chartImage.Height, GraphicsUnit.Pixel, imageAttributes);
 			}
 			if (drawShadow)
 			{
@@ -483,7 +482,7 @@ namespace Microsoft.Reporting.Map.WebForms
 					PointF point2 = new PointF(absoluteRectangle.X + absoluteRectangle.Width / 2f, absoluteRectangle.Y + absoluteRectangle.Height / 2f);
 					graphicsPath.Transform(Matrix3x2.CreateRotation(Angle * (float)(Math.PI / 180.0), new Vector2(point2.X, point2.Y)));
 				}
-				Common.MapCore.HotRegionList.SetHotRegion(g, this, g.ResourceFactory.UnwrapPath(graphicsPath));
+				Common.MapCore.HotRegionList.SetHotRegion(g, this, graphicsPath);
 			}
 		}
 
