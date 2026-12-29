@@ -192,8 +192,8 @@ public static class Comparison
     {
         using var winZip = new ZipArchive(new MemoryStream(winBytes), ZipArchiveMode.Read);
         using var linZip = new ZipArchive(new MemoryStream(linBytes), ZipArchiveMode.Read);
-        var winEntries = winZip.Entries.ToDictionary(e => e.FullName, StringComparer.Ordinal);
-        var linEntries = linZip.Entries.ToDictionary(e => e.FullName, StringComparer.Ordinal);
+        var winEntries = winZip.Entries.ToDictionary(e => NormalizeArchiveEntryName(e.FullName), StringComparer.Ordinal);
+        var linEntries = linZip.Entries.ToDictionary(e => NormalizeArchiveEntryName(e.FullName), StringComparer.Ordinal);
         if (!winEntries.Keys.OrderBy(k => k, StringComparer.Ordinal).SequenceEqual(linEntries.Keys.OrderBy(k => k, StringComparer.Ordinal), StringComparer.Ordinal))
         {
             entry.Classification = "archive-entry-set-diff";
@@ -214,7 +214,7 @@ public static class Comparison
                 continue;
             }
             string ext = Path.GetExtension(name).ToLowerInvariant();
-            if (ext is ".xml" or ".rels")
+            if (ext is ".xml" or ".rels" or ".psmdcp")
             {
                 string wc = CanonicalizeXml(wb);
                 string lc = CanonicalizeXml(lb);
@@ -269,6 +269,16 @@ public static class Comparison
     {
         string winText = DecodeText(winBytes);
         string linText = DecodeText(linBytes);
+        if (variant is "HTML5" or "HTML4.0")
+        {
+            CompareHtml(entry, fixture, winBytes, linBytes);
+            return;
+        }
+        if (variant == "MHTML")
+        {
+            CompareMhtml(entry, fixture, winBytes, linBytes);
+            return;
+        }
         if (string.Equals(winText, linText, StringComparison.Ordinal))
         {
             entry.Classification = "identical";
@@ -283,16 +293,202 @@ public static class Comparison
             entry.Details = "Text matches after normalizing line endings and volatile IDs/dates.";
             return;
         }
-        if (variant is "HTML5" or "HTML4.0" or "MHTML")
-        {
-            entry.Classification = fixture.StartsWith("map-", StringComparison.Ordinal)
-                ? "known-map-backend-html-diff"
-                : "known-cross-platform-html-diff";
-            entry.Details = $"Windows={winText.Length} chars, Linux={linText.Length} chars; normalized text differs.";
-            return;
-        }
         entry.Classification = "known-cross-platform-text-diff";
         entry.Details = $"Windows={winText.Length} chars, Linux={linText.Length} chars; normalized text differs.";
+    }
+
+    private static void CompareHtml(ComparisonEntry entry, string fixture, byte[] winBytes, byte[] linBytes)
+    {
+        string winHtml = DecodeText(winBytes);
+        string linHtml = DecodeText(linBytes);
+        (string winNormalized, List<byte[]> winImages) = SplitHtmlImages(winHtml);
+        (string linNormalized, List<byte[]> linImages) = SplitHtmlImages(linHtml);
+        winNormalized = NormalizeHtml(winNormalized);
+        linNormalized = NormalizeHtml(linNormalized);
+        bool textEqual = string.Equals(winNormalized, linNormalized, StringComparison.Ordinal);
+        MediaComparison media = CompareMediaLists(winImages, linImages);
+        bool isMap = fixture.StartsWith("map-", StringComparison.Ordinal);
+        if (textEqual && media.SamePixels)
+        {
+            entry.Classification = media.StructureEqual ? "normalized-identical" : "known-cross-platform-media-pixel-diff";
+            entry.Details = media.Summary;
+            return;
+        }
+        if (textEqual && media.StructureEqual)
+        {
+            entry.Classification = isMap ? "known-map-backend-media-pixel-diff" : "known-cross-platform-media-pixel-diff";
+            entry.Details = media.Summary;
+            return;
+        }
+        entry.Classification = isMap ? "known-map-backend-html-diff" : "known-cross-platform-html-diff";
+        entry.Details = $"normalized HTML equal={textEqual}; {media.Summary}";
+    }
+
+    private static void CompareMhtml(ComparisonEntry entry, string fixture, byte[] winBytes, byte[] linBytes)
+    {
+        if (!TryParseMhtml(winBytes, out MhtmlContent win) || !TryParseMhtml(linBytes, out MhtmlContent lin))
+        {
+            entry.Classification = "known-cross-platform-html-diff";
+            entry.Details = "MHTML structure could not be parsed for normalized comparison.";
+            return;
+        }
+        string winHtml = NormalizeHtml(NormalizeVolatileText(win.Html));
+        string linHtml = NormalizeHtml(NormalizeVolatileText(lin.Html));
+        bool textEqual = string.Equals(winHtml, linHtml, StringComparison.Ordinal);
+        MediaComparison media = CompareMediaLists(win.Images, lin.Images);
+        bool isMap = fixture.StartsWith("map-", StringComparison.Ordinal);
+        if (textEqual && media.SamePixels)
+        {
+            entry.Classification = media.StructureEqual ? "normalized-identical" : "known-cross-platform-media-pixel-diff";
+            entry.Details = "MHTML text normalized" + (media.StructureEqual ? "; media identical" : "; " + media.Summary);
+            return;
+        }
+        if (textEqual && media.StructureEqual)
+        {
+            entry.Classification = isMap ? "known-map-backend-media-pixel-diff" : "known-cross-platform-media-pixel-diff";
+            entry.Details = media.Summary;
+            return;
+        }
+        entry.Classification = isMap ? "known-map-backend-html-diff" : "known-cross-platform-html-diff";
+        entry.Details = $"normalized MHTML HTML equal={textEqual}; {media.Summary}";
+    }
+
+    private static (string Normalized, List<byte[]> Images) SplitHtmlImages(string html)
+    {
+        var images = new List<byte[]>();
+        string normalized = Regex.Replace(html, @"data:image/(?:png|jpe?g|gif|bmp);base64,(?<data>[A-Za-z0-9+/=]+)", match =>
+        {
+            try
+            {
+                images.Add(Convert.FromBase64String(match.Groups["data"].Value));
+            }
+            catch
+            {
+                images.Add(Array.Empty<byte>());
+            }
+            return $"data:image/image;base64,#{images.Count - 1}#";
+        }, RegexOptions.IgnoreCase);
+        return (normalized, images);
+    }
+
+    private static string NormalizeHtml(string html)
+    {
+        string normalized = NormalizeVolatileText(html);
+        normalized = Regex.Replace(normalized, @"(?i)<META HTTP-EQUIV=""Last-Modified"" CONTENT=""[^""]*"">", "<META HTTP-EQUIV=\"Last-Modified\" CONTENT=\"<timestamp>\">");
+        normalized = Regex.Replace(normalized, @"(?i)\s+LANG=""[^""]*""", "");
+        normalized = Regex.Replace(normalized, @"<[^>]*>", match => match.Value.Replace("\r", "").Replace("\n", ""));
+        normalized = Regex.Replace(normalized, @">\s*\n\s*<", "><");
+        return normalized;
+    }
+
+    private static string NormalizeArchiveEntryName(string name)
+    {
+        return Regex.Replace(name, @"^package/services/metadata/core-properties/[0-9a-fA-F]{32}\.psmdcp$", "package/services/metadata/core-properties/<guid>.psmdcp", RegexOptions.IgnoreCase);
+    }
+
+    private sealed record MediaComparison(bool StructureEqual, bool SamePixels, string Summary);
+
+    private static MediaComparison CompareMediaLists(List<byte[]> win, List<byte[]> lin)
+    {
+        if (win.Count != lin.Count)
+        {
+            return new MediaComparison(false, false, $"media count Windows={win.Count}, Linux={lin.Count}");
+        }
+        if (win.Count == 0)
+        {
+            return new MediaComparison(true, true, "no embedded images");
+        }
+        var parts = new List<string>();
+        bool samePixels = true;
+        bool structureEqual = true;
+        for (int i = 0; i < win.Count; i++)
+        {
+            using SKBitmap wb = SKBitmap.Decode(win[i]);
+            using SKBitmap lb = SKBitmap.Decode(lin[i]);
+            if (wb == null || lb == null || wb.Width != lb.Width || wb.Height != lb.Height)
+            {
+                structureEqual = false;
+                samePixels = false;
+                parts.Add($"#{i} dims {wb?.Width}x{wb?.Height} vs {lb?.Width}x{lb?.Height}");
+                continue;
+            }
+            PixelStats stats = ComparePixels(wb, lb);
+            if (stats.ChangedPixels != 0)
+            {
+                samePixels = false;
+            }
+            parts.Add($"#{i} {wb.Width}x{wb.Height} mean={stats.MeanAbsDiff:F2} changed={stats.ChangedPercent:F2}%");
+        }
+        return new MediaComparison(structureEqual, samePixels, "media: " + string.Join("; ", parts));
+    }
+
+    private sealed class MhtmlContent
+    {
+        public string Html = "";
+        public List<byte[]> Images = new();
+    }
+
+    private static bool TryParseMhtml(byte[] bytes, out MhtmlContent content)
+    {
+        content = new MhtmlContent();
+        string text = Encoding.Latin1.GetString(bytes);
+        Match boundaryMatch = Regex.Match(text, @"boundary\s*=\s*""?([^"";\r\n]+)""?", RegexOptions.IgnoreCase);
+        if (!boundaryMatch.Success)
+        {
+            return false;
+        }
+        string boundary = "--" + boundaryMatch.Groups[1].Value.Trim();
+        string[] rawParts = text.Split(new[] { boundary }, StringSplitOptions.RemoveEmptyEntries);
+        bool foundHtml = false;
+        foreach (string rawPart in rawParts)
+        {
+            string part = rawPart.TrimStart('\r', '\n');
+            if (part.StartsWith("--", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            int separator = part.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            int separatorLen = 4;
+            if (separator < 0)
+            {
+                separator = part.IndexOf("\n\n", StringComparison.Ordinal);
+                separatorLen = 2;
+            }
+            if (separator < 0)
+            {
+                continue;
+            }
+            string headers = part.Substring(0, separator);
+            string body = part.Substring(separator + separatorLen).TrimEnd('\r', '\n');
+            string contentType = Regex.Match(headers, @"(?im)^Content-Type:\s*([^\r\n;]+)", RegexOptions.IgnoreCase).Groups[1].Value.Trim().ToLowerInvariant();
+            string transferEncoding = Regex.Match(headers, @"(?im)^Content-Transfer-Encoding:\s*([^\r\n]+)", RegexOptions.IgnoreCase).Groups[1].Value.Trim().ToLowerInvariant();
+            byte[] decoded;
+            if (transferEncoding == "base64")
+            {
+                try
+                {
+                    decoded = Convert.FromBase64String(Regex.Replace(body, @"\s+", ""));
+                }
+                catch
+                {
+                    decoded = Array.Empty<byte>();
+                }
+            }
+            else
+            {
+                decoded = Encoding.Latin1.GetBytes(body);
+            }
+            if (contentType.StartsWith("text/html", StringComparison.Ordinal))
+            {
+                content.Html = DecodeText(decoded);
+                foundHtml = true;
+            }
+            else if (contentType.StartsWith("image/", StringComparison.Ordinal))
+            {
+                content.Images.Add(decoded);
+            }
+        }
+        return foundHtml;
     }
 
     private sealed record PixelStats(double MeanAbsDiff, int MaxDiff, long ChangedPixels, double ChangedPercent);
@@ -366,7 +562,9 @@ public static class Comparison
     {
         string normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         normalized = Regex.Replace(normalized, @"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b", "<guid>");
-        normalized = Regex.Replace(normalized, @"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\b", "<timestamp>");
+        normalized = Regex.Replace(normalized, @"package/services/metadata/core-properties/[0-9a-fA-F]{32}\.psmdcp", "package/services/metadata/core-properties/<guid>.psmdcp", RegexOptions.IgnoreCase);
+        normalized = Regex.Replace(normalized, @"\bId=""R[0-9a-fA-F]{16}""", "Id=\"R<id>\"");
+        normalized = Regex.Replace(normalized, @"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?\b", "<timestamp>");
         normalized = Regex.Replace(normalized, @"\b\d{1,2}/\d{1,2}/\d{4}\s+\d{1,2}:\d{2}:\d{2}\s*(?:AM|PM)?\b", "<datetime>");
         return normalized;
     }

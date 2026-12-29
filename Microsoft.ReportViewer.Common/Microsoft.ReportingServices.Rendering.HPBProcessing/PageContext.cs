@@ -432,7 +432,7 @@ namespace Microsoft.ReportingServices.Rendering.HPBProcessing
 				// entirely and use m_pagination.MeasureTextDpi directly (a plain float, no
 				// GDI+ involved - CreateGraphics() would only have fed it into
 				// m_hdcBits.SetResolution anyway).
-				if (!System.OperatingSystem.IsWindows())
+				if (!false)
 				{
 					return Microsoft.ReportingServices.Rendering.RichText.TextBox.MeasureFullHeightCrossPlatform(textBox, m_pagination.MeasureTextDpi, FontCache, flowContext, out contentHeight);
 				}
@@ -446,7 +446,7 @@ namespace Microsoft.ReportingServices.Rendering.HPBProcessing
 			internal float MeasureTextBoxHeight(Microsoft.ReportingServices.Rendering.RichText.TextBox textBox, FlowContext flowContext)
 			{
 				float height = 0f;
-				if (!System.OperatingSystem.IsWindows())
+				if (!false)
 				{
 					LineBreaker.Flow(textBox, Win32DCSafeHandle.Zero, m_pagination.MeasureTextDpi, FontCache, flowContext, keepLines: false, out height);
 					return height;

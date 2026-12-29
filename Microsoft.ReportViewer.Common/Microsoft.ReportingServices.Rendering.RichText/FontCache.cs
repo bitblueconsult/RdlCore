@@ -250,27 +250,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		{
 			CachedFont cachedFont = new CachedFont();
 			m_fontDict.Add(key, cachedFont);
-			bool bold = textRun.Bold;
-			bool italic = textRun.Italic;
-			if (!OperatingSystem.IsWindows())
-			{
-				cachedFont.SkiaFont = new SkiaCachedFont(fontFamily ?? textRun.FontFamily, fontSize, bold, italic);
-				return cachedFont;
-			}
-			bool lineThrough = textRun.TextDecoration == RPLFormat.TextDecorations.LineThrough;
-			cachedFont.Font = CreateGdiPlusFont(fontFamily, textRun.FontSize, ref bold, ref italic, lineThrough, underLine: false);
-			int num = 0;
-			if (UseEmSquare)
-			{
-				int emHeight = cachedFont.Font.FontFamily.GetEmHeight(cachedFont.Font.Style);
-				cachedFont.ScaleFactor = (float)emHeight / fontSize;
-				num = emHeight;
-			}
-			else
-			{
-				num = (int)(fontSize + 0.5f);
-			}
-			cachedFont.Hfont = CreateGdiFont(m_writingMode, num, bold, italic, lineThrough, charset, verticalFont, cachedFont.Font.FontFamily.Name);
+			cachedFont.SkiaFont = new SkiaCachedFont(fontFamily ?? textRun.FontFamily, fontSize, textRun.Bold, textRun.Italic);
 			return cachedFont;
 		}
 

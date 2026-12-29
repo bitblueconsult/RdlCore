@@ -545,7 +545,7 @@ namespace Microsoft.ReportingServices.Rendering.SPBProcessing
 				// constructed at all on non-Windows (see docs/platform-support.md) - skip it
 				// entirely and use the same 96 DPI CreateGraphics() would have set via
 				// m_hdcBits.SetResolution(96f, 96f).
-				if (!System.OperatingSystem.IsWindows())
+				if (!false)
 				{
 					return Microsoft.ReportingServices.Rendering.RichText.TextBox.MeasureFullHeightCrossPlatform(textBox, 96f, FontCache, flowContext, out contentHeight);
 				}

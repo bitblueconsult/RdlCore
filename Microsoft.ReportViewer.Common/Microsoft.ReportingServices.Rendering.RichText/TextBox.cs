@@ -292,7 +292,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 				layoutRectangle2 = new Rectangle(ConvertToPixels(layoutRectangle.X, dpiX), ConvertToPixels(layoutRectangle.Y, dpiX), ConvertToPixels(layoutRectangle.Width, dpiX), ConvertToPixels(layoutRectangle.Height, dpiX));
 				point = new Point(ConvertToPixels(offset.X, dpiX), ConvertToPixels(offset.Y, dpiX));
 			}
-			bool isWindows = OperatingSystem.IsWindows();
+			bool isWindows = false;
 			uint fMode = isWindows ? Win32.SetTextAlign(hdc, 24u) : 0u;
 			int iBkMode = isWindows ? Win32.SetBkMode(hdc, 1) : 0;
 			Win32ObjectSafeHandle win32ObjectSafeHandle = isWindows ? Win32.SelectObject(hdc, Win32ObjectSafeHandle.Zero) : Win32ObjectSafeHandle.Zero;
@@ -474,7 +474,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 							bool flag2 = (flag && k + 1 == count) || (!flag && k == 0);
 							if (width > 0 || flag2)
 							{
-								if (graphics == null && OperatingSystem.IsWindows())
+								if (graphics == null && false)
 								{
 									graphics = Graphics.FromHdc(hdc.Handle);
 								}

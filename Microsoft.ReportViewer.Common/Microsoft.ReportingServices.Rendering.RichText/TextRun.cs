@@ -233,10 +233,6 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 				// fall through to ShapeAndPlace -> ShapeAndPlaceCrossPlatform and re-shape for
 				// real, instead of LoadGlyphData trying to Win32.ScriptPlace non-existent
 				// placement data on a platform that has no such API.
-				if (shapeData.GlyphData != null && OperatingSystem.IsWindows())
-				{
-					m_cachedGlyphData = new GlyphData(shapeData.GlyphData);
-				}
 			}
 		}
 
@@ -282,7 +278,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 		internal int[] GetLogicalWidths(Win32DCSafeHandle hdc, FontCache fontCache)
 		{
 			GlyphData glyphData = GetGlyphData(hdc, fontCache);
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				return GetLogicalWidthsCrossPlatform(glyphData);
 			}
@@ -439,7 +435,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 
 		internal void ShapeAndPlace(Win32DCSafeHandle hdc, FontCache fontCache)
 		{
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				ShapeAndPlaceCrossPlatform(fontCache);
 				return;

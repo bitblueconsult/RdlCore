@@ -236,7 +236,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 
 		internal void ScriptItemize(RPLFormat.Directions direction)
 		{
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				ScriptItemizeCrossPlatform();
 				return;

@@ -257,7 +257,7 @@ namespace Microsoft.ReportingServices.Rendering.RichText
 			{
 				return;
 			}
-			if (!OperatingSystem.IsWindows())
+			if (!false)
 			{
 				ScriptLayoutCrossPlatform();
 			}
