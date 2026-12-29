@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Reporting.Map.WebForms;
 using Microsoft.Reporting.NETCore;
+using RdlCore.TestSupport;
 
 namespace RdlCore.ComparisonHarness;
 
@@ -41,6 +42,7 @@ public static class FixtureData
                     new() { Id = 3, Location = "POINT (2 2)", Value = 90 },
                 };
             case "map-trade-africa":
+            case "map-trade-africa-tiles":
                 return new List<SalesRow>
                 {
                     new() { Id = 1, City = "Casablanca", Location = "POINT (-7.5898 33.5731)", Value = 72 },
@@ -133,14 +135,14 @@ public static class Renderer
         }
 
         OfflineTileServer tileServer = null;
+        GeographicTileServer geoTileServer = null;
         if (Catalog.Fixtures.Any(f => f.HasOfflineTiles))
         {
             tileServer = new OfflineTileServer();
-            MapTileProvider.Default = new MapTileProvider
-            {
-                UrlTemplate = $"http://127.0.0.1:{tileServer.Port}/tiles/{{z}}/{{x}}/{{y}}.png",
-                TimeoutMilliseconds = 5000,
-            };
+        }
+        if (Catalog.Fixtures.Any(f => f.HasGeographicTiles))
+        {
+            geoTileServer = new GeographicTileServer();
         }
 
         try
@@ -150,6 +152,26 @@ public static class Renderer
                 if (!string.IsNullOrEmpty(fixtureFilter) && !string.Equals(fixture.Id, fixtureFilter, StringComparison.Ordinal))
                 {
                     continue;
+                }
+                if (fixture.HasGeographicTiles)
+                {
+                    MapTileProvider.Default = new MapTileProvider
+                    {
+                        UrlTemplate = $"http://127.0.0.1:{geoTileServer.Port}/tiles/{{z}}/{{x}}/{{y}}.png",
+                        TimeoutMilliseconds = 5000,
+                    };
+                }
+                else if (fixture.HasOfflineTiles)
+                {
+                    MapTileProvider.Default = new MapTileProvider
+                    {
+                        UrlTemplate = $"http://127.0.0.1:{tileServer.Port}/tiles/{{z}}/{{x}}/{{y}}.png",
+                        TimeoutMilliseconds = 5000,
+                    };
+                }
+                else
+                {
+                    MapTileProvider.Default = null;
                 }
                 string fixtureOutputDir = Path.Combine(platformDir, fixture.Id);
                 Directory.CreateDirectory(fixtureOutputDir);
@@ -169,6 +191,7 @@ public static class Renderer
         {
             MapTileProvider.Default = null;
             tileServer?.Dispose();
+            geoTileServer?.Dispose();
         }
 
         string manifestPath = Path.Combine(platformDir, "manifest.json");

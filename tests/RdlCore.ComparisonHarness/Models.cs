@@ -20,6 +20,7 @@ public sealed class FixtureDef
     public string DataSetName { get; init; } = "Data";
     public bool HasSubreport { get; init; }
     public bool HasOfflineTiles { get; init; }
+    public bool HasGeographicTiles { get; init; }
     public string[] Parameters { get; init; } = Array.Empty<string>();
 }
 

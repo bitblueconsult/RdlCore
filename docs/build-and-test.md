@@ -65,7 +65,7 @@ dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -
 powershell -File tests/RdlCore.ComparisonHarness/run-comparison.ps1
 ```
 
-The harness covers 127 fixture/format runs per platform including `PPTX-EDITABLE` (`<DeviceInfo><Editable>true</Editable></DeviceInfo>`) alongside the default raster `PPTX` runs. Editable text/shape/table XML is normalized and compared through the same archive comparison path; chart/map editable fallbacks compare as media pixel differences using the existing platform classifications.
+The harness covers 138 fixture/format runs per platform. Default `PPTX` is native editable output; `PPTX-RASTER` exercises the explicit `<DeviceInfo><Editable>false</Editable></DeviceInfo>` fallback. Native and raster text/shape/table XML is normalized and compared through the same archive comparison path; chart/map fallback media and raster slide images compare as media pixel differences using the existing platform classifications. `map-trade-africa-tiles` exercises an RDL `MapTileLayer` through an XYZ `MapTileProvider` against the harness's loopback `GeographicTileServer` (deterministic raster tiles generated from embedded Africa geometry; no external network).
 
 Outputs, per-platform manifests and the comparison report are written under `artifacts/2.1.0-comparison/` (`Reports/`, `windows/`, `linux/`, `comparison/`, `manifest.json`, `unsupported.md`). The comparison exits non-zero on any unexpected classification.
 

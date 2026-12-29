@@ -11,6 +11,7 @@
     <PackageReference Include="SkiaSharp" Version="4.154.0" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\RdlCore.TestSupport\GeographicTileServer.cs" Link="GeographicTileServer.cs" />
     <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="unsupported.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

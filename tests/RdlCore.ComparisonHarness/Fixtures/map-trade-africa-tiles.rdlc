@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSources>
+    <DataSource Name="LocalSource">
+      <ConnectionProperties>
+        <DataProvider>System.Data.DataSet</DataProvider>
+        <ConnectString>/* Local Connection */</ConnectString>
+      </ConnectionProperties>
+    </DataSource>
+  </DataSources>
+  <DataSets>
+    <DataSet Name="Trade">
+      <Query>
+        <DataSourceName>LocalSource</DataSourceName>
+        <CommandText>/* Local Query */</CommandText>
+      </Query>
+      <Fields>
+        <Field Name="Id">
+          <DataField>Id</DataField>
+          <rd:TypeName>System.Int32</rd:TypeName>
+        </Field>
+        <Field Name="Location">
+          <DataField>Location</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="City">
+          <DataField>City</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="Value">
+          <DataField>Value</DataField>
+          <rd:TypeName>System.Double</rd:TypeName>
+        </Field>
+      </Fields>
+    </DataSet>
+  </DataSets>
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Map Name="TradeInAfricaTileMap">
+            <MapDataRegions>
+              <MapDataRegion Name="TradeData">
+                <DataSetName>Trade</DataSetName>
+                <MapMember>
+                  <Group Name="TradeSitesGroup">
+                    <GroupExpressions>
+                      <GroupExpression>=Fields!Id.Value</GroupExpression>
+                    </GroupExpressions>
+                  </Group>
+                </MapMember>
+              </MapDataRegion>
+            </MapDataRegions>
+            <MapLayers>
+              <MapTileLayer Name="AfricaTiles">
+                <TileStyle>Road</TileStyle>
+              </MapTileLayer>
+              <MapPointLayer Name="TradeSites">
+                <MapDataRegionName>TradeData</MapDataRegionName>
+                <MapBindingFieldPairs>
+                  <MapBindingFieldPair>
+                    <FieldName>Id</FieldName>
+                    <BindingExpression>=Fields!Id.Value</BindingExpression>
+                  </MapBindingFieldPair>
+                </MapBindingFieldPairs>
+                <MapSpatialDataSet>
+                  <DataSetName>Trade</DataSetName>
+                  <SpatialField>Location</SpatialField>
+                  <MapFieldNames>
+                    <MapFieldName>Id</MapFieldName>
+                    <MapFieldName>City</MapFieldName>
+                    <MapFieldName>Value</MapFieldName>
+                  </MapFieldNames>
+                </MapSpatialDataSet>
+                <MapMarkerTemplate>
+                  <Label>=Fields!City.Value</Label>
+                  <Style>
+                    <FontFamily>DejaVu Sans</FontFamily>
+                    <FontSize>7pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#14213D</Color>
+                    <Border>
+                      <Color>#7F1D1D</Color>
+                      <Width>0.5pt</Width>
+                    </Border>
+                  </Style>
+                  <Size>10pt</Size>
+                  <LabelPlacement>Top</LabelPlacement>
+                  <MapMarker>
+                    <MapMarkerStyle>Circle</MapMarkerStyle>
+                  </MapMarker>
+                </MapMarkerTemplate>
+                <MapPointRules>
+                  <MapSizeRule>
+                    <DataValue>=Fields!Value.Value</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>4</BucketCount>
+                    <StartValue>30</StartValue>
+                    <EndValue>100</EndValue>
+                    <StartSize>4pt</StartSize>
+                    <EndSize>18pt</EndSize>
+                  </MapSizeRule>
+                  <MapColorRangeRule>
+                    <DataValue>=Fields!Value.Value</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>4</BucketCount>
+                    <StartValue>30</StartValue>
+                    <EndValue>100</EndValue>
+                    <LegendName>TradeLegend</LegendName>
+                    <LegendText>#FROMVALUE{N0} - #TOVALUE{N0}</LegendText>
+                    <ShowInColorScale>true</ShowInColorScale>
+                    <StartColor>#FDE68A</StartColor>
+                    <MiddleColor>#F59E0B</MiddleColor>
+                    <EndColor>#B91C1C</EndColor>
+                  </MapColorRangeRule>
+                </MapPointRules>
+              </MapPointLayer>
+            </MapLayers>
+            <MapViewport>
+              <Style>
+                <BackgroundColor>#BFE3F2</BackgroundColor>
+              </Style>
+              <MapCoordinateSystem>Geographic</MapCoordinateSystem>
+              <MapProjection>Mercator</MapProjection>
+              <MapLimits>
+                <MinimumX>-20</MinimumX>
+                <MinimumY>-37</MinimumY>
+                <MaximumX>53</MaximumX>
+                <MaximumY>38</MaximumY>
+              </MapLimits>
+              <ContentMargin>6pt</ContentMargin>
+            </MapViewport>
+            <MapLegends>
+              <MapLegend Name="TradeLegend">
+                <Style>
+                  <FontFamily>DejaVu Sans</FontFamily>
+                  <FontSize>8pt</FontSize>
+                  <Color>#1F2937</Color>
+                  <BackgroundColor>#F1F5F9</BackgroundColor>
+                  <Border>
+                    <Color>#94A3B8</Color>
+                    <Width>1pt</Width>
+                  </Border>
+                </Style>
+                <Position>BottomLeft</Position>
+                <Layout>Column</Layout>
+                <MapLegendTitle>
+                  <Style>
+                    <FontFamily>DejaVu Sans</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#0F2A44</Color>
+                  </Style>
+                  <Caption>Trade value index</Caption>
+                </MapLegendTitle>
+                
+              </MapLegend>
+            </MapLegends>
+            <MapTitles>
+              <MapTitle Name="AfricaTitle">
+                <Style>
+                  <FontFamily>DejaVu Sans</FontFamily>
+                  <FontSize>14pt</FontSize>
+                  <FontWeight>Bold</FontWeight>
+                  <Color>#0F2A44</Color>
+                  <TextAlign>Center</TextAlign>
+                </Style>
+                <Position>TopCenter</Position>
+                <Text>Trade in Africa (XYZ tiles)</Text>
+              </MapTitle>
+            </MapTitles>
+            <MapBorderSkin>
+              <MapBorderSkinType>Sunken</MapBorderSkinType>
+              <Style>
+                <BackgroundColor>#E2E8F0</BackgroundColor>
+                <Border>
+                  <Color>#475569</Color>
+                  <Width>1.5pt</Width>
+                </Border>
+              </Style>
+            </MapBorderSkin>
+            <Top>0in</Top>
+            <Left>0in</Left>
+            <Height>6in</Height>
+            <Width>6in</Width>
+          </Map>
+        </ReportItems>
+        <Height>6in</Height>
+      </Body>
+      <Width>6in</Width>
+      <Page>
+        <PageHeight>6.4in</PageHeight>
+        <PageWidth>6.4in</PageWidth>
+      </Page>
+    </ReportSection>
+  </ReportSections>
+</Report>

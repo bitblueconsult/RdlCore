@@ -11,6 +11,7 @@ COPY tests/RdlCore.Chart.PackageTests/*.cs tests/RdlCore.Chart.PackageTests/
 COPY tests/RdlCore.Chart.PackageTests/*.csproj tests/RdlCore.Chart.PackageTests/
 COPY tests/RdlCore.Chart.PackageTests/NuGet.config tests/RdlCore.Chart.PackageTests/
 COPY tests/RdlCore.ComparisonHarness/Fixtures/ tests/RdlCore.ComparisonHarness/Fixtures/
+COPY tests/RdlCore.TestSupport/ tests/RdlCore.TestSupport/
 
 RUN dotnet restore tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj --force
 

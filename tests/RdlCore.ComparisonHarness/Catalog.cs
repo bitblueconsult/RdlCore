@@ -17,7 +17,7 @@ public static class Catalog
         new() { Id = "CSV2", Format = "CSV2", Extension = ".csv" },
         new() { Id = "XML", Format = "XML", Extension = ".xml" },
         new() { Id = "PPTX", Format = "PPTX", Extension = ".pptx" },
-        new() { Id = "PPTX-EDITABLE", Format = "PPTX", DeviceInfo = "<DeviceInfo><Editable>true</Editable></DeviceInfo>", Extension = ".pptx" },
+        new() { Id = "PPTX-RASTER", Format = "PPTX", DeviceInfo = "<DeviceInfo><Editable>false</Editable></DeviceInfo>", Extension = ".pptx" },
     };
 
     private static readonly string[] AllFormats = FormatSpecs.Select(f => f.Id).ToArray();
@@ -25,7 +25,7 @@ public static class Catalog
     private static readonly string[] VisualFormats =
     {
         "PDF", "IMAGE-PNG", "IMAGE-JPEG", "HTML5", "HTML4.0", "MHTML",
-        "EXCELOPENXML", "EXCELTABLES", "WORDOPENXML", "PPTX", "PPTX-EDITABLE",
+        "EXCELOPENXML", "EXCELTABLES", "WORDOPENXML", "PPTX", "PPTX-RASTER",
     };
 
     public static readonly FixtureDef[] Fixtures =
@@ -104,6 +104,15 @@ public static class Catalog
             Features = new[] { "map", "geographic", "mercator", "embedded-polygons", "dataset-bound-points", "color-range-rule", "size-rule", "legend", "title" },
             Formats = VisualFormats,
             DataSetName = "Trade",
+        },
+        new()
+        {
+            Id = "map-trade-africa-tiles",
+            ReportFile = "map-trade-africa-tiles.rdlc",
+            Features = new[] { "map", "geographic", "mercator", "tile-layer", "xyz-tile-provider", "geographic-raster-tiles", "dataset-bound-points", "color-range-rule", "size-rule", "legend", "title" },
+            Formats = VisualFormats,
+            DataSetName = "Trade",
+            HasGeographicTiles = true,
         },
         new()
         {

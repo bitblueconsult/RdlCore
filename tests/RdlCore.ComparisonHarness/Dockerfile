@@ -12,6 +12,7 @@ COPY tests/RdlCore.ComparisonHarness/*.csproj tests/RdlCore.ComparisonHarness/
 COPY tests/RdlCore.ComparisonHarness/NuGet.config tests/RdlCore.ComparisonHarness/
 COPY tests/RdlCore.ComparisonHarness/unsupported.md tests/RdlCore.ComparisonHarness/
 COPY tests/RdlCore.ComparisonHarness/Fixtures/ tests/RdlCore.ComparisonHarness/Fixtures/
+COPY tests/RdlCore.TestSupport/ tests/RdlCore.TestSupport/
 
 RUN dotnet restore tests/RdlCore.ComparisonHarness/RdlCore.ComparisonHarness.csproj --force \
     && dotnet build tests/RdlCore.ComparisonHarness/RdlCore.ComparisonHarness.csproj -c Debug --no-restore

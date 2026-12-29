@@ -55,6 +55,28 @@ namespace Microsoft.ReportViewer.DataVisualization.VisualRegressionTests
 		}
 
 		[TestMethod]
+		public void MapTileProvider_UsesBearerTokenAndCustomHeaders()
+		{
+			byte[] png = CreatePng(16, 16, new SKColor(255, 128, 0));
+			using var server = new FakeTileServer(png);
+			var provider = new MapTileProvider
+			{
+				UrlTemplate = $"http://127.0.0.1:{server.Port}/tiles/{{z}}/{{x}}/{{y}}.png",
+				BearerToken = "secret-token",
+				TimeoutMilliseconds = 3000
+			};
+			provider.Headers["X-Custom"] = "header-value";
+
+			byte[] first = provider.FetchTile(4, 2, 3, out string error);
+			Assert.IsNull(error);
+			CollectionAssert.AreEqual(png, first);
+			var request = server.Requests[0];
+			Assert.AreEqual("/tiles/4/2/3.png", request.Path);
+			Assert.AreEqual("Bearer secret-token", request.Headers["Authorization"]);
+			Assert.AreEqual("header-value", request.Headers["X-Custom"]);
+		}
+
+		[TestMethod]
 		public void MapTileProvider_UsesDiskCacheAcrossInstances()
 		{
 			byte[] png = CreatePng(16, 16, new SKColor(0, 128, 0));
