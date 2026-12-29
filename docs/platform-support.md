@@ -18,6 +18,17 @@ The new rendering abstractions are intended to support a gradual migration away 
 | IMAGE rendering (raster: BMP/GIF/JPEG/PNG/TIFF) | Yes | Partial (JPEG/PNG only, 2026-07-31) | Not yet tested | Skia-backed raster surface complete for JPEG/PNG (see "IMAGE renderer" section below), including Chart/Gauge/Map content embedding, WSL-verified with real rendered PNGs. BMP/GIF stay Windows-only (SkiaSharp's `SKImage.Encode` doesn't support those formats); TIFF has no portable equivalent attempted |
 | IMAGE rendering (EMF/EMF+) | Yes | No | Not applicable | Permanent, architectural — `MetafileGraphics.NewPage` needs a raw Windows HDC (`Graphics.GetHdc()`/`Metafile` construction), same class of wall as Chart's `SaveIntoMetafile` below. Guard rather than port |
 
+## Cai.RdlCore 2.1.0
+
+Package `2.1.0` keeps the Skia-only direction of 2.0.0 and adds:
+
+- **Map restored with Skia** (Milestones M1-M6): portable image/NamedImage/tile/border assets, border clipping, buffered/grid-section rendering, hot-region paths, static/dataset-bound/WKT spatial population with category rules and color-scale legends, and the optional XYZ `MapTileProvider` with headers/basic/bearer auth, memory/disk cache, timeouts, and offline/embedded default. Windows still uses the GDI+ map surface; Linux uses Skia. Map EMF output remains permanently Windows-only (`PlatformNotSupportedException` elsewhere).
+- **New renderers:** `CSV2` (tabular-only CSV), `EXCELTABLES` (one worksheet per table), and raster `PPTX` (one slide image per report page).
+- **Performance P1-P4:** reduced PDFWriter/RichText/RPL allocations, reused Skia paints/paths/bitmaps, cached chart text/fonts/font keys/glyph advances, and pooled/span-based parsing.
+- **RichText/PDF pipeline:** on Windows the rendering/pagination text path now uses the same Skia/HarfBuzz itemization, shaping, metrics, and font pipeline as Linux, fixing default embedded-font PDF text output on Windows (previously GDI font cache data could be mismatched with the cross-platform writer).
+- **Comparison harness:** `tests/RdlCore.ComparisonHarness` renders 96 fixture/format runs per platform from the packed package (tabular groups/merges, chart/sparkline, rich text/embedded image, subreports/parameters/expressions, static/dataset/WKT/offline-tile maps; all supported formats). The 2.1.0 Windows-vs-Linux comparison has 0 unexpected differences; 6 runs are byte-identical (CSV/CSV2/XML), 9 are normalized-identical (HTML/MHTML/archives after dates/IDs/LANG normalization), 15 are archive-normalized-identical (package timestamps/metadata), and the rest are classified known font-rendering or map-backend differences with per-run metrics in `artifacts/2.1.0-comparison/comparison/report.md`. Removed/Windows-only surfaces are documented in `artifacts/2.1.0-comparison/unsupported.md`.
+- `System.Drawing.Common` remains a compile-time dependency because legacy Chart model signatures expose GDI-typed members; complete removal is tracked for **2.2.0**.
+
 ## Known gaps
 
 - The broader reporting pipeline still contains legacy Windows-specific assumptions in other paths.
@@ -45,11 +56,11 @@ There are **three separate, parallel GDI+-coupled rendering engines** in the sol
 
 ### Cai.RdlCore 2.0.0 stripped Skia-only branch
 
-Package `2.0.0` removes Gauge, Map, WinForms viewer, binary Excel (`Excel`/XLS), binary Word (`WORD`/DOC), EMF/EMFPLUS/metafile and SVG chart export. Remaining supported formats are `PDF`, `IMAGE` PNG/JPEG, `HTML5`, `HTML4.0`, `MHTML`, `EXCELOPENXML`, `WORDOPENXML`, `CSV`, and `XML`. Removed formats and removed report item types (Gauge/Map) fail explicitly instead of invoking GDI+.
+Package `2.0.0` removes Gauge, Map, WinForms viewer, binary Excel (`Excel`/XLS), binary Word (`WORD`/DOC), EMF/EMFPLUS/metafile and SVG chart export. Remaining supported formats are `PDF`, `IMAGE` PNG/JPEG, `HTML5`, `HTML4.0`, `MHTML`, `EXCELOPENXML`, `WORDOPENXML`, `CSV`, and `XML`. Removed formats and removed report item types (Gauge/Map) fail explicitly instead of invoking GDI+. Package `2.1.0` restores Map on Skia and adds `CSV2`, `EXCELTABLES`, and `PPTX`; see the 2.1.0 section above.
 
 Chart, Sparkline, IMAGE PNG/JPEG, PDF, HTML, XLSX and DOCX paths run through Skia/portable image and text code on all platforms; Windows no longer selects the chart GDI backend. `Microsoft.ReportViewer.WinForms` is removed from the solution. The `with-windows-gdi` branch preserves the full Windows/GDI-compatible 1.0.2 implementation.
 
-`System.Drawing.Common` is still a package dependency because the legacy Chart model exposes GDI-typed properties (`Font`, `GraphicsPath`, `Pen`, `Image`, etc.) throughout its public/internal API. The supported rendering paths do not load GDI+ native libraries on Linux (validated without `libgdiplus`). A future complete removal requires replacing those model contracts with portable drawing descriptors; that is larger than the renderer/engine stripping done here.
+`System.Drawing.Common` is still a package dependency in 2.1.0 because the legacy Chart model exposes GDI-typed properties (`Font`, `GraphicsPath`, `Pen`, `Image`, etc.) throughout its public/internal API. The supported rendering paths do not load GDI+ native libraries on Linux (validated without `libgdiplus`). Complete removal requires replacing those model contracts with portable drawing descriptors; it is deferred to package **2.2.0**.
 
 ### Linux packaged Chart/Sparkline verification (Cai.RdlCore 1.0.2 - 2026-12-27)
 

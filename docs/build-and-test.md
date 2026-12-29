@@ -35,12 +35,12 @@ These tests consume the actual NuGet package from `artifacts/` rather than a pro
 From the repository root:
 
 ```powershell
-# 1. Build the local package (currently Cai.RdlCore 2.0.0)
+# 1. Build the local package (currently Cai.RdlCore 2.1.0)
 dotnet pack Microsoft.ReportViewer.NETCore/Microsoft.ReportViewer.NETCore.csproj -c Release -o artifacts
 
 # 2. If rebuilding the same version locally, clear the stale global-package copy
-if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.0.0") {
-    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.0.0"
+if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.1.0") {
+    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.1.0"
 }
 
 # 3. Build the no-libgdiplus test image and run package tests (includes memory loop)
@@ -55,6 +55,17 @@ For direct Windows validation of the same package:
 ```powershell
 dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -c Debug --filter "TestCategory!=Memory"
 ```
+
+## Windows vs Linux comparison harness
+
+`tests/RdlCore.ComparisonHarness` renders deterministic fixtures through the packed `Cai.RdlCore` package on Windows and in the no-libgdiplus Docker image (`mcr.microsoft.com/dotnet/sdk:10.0` + `libfontconfig1` + `fonts-dejavu-core`), then classifies every difference.
+
+```powershell
+# after packing artifacts/Cai.RdlCore.2.1.0.nupkg
+powershell -File tests/RdlCore.ComparisonHarness/run-comparison.ps1
+```
+
+Outputs, per-platform manifests and the comparison report are written under `artifacts/2.1.0-comparison/` (`Reports/`, `windows/`, `linux/`, `comparison/`, `manifest.json`, `unsupported.md`). The comparison exits non-zero on any unexpected classification.
 
 ## Verifying cross-platform paths under WSL
 

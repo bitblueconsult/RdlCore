@@ -6,6 +6,17 @@
 This project is a **fork of RdlCore**, based on the work and modifications made by **ShadowedMists**, which itself is a fork of **lkosson/reportviewercore**.
 
 The goal of this fork is to provide a fully functional RDLC/RDL reporting engine for **.NET 10**, supporting both **Windows** and **Linux** environments, while removing legacy GDI+ dependencies and fixing multiple issues discovered during the migration to a true cross-platform architecture.
+
+## 2.1.0 (Skia Map, tabular/PPTX renderers, performance)
+
+- Restored the Map renderer on the Skia-only line: Skia Map backend and parity coverage, static/dataset-bound/WKT spatial data with rules and color-scale legends, portable image/tile/border assets, and the optional XYZ `MapTileProvider` (headers/auth, memory/disk cache, timeouts, offline tile fixtures). Map EMF output remains explicitly Windows-only.
+- Added `CSV2` (tabular-only CSV), `EXCELTABLES` (one worksheet per table), and raster `PPTX` exporters.
+- Applied the PDF/IMAGE/Chart/RichText performance work (P1-P4): pooled/reused Skia objects, cached text layouts/fonts/font keys/glyph advances, and span/array-pool parsing.
+- Unified RichText/PDF text shaping, measurement, and pagination on the Skia/HarfBuzz pipeline on both Windows and Linux, fixing default embedded-font PDF text rendering on Windows.
+- Added `tests/RdlCore.ComparisonHarness`: deterministic RDL fixtures and a Windows-vs-Linux comparison run covering features and the supported formats (`PDF`, `IMAGE` PNG/JPEG, `HTML5`, `HTML4.0`, `MHTML`, `EXCELOPENXML`, `EXCELTABLES`, `WORDOPENXML`, `CSV`, `CSV2`, `XML`, `PPTX`). See `docs/platform-support.md` and `artifacts/2.1.0-comparison/`.
+- Removed formats and items from 2.0.0 (Gauge, WinForms viewer, binary XLS/DOC, EMF/metafile/SVG, BMP/GIF/TIFF/EMF IMAGE) remain unsupported and fail explicitly.
+- `System.Drawing.Common` remains a compile-time dependency for legacy Chart model signatures; complete removal is deferred to **2.2.0**.
+
 ## 2.0.0 (Skia-only stripped package)
 
 - Removed Gauge, Map, WinForms viewer, binary Excel/XLS, binary Word/DOC, EMF/metafile and SVG chart export from the Skia-only line.
