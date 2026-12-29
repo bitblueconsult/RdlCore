@@ -65,6 +65,8 @@ dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -
 powershell -File tests/RdlCore.ComparisonHarness/run-comparison.ps1
 ```
 
+The harness covers 127 fixture/format runs per platform including `PPTX-EDITABLE` (`<DeviceInfo><Editable>true</Editable></DeviceInfo>`) alongside the default raster `PPTX` runs. Editable text/shape/table XML is normalized and compared through the same archive comparison path; chart/map editable fallbacks compare as media pixel differences using the existing platform classifications.
+
 Outputs, per-platform manifests and the comparison report are written under `artifacts/2.1.0-comparison/` (`Reports/`, `windows/`, `linux/`, `comparison/`, `manifest.json`, `unsupported.md`). The comparison exits non-zero on any unexpected classification.
 
 ## Verifying cross-platform paths under WSL

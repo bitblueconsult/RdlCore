@@ -1,5 +1,8 @@
 using Microsoft.ReportingServices.Interfaces;
 using Microsoft.ReportingServices.OnDemandReportRendering;
+using Microsoft.ReportingServices.Rendering.HPBProcessing;
+using Microsoft.ReportingServices.Rendering.ImageRenderer;
+using Microsoft.ReportingServices.Rendering.RPLProcessing;
 
 using SkiaSharp;
 using System;
@@ -19,6 +22,11 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 
 		protected override void InternalRender(Microsoft.ReportingServices.OnDemandReportRendering.Report report, NameValueCollection reportServerParameters, NameValueCollection deviceInfo, NameValueCollection clientCapabilities, CreateAndRegisterStream createAndRegisterStream)
 		{
+			if (IsEditableEnabled(deviceInfo))
+			{
+				RenderEditable(report, reportServerParameters, deviceInfo, clientCapabilities, createAndRegisterStream);
+				return;
+			}
 			var pageStreams = new List<MemoryStream>();
 			var imageRenderer = new Microsoft.ReportingServices.Rendering.ImageRenderer.ImageRenderer();
 			var imageDeviceInfo = new NameValueCollection(deviceInfo ?? new NameValueCollection());
@@ -53,6 +61,75 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			}
 			Stream output = createAndRegisterStream(report.Name, "pptx", null, "application/vnd.openxmlformats-officedocument.presentationml.presentation", willSeek: true, StreamOper.CreateAndRegister);
 			WritePackage(output, pages);
+		}
+
+		private static bool IsEditableEnabled(NameValueCollection deviceInfo)
+		{
+			if (deviceInfo == null)
+			{
+				return false;
+			}
+			for (int i = 0; i < deviceInfo.Count; i++)
+			{
+				string key = deviceInfo.GetKey(i);
+				if (!string.Equals(key, "Editable", StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+				string value = deviceInfo.Get(i);
+				if (bool.TryParse(value, out bool parsed))
+				{
+					return parsed;
+				}
+				return string.Equals(value, "1", StringComparison.Ordinal) || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase);
+			}
+			return false;
+		}
+
+		private void RenderEditable(Microsoft.ReportingServices.OnDemandReportRendering.Report report, NameValueCollection reportServerParameters, NameValueCollection deviceInfo, NameValueCollection clientCapabilities, CreateAndRegisterStream createAndRegisterStream)
+		{
+			var editableDeviceInfo = new NameValueCollection(deviceInfo ?? new NameValueCollection());
+			editableDeviceInfo["OutputFormat"] = "PNG";
+			if (string.IsNullOrEmpty(editableDeviceInfo["DpiX"]))
+			{
+				editableDeviceInfo["DpiX"] = "96";
+			}
+			if (string.IsNullOrEmpty(editableDeviceInfo["DpiY"]))
+			{
+				editableDeviceInfo["DpiY"] = "96";
+			}
+			Hashtable renderProperties = new Hashtable();
+			var paginationSettings = new PaginationSettings(report, editableDeviceInfo);
+			paginationSettings.MeasureImageDpiX = paginationSettings.DpiX;
+			paginationSettings.MeasureImageDpiY = paginationSettings.DpiY;
+			paginationSettings.MeasureTextDpi = paginationSettings.DpiX;
+			paginationSettings.UseGenericDefault = true;
+			Stream output = createAndRegisterStream(report.Name, "pptx", null, "application/vnd.openxmlformats-officedocument.presentationml.presentation", willSeek: true, StreamOper.CreateAndRegister);
+			using (var hpbProcessing = new Microsoft.ReportingServices.Rendering.HPBProcessing.HPBProcessing(report, paginationSettings, createAndRegisterStream, ref renderProperties))
+			{
+				hpbProcessing.SetContext(hpbProcessing.PaginationSettings.StartPage, hpbProcessing.PaginationSettings.EndPage);
+				using (var renderer = new Renderer(physicalPagination: true))
+				using (var writer = new PptxEditableWriter(renderer, output, disposeRenderer: false, createAndRegisterStream, paginationSettings.DpiX, paginationSettings.DpiY))
+				{
+					writer.BeginReport(paginationSettings.MeasureTextDpi, paginationSettings.MeasureTextDpi);
+					int pageNumber = paginationSettings.StartPage;
+					while (true)
+					{
+						hpbProcessing.GetNextPage(out RPLReport rplReport);
+						if (rplReport == null)
+						{
+							break;
+						}
+						renderer.ProcessPage(rplReport, pageNumber, hpbProcessing.SharedFontCache, hpbProcessing.GlyphCache);
+						rplReport.Release();
+						rplReport = null;
+						pageNumber++;
+					}
+					writer.EndReport();
+					PptxEditableWriter.WritePackage(output, writer.Slides, writer.Media, writer.PageWidthMm, writer.PageHeightMm);
+				}
+			}
+			output.Flush();
 		}
 
 		private static void WritePackage(Stream output, List<byte[]> pages)

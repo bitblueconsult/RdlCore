@@ -134,7 +134,7 @@ public static class Comparison
             ComparePdf(entry, fixture, winBytes, linBytes);
             return;
         }
-        if (variant is "EXCELOPENXML" or "EXCELTABLES" or "WORDOPENXML" or "PPTX")
+        if (variant is "EXCELOPENXML" or "EXCELTABLES" or "WORDOPENXML" or "PPTX" or "PPTX-EDITABLE")
         {
             CompareArchive(entry, fixture, variant, winBytes, linBytes);
             return;

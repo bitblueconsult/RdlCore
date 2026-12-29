@@ -109,7 +109,7 @@ public static class Renderer
         string platformDir = Path.Combine(root, platform);
         if (Directory.Exists(platformDir))
         {
-            Directory.Delete(platformDir, recursive: true);
+            CleanDirectory(platformDir);
         }
         Directory.CreateDirectory(platformDir);
         string reportsDir = Path.Combine(root, "Reports");
@@ -176,6 +176,48 @@ public static class Renderer
         Comparison.WriteRootManifest(root);
         Console.WriteLine($"Rendered {manifest.Runs.Count(r => r.Status == "ok")}/{manifest.Runs.Count} runs for {platform}.");
         return manifest;
+    }
+
+    private static void CleanDirectory(string path)
+    {
+        foreach (string file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+        foreach (string directory in Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories)
+            .OrderByDescending(d => d.Length))
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+        try
+        {
+            Directory.Delete(path, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     public static void Prepare(string root, string fixturesSourceDir)

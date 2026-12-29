@@ -888,7 +888,24 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			try
 			{
 				Array.Fill(array, int.MaxValue, 0, columnCount);
-				ProcessTablixContainerCore(tablix, position, rowStarts, columnStarts, rowCount, columnCount, array);
+				if (Writer.SupportsNativeTablix)
+				{
+					List<RPLTablixRow> bufferedRows = new List<RPLTablixRow>();
+					RPLTablixRow row;
+					while ((row = tablix.GetNextRow()) != null)
+					{
+						bufferedRows.Add(row);
+					}
+					if (Writer.TryProcessNativeTablix(tablix, position, rowStarts, columnStarts, rowCount, columnCount, bufferedRows))
+					{
+						return;
+					}
+					ProcessTablixContainerCore(tablix, position, rowStarts, columnStarts, rowCount, columnCount, array, bufferedRows);
+				}
+				else
+				{
+					ProcessTablixContainerCore(tablix, position, rowStarts, columnStarts, rowCount, columnCount, array, null);
+				}
 			}
 			finally
 			{
@@ -896,7 +913,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			}
 		}
 
-		private void ProcessTablixContainerCore(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts, int rowCount, int columnCount, int[] array)
+		private void ProcessTablixContainerCore(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts, int rowCount, int columnCount, int[] array, List<RPLTablixRow> bufferedRows)
 		{
 			Writer.ProcessFixedHeaders(tablix, position, rowStarts, columnStarts);
 			List<Border> list = null;
@@ -905,8 +922,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			List<Border> list4 = null;
 			int num = 0;
 			int num2 = -1;
+			int bufferedRowIndex = 0;
 			RPLTablixRow nextRow;
-			while ((nextRow = tablix.GetNextRow()) != null)
+			while ((nextRow = bufferedRows != null
+				? (bufferedRowIndex < bufferedRows.Count ? bufferedRows[bufferedRowIndex++] : null)
+				: tablix.GetNextRow()) != null)
 			{
 				SharedRenderer.CalculateColumnZIndexes(tablix, nextRow, num, array);
 				RPLTablixOmittedRow rPLTablixOmittedRow = nextRow as RPLTablixOmittedRow;

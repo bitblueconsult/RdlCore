@@ -233,6 +233,18 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		{
 		}
 
+		/// <summary>
+		/// When true, Renderer buffers the tablix rows and offers them to
+		/// <see cref="TryProcessNativeTablix"/> before falling back to the normal
+		/// cell-by-cell rendering path. Default writer behavior is unchanged.
+		/// </summary>
+		internal virtual bool SupportsNativeTablix => false;
+
+		internal virtual bool TryProcessNativeTablix(RPLTablix tablix, RectangleF position, float[] rowStarts, float[] columnStarts, int rowCount, int columnCount, List<RPLTablixRow> rows)
+		{
+			return false;
+		}
+
 		internal virtual void ProcessLabel(string uniqueName, string label, PointF point)
 		{
 		}

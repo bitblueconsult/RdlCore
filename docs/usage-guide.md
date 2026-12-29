@@ -61,7 +61,18 @@ byte[] xlsx = report.Render("EXCELOPENXML");  // Excel Open XML (.xlsx)
 | `EXCEL` | Excel 97-2003 (`.xls`) | |
 | `EXCELOPENXML` | Excel Open XML (`.xlsx`) | |
 
-Other supported format strings (`IMAGE`, `WORD`, `WORDOPENXML`, `CSV`, `XML`) follow the same `Render(string)` call — see [README.md](../README.md#supported-rendering-formats) for the full list and Linux caveats.
+Other supported format strings (`IMAGE`, `WORD`, `WORDOPENXML`, `CSV`, `XML`, `PDF`, `HTML4.0`, `HTML5`, `MHTML`, `EXCELOPENXML`, `EXCELTABLES`, `CSV2`, `PPTX`) follow the same `Render(string)` call — see [README.md](../README.md) and `docs/platform-support.md` for the full list and Linux caveats.
+
+### Editable PowerPoint (`PPTX` with `Editable=true`)
+
+`PPTX` renders one raster picture per report page by default. To request native, editable slides:
+
+```csharp
+const string editableDeviceInfo = "<DeviceInfo><Editable>true</Editable></DeviceInfo>";
+byte[] pptx = report.Render("PPTX", editableDeviceInfo);
+```
+
+Native mode emits text boxes/text runs (selectable and editable), simple shapes/lines/borders, native PowerPoint tables for simple unmerged tablixes, and picture shapes for embedded images and chart/map fallbacks. Merged/grouped tablixes and other complex cells remain editable as text/shape objects rather than being flattened. Chart/map text stays inside its picture fallback. PowerPoint performs final line wrapping/clipping, vertical/rotated text is emitted horizontally, and background image tiling is approximated as a single stretched picture. Omitting `Editable` or setting it to `false` preserves the default raster output and existing visual fidelity.
 
 If you need the MIME type and file extension for the format at runtime (e.g. to set response headers), use the overload that returns them as `out` parameters instead of hardcoding them:
 

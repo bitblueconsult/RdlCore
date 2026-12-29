@@ -207,6 +207,38 @@ internal static class ReportFactory
 </Report>";
     }
 
+    public static string BuildMultiPageTablixRdl()
+    {
+        return @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Report xmlns=""http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition"" xmlns:rd=""http://schemas.microsoft.com/SQLServer/reporting/reportdesigner"">
+  <DataSources><DataSource Name=""LocalSource""><ConnectionProperties><DataProvider>System.Data.DataSet</DataProvider><ConnectString>/* Local Connection */</ConnectString></ConnectionProperties></DataSource></DataSources>
+  <DataSets><DataSet Name=""Data""><Query><DataSourceName>LocalSource</DataSourceName><CommandText>/* Local Query */</CommandText></Query><Fields>
+    <Field Name=""Category""><DataField>Category</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+    <Field Name=""Value""><DataField>Value</DataField><rd:TypeName>System.Double</rd:TypeName></Field>
+  </Fields></DataSet></DataSets>
+  <ReportSections><ReportSection><Body><ReportItems>
+    <Tablix Name=""PagedTable""><DataSetName>Data</DataSetName>
+      <TablixBody>
+        <TablixColumns><TablixColumn><Width>1.5in</Width></TablixColumn><TablixColumn><Width>1.5in</Width></TablixColumn></TablixColumns>
+        <TablixRows>
+          <TablixRow><Height>0.25in</Height><TablixCells>
+            <TablixCell><CellContents><Textbox Name=""HeaderCategory""><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>Category</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs><Style /></Textbox></CellContents></TablixCell>
+            <TablixCell><CellContents><Textbox Name=""HeaderValue""><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>Value</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs><Style /></Textbox></CellContents></TablixCell>
+          </TablixCells></TablixRow>
+          <TablixRow><Height>0.25in</Height><TablixCells>
+            <TablixCell><CellContents><Textbox Name=""CellCategory""><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Category.Value</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs><Style /></Textbox></CellContents></TablixCell>
+            <TablixCell><CellContents><Textbox Name=""CellValue""><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!Value.Value</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs><Style /></Textbox></CellContents></TablixCell>
+          </TablixCells></TablixRow>
+        </TablixRows>
+      </TablixBody>
+      <TablixColumnHierarchy><TablixMembers><TablixMember /><TablixMember /></TablixMembers></TablixColumnHierarchy>
+      <TablixRowHierarchy><TablixMembers><TablixMember /><TablixMember><Group Name=""Details""><GroupExpressions><GroupExpression>=Fields!Value.Value</GroupExpression></GroupExpressions></Group></TablixMember></TablixMembers></TablixRowHierarchy>
+      <Top>0in</Top><Left>0in</Left><Height>1in</Height><Width>3in</Width>
+    </Tablix>
+  </ReportItems><Height>1in</Height></Body><Width>3in</Width><Page><PageHeight>0.75in</PageHeight><PageWidth>4in</PageWidth></Page></ReportSection></ReportSections>
+</Report>";
+    }
+
     public static string BuildGaugeRdl()
     {
         return @"<?xml version=""1.0"" encoding=""utf-8""?>
