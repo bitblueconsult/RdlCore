@@ -45,7 +45,7 @@ Package `2.1.0` keeps the Skia-only direction of 2.0.0 and adds:
 
 ## Chart, Gauge, and Map rendering (GDI+)
 
-There are **three separate, parallel GDI+-coupled rendering engines** in the solution, not one: Chart (`Microsoft.Reporting.Chart.WebForms`), Gauge (`Microsoft.Reporting.Gauge.WebForms`), and Map (`Microsoft.Reporting.Map.WebForms`). Chart and Gauge are actively being migrated to the Ports & Adapters design in `docs/rendering-abstractions.md`; Map's migration is deferred (LOW priority, scheduled after PDF Phase 1 — see `docs/decisions.md`), since its built-in Bing Maps tile-layer integration is independently end-of-lifed for RDL/RDLC consumers.
+There are **three separate, parallel rendering engines** in the solution, not one: Chart (`Microsoft.Reporting.Chart.WebForms`), Gauge (`Microsoft.Reporting.Gauge.WebForms`), and Map (`Microsoft.Reporting.Map.WebForms`). Chart and Gauge use the Ports & Adapters design in `docs/rendering-abstractions.md`; Chart has a Skia backend, Gauge remains Windows-only. Map was restored on the 2.1.0 Skia-only line with its own Skia backend and portable spatial/tile pipeline (see the Map rows below and `docs/decisions.md`); its legacy Bing Maps metadata integration remains end-of-lifed, and EMF map output remains Windows-only.
 
 | Area | Windows | Linux/macOS | Notes |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ Package `Cai.RdlCore` version `1.0.2` is built from base commit `6782cfec5d4f562
 
 **Chart/Sparkline test coverage:** column, bar, line, pie, area, stacked column, range, scatter, 3D column, Sunburst; line Sparkline as a Chart item through `LocalReport.Render`; titles, legends, axis labels, data labels, long/wrapped labels; embedded/tiled background images and marker images; repeated PDF+PNG render loop with Linux RSS growth assertion. Charts are rendered on Linux with no GDI+ `PlatformNotSupportedException`/`DllNotFoundException` first-chance exceptions.
 
-**Remaining Linux limitations:** Gauge; Map (deferred); EMF/metafile/SVG chart export; `ChartImage.GetImage(): Bitmap`; WinForms viewer; binary Excel; BMP/GIF/TIFF/EMF/EMFPLUS IMAGE output; custom arrow line caps in SmartLabels. PDF/HTML/Excel/Word output outside these paths continues to use the existing cross-platform renderers.
+**Remaining Linux limitations:** Gauge; Map EMF output (Map itself was restored on the 2.1.0 Skia line; see the 2.1.0 section above); EMF/metafile/SVG chart export; `ChartImage.GetImage(): Bitmap`; WinForms viewer; binary Excel; BMP/GIF/TIFF/EMF/EMFPLUS IMAGE output; custom arrow line caps in SmartLabels. PDF/HTML/Excel/Word output outside these paths continues to use the existing cross-platform renderers.
 
 ### Known permanent/architectural gaps (no cross-platform equivalent attempted)
 

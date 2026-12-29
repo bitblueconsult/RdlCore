@@ -13,4 +13,4 @@ This folder contains documentation for RdlCore. Most of it is internal — for m
 - [decisions.md](decisions.md) — captures the main architecture decisions behind the new abstraction layer
 - [renderer-extension-guide.md](renderer-extension-guide.md) — explains how to add another renderer implementation behind the existing interfaces
 - [troubleshooting.md](troubleshooting.md) — collects common issues and their likely fixes
-- [examples.md](examples.md) — shows small examples for the Excel, PDF, and resource adapter entry points
+- [examples.md](examples.md) — shows small examples for the Excel, PDF, resource adapter, and optional OSM/XYZ map tile provider entry points

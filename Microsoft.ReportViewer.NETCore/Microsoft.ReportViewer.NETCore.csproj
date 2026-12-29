@@ -47,7 +47,4 @@
 		<ProjectReference Include="..\Microsoft.ReportViewer.DataVisualization\Microsoft.ReportViewer.DataVisualization.csproj" PrivateAssets="all" />
 		<ProjectReference Include="..\Microsoft.ReportViewer.ProcessingObjectModel\Microsoft.ReportViewer.ProcessingObjectModel.csproj" PrivateAssets="all" />
 	</ItemGroup>
-
-
-	<Import Project="ILRepack.targets" />
 </Project>

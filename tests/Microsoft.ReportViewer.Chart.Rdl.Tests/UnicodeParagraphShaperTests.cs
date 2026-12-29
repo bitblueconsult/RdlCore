@@ -40,13 +40,13 @@ namespace Microsoft.ReportViewer.Chart.Rdl.Tests
             List<ShapedRunItem> runs = UnicodeParagraphShaper.Shape(text, font);
 
             Assert.IsTrue(runs.Count >= 2, "Mixed-script text should produce more than one run");
-            int expectedNextStart = 0;
+            int nextStart = 0;
             foreach (ShapedRunItem run in runs)
             {
-                Assert.AreEqual(expectedNextStart, run.CharPos, "Runs should be contiguous with no gaps or overlaps");
-                expectedNextStart += run.Length;
+                Assert.AreEqual(nextStart, run.CharPos, "Runs should be contiguous with no gaps or overlaps");
+                nextStart += run.Length;
             }
-            Assert.AreEqual(text.Length, expectedNextStart, "Runs should cover the entire paragraph");
+            Assert.AreEqual(nextStart, text.Length, "Runs should cover the entire paragraph");
         }
 
         [TestMethod]

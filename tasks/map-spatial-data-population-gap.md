@@ -150,7 +150,7 @@ Test-side data would follow the `GaugeRdlTests.cs`/`SimpleGaugeReport.rdlc` patt
 - A WKT (well-known text) parser for at minimum `POINT`/`POLYGON`/`LINESTRING` (and probably `MULTI*` variants, per `Path.SaveWKT`'s own `MULTILINESTRING` output showing the engine already speaks WKT in the *export* direction — `Path.cs`'s `SaveWKT`/`SaveWKB` do the reverse conversion already, so their inverse is the missing piece, not something to invent from scratch).
 - Wiring that parser into all three call sites (`SpatialDataSetMapper.ProcessRow`, `EmbeddedSpatialDataMapper.AddSpatialElement`, `VectorLayerMapper.CreateSpatialElementFromDataRegion`), each constructing the appropriate core type (`Symbol` for points, `Path`/`Shape` for lines/polygons — check `ISpatialElementCollection`/`CoreSpatialElementManager`'s exact factory methods) and calling the already-implemented `ProcessNonSpatialFields` to populate field values for rule evaluation.
 - A real test fixture (the one above, or similar) to prove point/polygon rendering actually reaches pixels — this would be Map's first-ever real data-bound rendering test.
-- This is a multi-day feature addition, not a bug-fix-sized change — flagged here for prioritization, not started.
+- This was a multi-day feature addition, not a bug-fix-sized change — it was subsequently implemented in M5 (see status at top).
 
 ## Deeper design constraint found 2026-07-31 while scoping the actual fix (read this before implementing `SpatialDataSetMapper.ProcessRow`)
 
@@ -213,4 +213,4 @@ Rather than the dataset-bound path (blocked on the `MapBindingFieldPairs`/`hasSc
 
 **`tasks/test-coverage-gaps.md` item 7 can now be marked done** — the color-scale legend has been proven to render, on Windows, with a real rendered-and-inspected PNG, not just a non-crashing test.
 
-**What's genuinely still open, for a future pass:** dataset-bound (real per-row data via `MapBindingFieldPairs`/`hasScope`) population remains unimplemented (see the design-constraint section above); `LINESTRING`/`POLYGON` WKT parsing remains unimplemented; a full Skia backend for Map remains deferred/out of scope.
+**Update (2026-12-28): the gaps listed in this historical narrative are closed.** M5 implemented dataset-bound (per-row `MapBindingFieldPairs`/`hasScope`) population plus `LINESTRING`/`POLYGON`/`MULTI*` WKT parsing/population and the Map Skia backend; see the status at the top of this file and `docs/platform-support.md`. The earlier "still open" notes above are retained only as historical context.

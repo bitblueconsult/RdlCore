@@ -17,7 +17,7 @@ Only three test projects exist: `Microsoft.ReportViewer.Chart.Rdl.Tests`, `Micro
 | CSV | Yes (2026-07-27) — `HtmlCsvXmlRdlTests.cs`; smoke-test only (asserts non-null, not content — `SimpleTextboxReport.rdlc` has no tablix/list/table data region, so CSV's real per-row output isn't exercised. A future pass should add a data-region-bearing fixture) |
 | XML | Yes (2026-07-27) — `HtmlCsvXmlRdlTests.cs`, WSL-verified |
 | Gauge | Yes (2026-07-27) — `GaugeRdlTests.cs`, a new `SimpleGaugeReport.rdlc` fixture (no pre-existing Gauge `.rdlc` existed; authored from `ReportDefinition.xsd`'s `GaugePanelType`/`RadialGaugeType` schema) with a data-bound radial-gauge needle pointer, rendered via `IMAGE`/`PDF` |
-| Map | Yes (2026-07-27) — `MapRdlTests.cs`, a new `SimpleMapReport.rdlc` fixture (minimal `<Map>`/`<MapViewport>`, no layers — `MapViewport` is the only required child per schema) confirms the existing Windows-only behavior works, rendered via `IMAGE`. Migration itself remains deferred (see `docs/decisions.md`) |
+| Map | Yes - `MapRdlTests.cs` covers the minimal smoke fixture plus static/dataset/WKT geometry, color-scale legends, geographic Africa/Accra fixtures, and XYZ tile layers; Map was restored on the 2.1.0 Skia line (GDI+ on Windows, Skia on Linux; EMF remains Windows-only). See `docs/platform-support.md` |
 
 ## Why this matters now
 
