@@ -6064,45 +6064,9 @@ namespace Microsoft.ReportingServices.RdlObjectModel2005.Upgrade
 			return text;
 		}
 
-		private Font FontFromString(string fontString)
+		private DundasFontDescriptor FontFromString(string fontString)
 		{
-			string text = fontString;
-			byte b = 1;
-			bool flag = false;
-			int num = fontString.IndexOf(", GdiCharSet=", StringComparison.Ordinal);
-			if (num >= 0)
-			{
-				string text2 = fontString.Substring(num + 13);
-				int num2 = text2.IndexOf(',');
-				if (num2 >= 0)
-				{
-					text2 = text2.Substring(0, num2);
-				}
-				b = (byte)int.Parse(text2, CultureInfo.InvariantCulture);
-				if (text.Length > num)
-				{
-					text = text.Substring(0, num);
-				}
-			}
-			num = fontString.IndexOf(", GdiVerticalFont", StringComparison.Ordinal);
-			if (num >= 0)
-			{
-				flag = true;
-				if (text.Length > num)
-				{
-					text = text.Substring(0, num);
-				}
-			}
-			Font font = (Font)new FontConverter().ConvertFromInvariantString(text);
-			float sizeInPoints = font.SizeInPoints;
-			sizeInPoints = Math.Min(Math.Max(font.SizeInPoints, (float)Microsoft.ReportingServices.RdlObjectModel.Constants.MinimumFontSize.ToPoints()), (float)Microsoft.ReportingServices.RdlObjectModel.Constants.MaximumFontSize.ToPoints());
-			if (flag || b != 1 || sizeInPoints != font.SizeInPoints)
-			{
-				Font result = new Font(font.Name, sizeInPoints, font.Style, GraphicsUnit.Point, b, flag);
-				font.Dispose();
-				return result;
-			}
-			return font;
+			return DundasFontDescriptor.Parse(fontString);
 		}
 
 		private bool AddToPropertyList(List<Hashtable> propertyList, string counterPrefix, string key, ReportExpression value)
@@ -6544,9 +6508,9 @@ namespace Microsoft.ReportingServices.RdlObjectModel2005.Upgrade
 			string text2 = ConvertDundasCRIStringProperty(font, ref counter2);
 			if (text2 != string.Empty)
 			{
-				Font font2 = FontFromString(text2);
-				style.FontFamily = font2.FontFamily.Name;
-				style.FontSize = new ReportSize(font2.Size, SizeTypes.Point);
+				DundasFontDescriptor font2 = FontFromString(text2);
+				style.FontFamily = font2.FamilyName;
+				style.FontSize = new ReportSize(font2.SizeInPoints, SizeTypes.Point);
 				if (font2.Bold)
 				{
 					style.FontWeight = FontWeights.Bold;

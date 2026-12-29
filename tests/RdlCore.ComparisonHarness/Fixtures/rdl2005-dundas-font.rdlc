@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2005/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSources>
+    <DataSource Name="LocalSource">
+      <ConnectionProperties>
+        <DataProvider>System.Data.DataSet</DataProvider>
+        <ConnectString>/* Local Connection */</ConnectString>
+      </ConnectionProperties>
+    </DataSource>
+  </DataSources>
+  <DataSets>
+    <DataSet Name="Data">
+      <Query>
+        <DataSourceName>LocalSource</DataSourceName>
+        <CommandText>/* Local Query */</CommandText>
+      </Query>
+      <Fields>
+        <Field Name="Category">
+          <DataField>Category</DataField>
+        </Field>
+        <Field Name="Value">
+          <DataField>Value</DataField>
+        </Field>
+      </Fields>
+    </DataSet>
+  </DataSets>
+  <Body>
+    <ReportItems>
+      <CustomReportItem Name="DundasFontChart">
+        <Type>DundasChartControl</Type>
+        <Top>0.25in</Top>
+        <Left>0.25in</Left>
+        <Height>3in</Height>
+        <Width>5in</Width>
+        <CustomProperties>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Name</Name>
+            <Value>Title1</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Text</Name>
+            <Value>Dundas 2005 Title</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Font</Name>
+            <Value>Arial, 14pt, style=Bold, Italic, GdiCharSet=204</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Visible</Name>
+            <Value>True</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Docking</Name>
+            <Value>Top</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.Titles.0.Title.Alignment</Name>
+            <Value>Center</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.ChartAreas.0.ChartArea.Name</Name>
+            <Value>Default</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.ChartAreas.0.ChartArea.AxisX.LabelStyle.Font</Name>
+            <Value>DejaVu Sans, 9pt, style=Bold</Value>
+          </CustomProperty>
+          <CustomProperty>
+            <Name>Chart.ChartAreas.0.ChartArea.AxisY.LabelStyle.Font</Name>
+            <Value>DejaVu Sans, 9px</Value>
+          </CustomProperty>
+        </CustomProperties>
+      </CustomReportItem>
+    </ReportItems>
+    <Height>4in</Height>
+  </Body>
+  <Width>5.5in</Width>
+  <PageHeight>5in</PageHeight>
+  <PageWidth>6in</PageWidth>
+</Report>
