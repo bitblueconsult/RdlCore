@@ -5,6 +5,11 @@ using Microsoft.ReportingServices.OnDemandReportRendering;
 
 namespace Microsoft.ReportingServices.Rendering.DataRenderer;
 
+internal interface IRenderPassHandler
+{
+	void OnRenderPassBegin(bool renderData);
+}
+
 internal class ReportWalker
 {
 	internal class ChartWalker
@@ -891,6 +896,10 @@ internal class ReportWalker
 	internal bool WalkNextDataRegionOrMapRow(ReportItem reportItem)
 	{
 		bool flag = false;
+		if (m_reportHandler is IRenderPassHandler passHandler)
+		{
+			passHandler.OnRenderPassBegin(m_renderOutDataInWalk);
+		}
 		if (m_outputRowHandler != null)
 		{
 			m_outputRowHandler.OnRowBegin();
@@ -972,6 +981,10 @@ internal class ReportWalker
 		while (flag)
 		{
 			flag = false;
+			if (m_reportHandler is IRenderPassHandler passHandler)
+			{
+				passHandler.OnRenderPassBegin(m_renderOutDataInWalk);
+			}
 			if (m_outputRowHandler != null)
 			{
 				m_outputRowHandler.OnRowBegin();

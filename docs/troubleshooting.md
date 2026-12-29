@@ -14,6 +14,10 @@ The initial Linux PDF implementation is intentionally lightweight. If the output
 
 Verify the input payload type and confirm the renderer receives the expected data shape. The current implementation supports simple DataTable, DataSet, and scalar-value paths.
 
+### CSV2/EXCELTABLES repeat headers, blank rows, or split one tablix into many sheets
+
+`ReportWalker` with `instanceWalk: true` revisits every report item on each traversal pass (including an initial non-rendering pass), so tabular renderers must key extraction state by the actual `Tablix` report item rather than by each `OnTablixBegin`/row/header callback. `TabularReportExtractor` reuses one `TabularTable` per tablix reference, ignores passes where `IRenderPassHandler.OnRenderPassBegin` reports no render data or the tablix is not output, deduplicates rows by leaf member definition plus active dynamic group instance path, and orders rows by `MemberCellIndex` chain before the serializers emit them. `CSV2` deliberately serializes only `model.Tables[0]` (first tabular report item); `EXCELTABLES` emits one worksheet per tablix.
+
 ### Embedded resources are not written correctly
 
 Confirm that the resource payload is exposed as a stream, string, byte array, or another supported object-backed format that the adapter can normalize.

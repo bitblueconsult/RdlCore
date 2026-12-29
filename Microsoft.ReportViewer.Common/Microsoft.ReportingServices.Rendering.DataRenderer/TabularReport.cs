@@ -25,6 +25,104 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 		internal List<string> ColumnHeaders { get; } = new List<string>();
 
 		internal List<TabularRow> Rows { get; } = new List<TabularRow>();
+
+		internal Dictionary<TabularRowKey, TabularRowEntry> RowEntries { get; } = new Dictionary<TabularRowKey, TabularRowEntry>();
+
+		internal HashSet<string> CapturedColumnHeaderPaths { get; } = new HashSet<string>();
+	}
+
+	internal sealed class TabularRowEntry
+	{
+		internal TabularRowKey Key { get; }
+
+		internal TabularRow Row { get; }
+
+		internal bool IsStatic { get; }
+
+		internal TabularRowEntry(TabularRowKey key, TabularRow row, bool isStatic)
+		{
+			Key = key;
+			Row = row;
+			IsStatic = isStatic;
+		}
+	}
+
+	internal readonly struct TabularRowKeyPart
+	{
+		internal int CellIndex { get; }
+
+		internal int InstanceIndex { get; }
+
+		internal TabularRowKeyPart(int cellIndex, int instanceIndex)
+		{
+			CellIndex = cellIndex;
+			InstanceIndex = instanceIndex;
+		}
+	}
+
+	internal sealed class TabularRowKey : IEquatable<TabularRowKey>, IComparable<TabularRowKey>
+	{
+		private readonly TabularRowKeyPart[] m_parts;
+
+		internal TabularRowKey(TabularRowKeyPart[] parts)
+		{
+			m_parts = parts;
+		}
+
+		public bool Equals(TabularRowKey other)
+		{
+			if (other == null || m_parts.Length != other.m_parts.Length)
+			{
+				return false;
+			}
+			for (int i = 0; i < m_parts.Length; i++)
+			{
+				if (m_parts[i].CellIndex != other.m_parts[i].CellIndex || m_parts[i].InstanceIndex != other.m_parts[i].InstanceIndex)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		public override bool Equals(object obj)
+		{
+			return Equals(obj as TabularRowKey);
+		}
+
+		public override int GetHashCode()
+		{
+			var hash = new HashCode();
+			for (int i = 0; i < m_parts.Length; i++)
+			{
+				hash.Add(m_parts[i].CellIndex);
+				hash.Add(m_parts[i].InstanceIndex);
+			}
+			return hash.ToHashCode();
+		}
+
+		public int CompareTo(TabularRowKey other)
+		{
+			if (other == null)
+			{
+				return 1;
+			}
+			int count = Math.Min(m_parts.Length, other.m_parts.Length);
+			for (int i = 0; i < count; i++)
+			{
+				int cell = m_parts[i].CellIndex.CompareTo(other.m_parts[i].CellIndex);
+				if (cell != 0)
+				{
+					return cell;
+				}
+				int instance = m_parts[i].InstanceIndex.CompareTo(other.m_parts[i].InstanceIndex);
+				if (instance != 0)
+				{
+					return instance;
+				}
+			}
+			return m_parts.Length.CompareTo(other.m_parts.Length);
+		}
 	}
 
 	internal sealed class TabularRow
@@ -139,17 +237,34 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 		}
 	}
 
-	internal sealed class TabularReportExtractor : HandlerBase
+	internal sealed class TabularReportExtractor : HandlerBase, IRenderPassHandler
 	{
+		private sealed class TablixFrame
+		{
+			internal TabularTable Table { get; }
+
+			internal bool Capture { get; }
+
+			internal TablixFrame(TabularTable table, bool capture)
+			{
+				Table = table;
+				Capture = capture;
+			}
+		}
+
 		private readonly TabularReportModel m_model = new TabularReportModel();
-		private readonly Stack<TabularTable> m_tables = new Stack<TabularTable>();
+		private readonly Dictionary<Tablix, TabularTable> m_tablesByDefinition = new Dictionary<Tablix, TabularTable>(ReferenceEqualityComparer.Instance);
+		private readonly Stack<TablixFrame> m_tables = new Stack<TablixFrame>();
 		private readonly bool m_useFormattedValues;
+		private bool m_renderData;
 		private TabularRow m_currentRow;
+		private TabularRowKey m_currentRowKey;
 		private TabularCell m_currentCell;
 		private bool m_insideColumnHeader;
 		private bool m_insideRowHeader;
 		private bool m_currentRowIsStatic;
 		private string m_pendingColumnHeader;
+		private string m_pendingColumnHeaderPath;
 
 		internal TabularReportExtractor(bool useFormattedValues)
 		{
@@ -161,18 +276,25 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			var extractor = new TabularReportExtractor(useFormattedValues);
 			var walker = new ReportWalker(extractor, extractor, extractor, extractor, instanceWalk: true, walkTopLevelOnly: false);
 			walker.WalkReport(report);
+			extractor.FinalizeTables();
 			return extractor.m_model;
+		}
+
+		public void OnRenderPassBegin(bool renderData)
+		{
+			m_renderData = renderData;
 		}
 
 		public override void OnTablixBegin(Tablix tablix, ref bool walkChildren, bool outputTablix)
 		{
 			base.OnTablixBegin(tablix, ref walkChildren, outputTablix);
-			var table = new TabularTable { Name = tablix.Name ?? "Table" };
-			m_tables.Push(table);
-			if (m_tables.Count == 1)
+			if (!m_tablesByDefinition.TryGetValue(tablix, out TabularTable table))
 			{
+				table = new TabularTable { Name = tablix.Name ?? "Table" };
+				m_tablesByDefinition.Add(tablix, table);
 				m_model.Tables.Add(table);
 			}
+			m_tables.Push(new TablixFrame(table, m_renderData && outputTablix));
 		}
 
 		public override void OnTablixEnd(Tablix tablix)
@@ -186,20 +308,39 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 		public override void OnTablixMemberBegin(TablixMember tablixMember, ref bool walkThisMember, bool outputThisMember)
 		{
 			base.OnTablixMemberBegin(tablixMember, ref walkThisMember, outputThisMember);
-			if (m_tables.Count == 0)
+			TablixFrame frame = m_tables.Count > 0 ? m_tables.Peek() : null;
+			if (frame == null || !frame.Capture || !outputThisMember)
 			{
+				if (!tablixMember.IsColumn && tablixMember.Children == null)
+				{
+					m_currentRow = null;
+					m_currentRowKey = null;
+				}
 				return;
 			}
 			if (!tablixMember.IsColumn && tablixMember.Children == null)
 			{
-				m_currentRow = new TabularRow();
+				TabularRowKey key = BuildRowKey(tablixMember);
 				m_currentRowIsStatic = tablixMember.IsStatic;
-				m_tables.Peek().Rows.Add(m_currentRow);
+				if (frame.Table.RowEntries.ContainsKey(key))
+				{
+					m_currentRow = null;
+					m_currentRowKey = null;
+				}
+				else
+				{
+					m_currentRow = new TabularRow();
+					m_currentRowKey = key;
+				}
 			}
 			if (tablixMember.IsColumn && tablixMember.TablixHeader != null)
 			{
-				m_insideColumnHeader = true;
-				m_pendingColumnHeader = null;
+				if (!frame.Table.CapturedColumnHeaderPaths.Contains(tablixMember.DefinitionPath))
+				{
+					m_insideColumnHeader = true;
+					m_pendingColumnHeader = null;
+					m_pendingColumnHeaderPath = tablixMember.DefinitionPath;
+				}
 			}
 			if (!tablixMember.IsColumn && tablixMember.TablixHeader != null)
 			{
@@ -209,26 +350,25 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 
 		public override void OnTablixMemberEnd(TablixMember tablixMember)
 		{
+			TablixFrame frame = m_tables.Count > 0 ? m_tables.Peek() : null;
+			if (frame == null || !frame.Capture)
+			{
+				return;
+			}
 			if (tablixMember.IsColumn)
 			{
 				m_insideColumnHeader = false;
 				m_pendingColumnHeader = null;
+				m_pendingColumnHeaderPath = null;
 			}
 			if (!tablixMember.IsColumn && tablixMember.Children == null)
 			{
-				if (m_currentRowIsStatic && m_currentRow != null && m_tables.Count > 0)
+				if (m_currentRow != null && m_currentRowKey != null && !frame.Table.RowEntries.ContainsKey(m_currentRowKey))
 				{
-					TabularTable table = m_tables.Peek();
-					if (table.Rows.Count == 1 && table.Rows[0] == m_currentRow && table.ColumnHeaders.Count == 0)
-					{
-						foreach (TabularCell headerCell in m_currentRow.Cells)
-						{
-							table.ColumnHeaders.Add(headerCell.Text);
-						}
-						table.Rows.Clear();
-					}
+					frame.Table.RowEntries.Add(m_currentRowKey, new TabularRowEntry(m_currentRowKey, m_currentRow, m_currentRowIsStatic));
 				}
 				m_currentRow = null;
+				m_currentRowKey = null;
 				m_insideRowHeader = false;
 				m_currentRowIsStatic = false;
 			}
@@ -237,8 +377,22 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 		public override void OnTablixCellBegin(TablixCell cell, ref bool walkCell)
 		{
 			base.OnTablixCellBegin(cell, ref walkCell);
-			if (m_tables.Count == 0)
+			TablixFrame frame = m_tables.Count > 0 ? m_tables.Peek() : null;
+			if (frame == null || !frame.Capture)
 			{
+				m_currentCell = null;
+				return;
+			}
+			if (m_pendingColumnHeader != null && m_pendingColumnHeaderPath != null && !frame.Table.CapturedColumnHeaderPaths.Contains(m_pendingColumnHeaderPath))
+			{
+				frame.Table.ColumnHeaders.Add(m_pendingColumnHeader);
+				frame.Table.CapturedColumnHeaderPaths.Add(m_pendingColumnHeaderPath);
+				m_pendingColumnHeader = null;
+				m_pendingColumnHeaderPath = null;
+			}
+			if (m_currentRow == null)
+			{
+				m_currentCell = null;
 				return;
 			}
 			walkCell = true;
@@ -247,11 +401,6 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 				ColSpan = Math.Max(1, cell.CellContents?.ColSpan ?? 1),
 				RowSpan = Math.Max(1, cell.CellContents?.RowSpan ?? 1)
 			};
-			if (m_pendingColumnHeader != null)
-			{
-				m_tables.Peek().ColumnHeaders.Add(m_pendingColumnHeader);
-				m_pendingColumnHeader = null;
-			}
 		}
 
 		public override void OnTablixCellEnd(TablixCell cell)
@@ -265,7 +414,8 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 
 		public override void OnTextBoxBegin(TextBox textBox, bool output, ref bool walkTextBox)
 		{
-			if (m_tables.Count == 0)
+			TablixFrame frame = m_tables.Count > 0 ? m_tables.Peek() : null;
+			if (frame == null || !frame.Capture)
 			{
 				return;
 			}
@@ -302,6 +452,49 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			if (m_tables.Count == 0)
 			{
 				walkChildren = false;
+			}
+		}
+
+		private static TabularRowKey BuildRowKey(TablixMember member)
+		{
+			var chain = new List<TablixMember>();
+			for (TablixMember current = member; current != null; current = current.Parent)
+			{
+				chain.Add(current);
+			}
+			chain.Reverse();
+			var parts = new TabularRowKeyPart[chain.Count];
+			for (int i = 0; i < chain.Count; i++)
+			{
+				TablixMember current = chain[i];
+				int instanceIndex = -1;
+				if (!current.IsStatic && current.Instance is TablixDynamicMemberInstance dynamicInstance)
+				{
+					instanceIndex = dynamicInstance.GetInstanceIndex();
+				}
+				parts[i] = new TabularRowKeyPart(current.MemberCellIndex, instanceIndex);
+			}
+			return new TabularRowKey(parts);
+		}
+
+		private void FinalizeTables()
+		{
+			foreach (TabularTable table in m_model.Tables)
+			{
+				List<TabularRowEntry> entries = table.RowEntries.Values.OrderBy(entry => entry.Key).ToList();
+				table.Rows.Clear();
+				if (entries.Count > 0 && entries[0].IsStatic && table.ColumnHeaders.Count == 0)
+				{
+					foreach (TabularCell headerCell in entries[0].Row.Cells)
+					{
+						table.ColumnHeaders.Add(headerCell.Text);
+					}
+					entries.RemoveAt(0);
+				}
+				foreach (TabularRowEntry entry in entries)
+				{
+					table.Rows.Add(entry.Row);
+				}
 			}
 		}
 
@@ -349,15 +542,10 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			TabularReportModel model = TabularReportExtractor.Extract(report, m_useFormattedValues);
 			Stream stream = createAndRegisterStream(report.Name, m_fileExtension, m_encoding, "text/csv", willSeek: false, StreamOper.CreateAndRegister);
 			var visitor = new CsvVisitor(stream, m_fieldDelimiter, m_recordDelimiter, m_qualifier, m_suppressLineBreaks, m_encoding);
-			bool firstTable = true;
-			foreach (TabularTable table in model.Tables)
+			if (model.Tables.Count > 0)
 			{
+				TabularTable table = model.Tables[0];
 				TabularGrid grid = TabularGridBuilder.Build(table, m_flattenMergedCells);
-				if (!firstTable)
-				{
-					visitor.EndRegion();
-				}
-				firstTable = false;
 				if (!m_noHeader && table.ColumnHeaders.Count > 0)
 				{
 					for (int c = 0; c < grid.ColumnCount; c++)
