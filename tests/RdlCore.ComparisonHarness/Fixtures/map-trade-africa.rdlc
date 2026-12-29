@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSources>
+    <DataSource Name="LocalSource">
+      <ConnectionProperties>
+        <DataProvider>System.Data.DataSet</DataProvider>
+        <ConnectString>/* Local Connection */</ConnectString>
+      </ConnectionProperties>
+    </DataSource>
+  </DataSources>
+  <DataSets>
+    <DataSet Name="Trade">
+      <Query>
+        <DataSourceName>LocalSource</DataSourceName>
+        <CommandText>/* Local Query */</CommandText>
+      </Query>
+      <Fields>
+        <Field Name="Id">
+          <DataField>Id</DataField>
+          <rd:TypeName>System.Int32</rd:TypeName>
+        </Field>
+        <Field Name="Location">
+          <DataField>Location</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="City">
+          <DataField>City</DataField>
+          <rd:TypeName>System.String</rd:TypeName>
+        </Field>
+        <Field Name="Value">
+          <DataField>Value</DataField>
+          <rd:TypeName>System.Double</rd:TypeName>
+        </Field>
+      </Fields>
+    </DataSet>
+  </DataSets>
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Map Name="TradeInAfricaMap">
+            <MapDataRegions>
+              <MapDataRegion Name="TradeData">
+                <DataSetName>Trade</DataSetName>
+                <MapMember>
+                  <Group Name="TradeSitesGroup">
+                    <GroupExpressions>
+                      <GroupExpression>=Fields!Id.Value</GroupExpression>
+                    </GroupExpressions>
+                  </Group>
+                </MapMember>
+              </MapDataRegion>
+            </MapDataRegions>
+            <MapLayers>
+              <MapPolygonLayer Name="AfricaBasemap">
+                <MapPolygonTemplate>
+                  <Style>
+                    <BackgroundColor>#F3E7CE</BackgroundColor>
+                    <Border>
+                      <Color>#7A6548</Color>
+                      <Width>1pt</Width>
+                    </Border>
+                  </Style>
+                </MapPolygonTemplate>
+                <MapPolygons>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((-5.9 35.8, -5.5 35.8, -2 35.1, 1 36.5, 5 36.8, 8.5 37.1, 10.2 37.2, 11 36.8, 10.6 34.5, 10.2 33.6, 11.5 33.2, 13.2 32.9, 15.2 32.4, 17.5 31, 20 32, 20.2 32.8, 22 32.9, 25 31.8, 26.5 31.4, 29 30.9, 31 31.5, 32.5 31.2, 34 31.3, 34.5 29.5, 34.9 28, 34.6 27.5, 35.5 24, 36.8 22, 37.2 19.5, 38.5 18, 39.5 15.5, 41.2 13.5, 42.7 12.8, 43.2 11.5, 44.5 10.8, 47 11.2, 51.2 11.8, 51.3 10.4, 50.8 9, 49 6.5, 46.5 3.5, 43 0.5, 41.5 -1.5, 40.2 -3, 39.5 -5, 39 -7, 40.5 -10.5, 40.6 -15, 37 -17, 35.5 -18.5, 34.5 -20, 33 -22, 32.5 -25.5, 31 -28, 30 -31, 28 -32.8, 25.5 -34, 22 -34.1, 20 -34.8, 18.4 -34.3, 17.5 -32.5, 16.5 -29, 15 -26, 14.5 -22.5, 13.5 -19, 11.8 -17, 12.2 -14, 13.4 -12.6, 13.2 -9, 12.2 -6, 11 -4, 9.5 -1.5, 9.3 0, 9.8 2.5, 9.7 4, 8.5 4.6, 6 4.3, 5 4.4, 4.4 6.4, 2 6.3, 0 5.5, -2 5, -4 5.1, -6 4.8, -7.6 4.4, -9.5 5.5, -11.5 6.9, -13.5 8.2, -15 10, -16.5 12, -17.5 14.7, -16.8 16, -16.2 19, -17 21, -16 23.5, -14.5 26, -13 27.5, -11 28.5, -9.8 30, -9.6 32, -8.5 33.3, -6.8 34.2, -5.9 35.8))</VectorData>
+                  </MapPolygon>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((49.3 -12, 50.4 -15.5, 49.8 -18.5, 48 -22, 46.5 -25, 44 -25.5, 43.5 -23, 43.2 -20.5, 44.5 -18, 46 -15.5, 48 -13.2, 49.3 -12))</VectorData>
+                  </MapPolygon>
+                </MapPolygons>
+              </MapPolygonLayer>
+              <MapPolygonLayer Name="AfricaLakes">
+                <MapPolygonTemplate>
+                  <Style>
+                    <BackgroundColor>#7CC4E8</BackgroundColor>
+                    <Border>
+                      <Color>#3B82A6</Color>
+                      <Width>0.5pt</Width>
+                    </Border>
+                  </Style>
+                </MapPolygonTemplate>
+                <MapPolygons>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((31.7 -0.3, 31.8 0.5, 32.5 1, 33.5 1.1, 34.2 0.3, 33.9 -0.6, 33 -1.3, 32 -1.2, 31.7 -0.3))</VectorData>
+                  </MapPolygon>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((29.2 -3.3, 29.5 -4.5, 30 -6, 30.5 -7.5, 30.8 -8.8, 30.4 -9, 30 -8, 29.6 -6.5, 29.1 -5, 29 -3.8, 29.2 -3.3))</VectorData>
+                  </MapPolygon>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((34 -9.5, 34.3 -10.5, 34.7 -12, 35 -13.5, 35.3 -14.5, 34.9 -14.8, 34.4 -13.5, 34 -12, 33.8 -10.5, 34 -9.5))</VectorData>
+                  </MapPolygon>
+                  <MapPolygon>
+                    <VectorData>POLYGON ((13.5 12.5, 14 13.5, 14.5 13.2, 14.2 12.4, 13.8 12.3, 13.5 12.5))</VectorData>
+                  </MapPolygon>
+                </MapPolygons>
+              </MapPolygonLayer>
+              <MapLineLayer Name="AfricaRivers">
+                <MapLineTemplate>
+                  <Width>1pt</Width>
+                  <Style>
+                    <BackgroundColor>#4A90B8</BackgroundColor>
+                  </Style>
+                </MapLineTemplate>
+                <MapLines>
+                  <MapLine>
+                    <VectorData>LINESTRING (32.9 0.3, 32.5 2, 31.6 3.8, 31.5 5.5, 32 8, 32.5 10.5, 32.9 12.5, 32.5 15.5, 33 18, 32.6 20, 32.5 22, 32.9 24, 32.8 26, 31.2 29, 31.2 30, 31.2 31.2)</VectorData>
+                  </MapLine>
+                  <MapLine>
+                    <VectorData>LINESTRING (25.5 -6.5, 25.2 -4.5, 23.5 -2.5, 21 -1.5, 19 0, 18 2, 17.5 4, 16.5 4.5, 18.5 4.5, 20.5 5, 22.5 5, 24.5 5.5, 25.5 4, 26.5 2, 27.5 0.5, 28.5 -2)</VectorData>
+                  </MapLine>
+                </MapLines>
+              </MapLineLayer>
+              <MapPointLayer Name="TradeSites">
+                <MapDataRegionName>TradeData</MapDataRegionName>
+                <MapBindingFieldPairs>
+                  <MapBindingFieldPair>
+                    <FieldName>Id</FieldName>
+                    <BindingExpression>=Fields!Id.Value</BindingExpression>
+                  </MapBindingFieldPair>
+                </MapBindingFieldPairs>
+                <MapSpatialDataSet>
+                  <DataSetName>Trade</DataSetName>
+                  <SpatialField>Location</SpatialField>
+                  <MapFieldNames>
+                    <MapFieldName>Id</MapFieldName>
+                    <MapFieldName>City</MapFieldName>
+                    <MapFieldName>Value</MapFieldName>
+                  </MapFieldNames>
+                </MapSpatialDataSet>
+                <MapMarkerTemplate>
+                  <Label>=Fields!City.Value</Label>
+                  <Style>
+                    <FontFamily>DejaVu Sans</FontFamily>
+                    <FontSize>7pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#14213D</Color>
+                    <Border>
+                      <Color>#7F1D1D</Color>
+                      <Width>0.5pt</Width>
+                    </Border>
+                  </Style>
+                  <Size>10pt</Size>
+                  <LabelPlacement>Top</LabelPlacement>
+                  <MapMarker>
+                    <MapMarkerStyle>Circle</MapMarkerStyle>
+                  </MapMarker>
+                </MapMarkerTemplate>
+                <MapPointRules>
+                  <MapSizeRule>
+                    <DataValue>=Fields!Value.Value</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>4</BucketCount>
+                    <StartValue>30</StartValue>
+                    <EndValue>100</EndValue>
+                    <StartSize>4pt</StartSize>
+                    <EndSize>18pt</EndSize>
+                  </MapSizeRule>
+                  <MapColorRangeRule>
+                    <DataValue>=Fields!Value.Value</DataValue>
+                    <DistributionType>EqualInterval</DistributionType>
+                    <BucketCount>4</BucketCount>
+                    <StartValue>30</StartValue>
+                    <EndValue>100</EndValue>
+                    <LegendName>TradeLegend</LegendName>
+                    <LegendText>#FROMVALUE{N0} - #TOVALUE{N0}</LegendText>
+                    <ShowInColorScale>true</ShowInColorScale>
+                    <StartColor>#FDE68A</StartColor>
+                    <MiddleColor>#F59E0B</MiddleColor>
+                    <EndColor>#B91C1C</EndColor>
+                  </MapColorRangeRule>
+                </MapPointRules>
+              </MapPointLayer>
+            </MapLayers>
+            <MapViewport>
+              <Style>
+                <BackgroundColor>#BFE3F2</BackgroundColor>
+              </Style>
+              <MapCoordinateSystem>Geographic</MapCoordinateSystem>
+              <MapProjection>Mercator</MapProjection>
+              <MapLimits>
+                <MinimumX>-20</MinimumX>
+                <MinimumY>-37</MinimumY>
+                <MaximumX>53</MaximumX>
+                <MaximumY>38</MaximumY>
+              </MapLimits>
+              <ContentMargin>6pt</ContentMargin>
+            </MapViewport>
+            <MapLegends>
+              <MapLegend Name="TradeLegend">
+                <Style>
+                  <FontFamily>DejaVu Sans</FontFamily>
+                  <FontSize>8pt</FontSize>
+                  <Color>#1F2937</Color>
+                  <BackgroundColor>#F1F5F9</BackgroundColor>
+                  <Border>
+                    <Color>#94A3B8</Color>
+                    <Width>1pt</Width>
+                  </Border>
+                </Style>
+                <Position>BottomLeft</Position>
+                <Layout>Column</Layout>
+                <MapLegendTitle>
+                  <Style>
+                    <FontFamily>DejaVu Sans</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#0F2A44</Color>
+                  </Style>
+                  <Caption>Trade value index</Caption>
+                </MapLegendTitle>
+                
+              </MapLegend>
+            </MapLegends>
+            <MapTitles>
+              <MapTitle Name="AfricaTitle">
+                <Style>
+                  <FontFamily>DejaVu Sans</FontFamily>
+                  <FontSize>14pt</FontSize>
+                  <FontWeight>Bold</FontWeight>
+                  <Color>#0F2A44</Color>
+                  <TextAlign>Center</TextAlign>
+                </Style>
+                <Position>TopCenter</Position>
+                <Text>Trade in Africa</Text>
+              </MapTitle>
+            </MapTitles>
+            <MapBorderSkin>
+              <MapBorderSkinType>Sunken</MapBorderSkinType>
+              <Style>
+                <BackgroundColor>#E2E8F0</BackgroundColor>
+                <Border>
+                  <Color>#475569</Color>
+                  <Width>1.5pt</Width>
+                </Border>
+              </Style>
+            </MapBorderSkin>
+            <Top>0in</Top>
+            <Left>0in</Left>
+            <Height>6in</Height>
+            <Width>6in</Width>
+          </Map>
+        </ReportItems>
+        <Height>6in</Height>
+      </Body>
+      <Width>6in</Width>
+      <Page>
+        <PageHeight>6.4in</PageHeight>
+        <PageWidth>6.4in</PageWidth>
+      </Page>
+    </ReportSection>
+  </ReportSections>
+</Report>

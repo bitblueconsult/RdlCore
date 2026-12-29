@@ -96,6 +96,22 @@ public static class Catalog
             HasMainData = false,
             HasOfflineTiles = true,
         },
+        new()
+        {
+            Id = "map-trade-africa",
+            ReportFile = "map-trade-africa.rdlc",
+            Features = new[] { "map", "geographic", "mercator", "embedded-polygons", "dataset-bound-points", "color-range-rule", "size-rule", "legend", "title" },
+            Formats = VisualFormats,
+            DataSetName = "Trade",
+        },
+        new()
+        {
+            Id = "map-trade-accra",
+            ReportFile = "map-trade-accra.rdlc",
+            Features = new[] { "map", "geographic", "mercator", "embedded-basemap", "embedded-points", "color-range-rule", "size-rule", "legend", "title" },
+            Formats = VisualFormats,
+            HasMainData = false,
+        },
     };
 
     public static FormatSpec GetFormat(string id)

@@ -17,6 +17,7 @@ public sealed class FixtureDef
     public string[] Features { get; init; }
     public string[] Formats { get; init; }
     public bool HasMainData { get; init; } = true;
+    public string DataSetName { get; init; } = "Data";
     public bool HasSubreport { get; init; }
     public bool HasOfflineTiles { get; init; }
     public string[] Parameters { get; init; } = Array.Empty<string>();

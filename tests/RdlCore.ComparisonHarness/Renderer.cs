@@ -17,6 +17,7 @@ public sealed class SalesRow
     public double Target { get; set; }
     public int Id { get; set; }
     public string Location { get; set; }
+    public string City { get; set; }
     public string Notes { get; set; }
 }
 
@@ -38,6 +39,19 @@ public static class FixtureData
                     new() { Id = 1, Location = "POINT (0 0)", Value = 10 },
                     new() { Id = 2, Location = "POINT (1 1)", Value = 50 },
                     new() { Id = 3, Location = "POINT (2 2)", Value = 90 },
+                };
+            case "map-trade-africa":
+                return new List<SalesRow>
+                {
+                    new() { Id = 1, City = "Casablanca", Location = "POINT (-7.5898 33.5731)", Value = 72 },
+                    new() { Id = 2, City = "Cairo", Location = "POINT (31.2357 30.0444)", Value = 85 },
+                    new() { Id = 3, City = "Dakar", Location = "POINT (-17.4467 14.6928)", Value = 48 },
+                    new() { Id = 4, City = "Lagos", Location = "POINT (3.3792 6.5244)", Value = 95 },
+                    new() { Id = 5, City = "Addis Ababa", Location = "POINT (38.7578 9.0084)", Value = 54 },
+                    new() { Id = 6, City = "Nairobi", Location = "POINT (36.8219 -1.2921)", Value = 77 },
+                    new() { Id = 7, City = "Kinshasa", Location = "POINT (15.2663 -4.4419)", Value = 39 },
+                    new() { Id = 8, City = "Johannesburg", Location = "POINT (28.0473 -26.2041)", Value = 88 },
+                    new() { Id = 9, City = "Cape Town", Location = "POINT (18.4241 -33.9249)", Value = 66 },
                 };
             default:
                 return new List<SalesRow>();
@@ -219,7 +233,7 @@ public static class Renderer
             }
             if (fixture.HasMainData)
             {
-                report.DataSources.Add(new ReportDataSource("Data", rows));
+                report.DataSources.Add(new ReportDataSource(fixture.DataSetName, rows));
             }
             if (fixture.Parameters.Length > 0)
             {

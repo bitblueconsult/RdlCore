@@ -126,9 +126,9 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 				{
 					InitializeMap();
 					SetMapProperties();
+					RenderLegends();
 					RenderLayers();
 					RenderViewport();
-					RenderLegends();
 					RenderTitles();
 					RenderDistanceScale();
 					RenderColorScale();
@@ -1196,6 +1196,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		private void SetLegendProperties(MapLegend mapLegend, Microsoft.Reporting.Map.WebForms.Legend legend)
 		{
+			legend.Name = mapLegend.Name;
 			legend.MaxAutoSize = 50f;
 			Style style = mapLegend.Style;
 			if (style == null)

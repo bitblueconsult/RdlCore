@@ -197,6 +197,66 @@ namespace Microsoft.ReportViewer.DataVisualization.VisualRegressionTests
 		}
 
 		[TestMethod]
+		public void SkiaMap_GeographicBasemapAndPointOverlay_RendersThroughSkiaSurface()
+		{
+			using var mapControl = new MapControl();
+			mapControl.Width = 240;
+			mapControl.Height = 240;
+			MapCore core = mapControl.mapCore;
+			core.AutoUpdates = false;
+			core.GeographyMode = true;
+			core.Projection = Projection.Mercator;
+			core.BackColor = Color.White;
+			core.Viewport.BackColor = Color.FromArgb(255, 191, 227, 242);
+			core.MapLimits.MinimumX = -20;
+			core.MapLimits.MinimumY = -37;
+			core.MapLimits.MaximumX = 53;
+			core.MapLimits.MaximumY = 38;
+
+			Layer basemapLayer = new Layer { Name = "AfricaLand", Visibility = LayerVisibility.Shown };
+			core.Layers.Add(basemapLayer);
+			Shape africa = core.Shapes.Add("Africa");
+			africa.Layer = "AfricaLand";
+			africa.Category = "AfricaLand";
+			africa.Color = Color.FromArgb(255, 243, 231, 206);
+			africa.BorderColor = Color.FromArgb(255, 122, 101, 72);
+			africa.BorderWidth = 2;
+			MapPoint[] outline =
+			{
+				new MapPoint(-6, 36), new MapPoint(10, 37), new MapPoint(32, 31), new MapPoint(43, 12),
+				new MapPoint(51, 12), new MapPoint(40, -15), new MapPoint(18, -34), new MapPoint(12, -6),
+				new MapPoint(9, 4), new MapPoint(-17, 15), new MapPoint(-17, 21), new MapPoint(-6, 36)
+			};
+			africa.AddSegments(outline, new[] { new ShapeSegment { Type = SegmentType.Polygon, Length = outline.Length } });
+
+			Layer pointLayer = new Layer { Name = "TradePoints", Visibility = LayerVisibility.Shown };
+			core.Layers.Add(pointLayer);
+			foreach ((string Name, double Lon, double Lat) site in new[] { ("Cairo", 31.2357, 30.0444), ("Lagos", 3.3792, 6.5244), ("CapeTown", 18.4241, -33.9249) })
+			{
+				Symbol symbol = core.Symbols.Add(site.Name);
+				symbol.Layer = "TradePoints";
+				symbol.Category = "TradePoints";
+				symbol.X = site.Lon;
+				symbol.Y = site.Lat;
+				symbol.MarkerStyle = MarkerStyle.Circle;
+				symbol.Color = Color.FromArgb(255, 185, 28, 28);
+				symbol.BorderColor = Color.FromArgb(255, 127, 29, 29);
+				symbol.BorderWidth = 1;
+				symbol.Width = 16f;
+				symbol.Height = 16f;
+			}
+
+			using var surface = new SkiaMapRenderSurface(240, 240, 96f, 96f);
+			core.Paint(surface);
+			using var stream = new MemoryStream();
+			surface.Encode(stream, MapImageFormat.Png);
+			byte[] png = stream.ToArray();
+			Assert.IsTrue(CountPixels(png, p => p.Red > 225 && p.Green > 215 && p.Blue > 180 && p.Blue < 225) > 5000, "Africa basemap polygon should render land pixels through Skia.");
+			Assert.IsTrue(CountPixels(png, p => p.Blue > 225 && p.Red < 210 && p.Green > 205) > 5000, "Geographic map should render ocean background pixels through Skia.");
+			Assert.IsTrue(CountPixels(png, p => p.Red > 150 && p.Green < 70 && p.Blue < 70) > 120, "Geographic point overlay should render trade markers through Skia.");
+		}
+
+		[TestMethod]
 		public void MapEmfOutput_IsGuardedOutsideWindows()
 		{
 			Assert.IsFalse(new SkiaMapRenderSurfaceFactory().SupportsMetafile);
