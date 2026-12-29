@@ -99,9 +99,11 @@ namespace Microsoft.Reporting.Map.WebForms.BingMaps
 			set;
 		}
 
+		internal static string BaseUrl { get; set; } = "https://dev.virtualearth.net/REST/v1/Imagery/Metadata/";
+
 		public string GetRequestUrl()
 		{
-			string str = "https://dev.virtualearth.net/REST/v1/Imagery/Metadata/";
+			string str = BaseUrl;
 			str += Enum.GetName(typeof(ImageryType), ImagerySet);
 			str += "?";
 			if (orientation != 0.0)

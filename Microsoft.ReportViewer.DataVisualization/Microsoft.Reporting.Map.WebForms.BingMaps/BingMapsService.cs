@@ -1,80 +1,57 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Runtime.Serialization.Json;
+using System.Threading.Tasks;
 
 namespace Microsoft.Reporting.Map.WebForms.BingMaps
 {
 	internal sealed class BingMapsService
 	{
-		private class InternalAsyncRequestState
-		{
-			public HttpWebRequest Request
-			{
-				get;
-				set;
-			}
-
-			public Action<Response> ResponseCallBack
-			{
-				get;
-				set;
-			}
-
-			public Action<Exception> ErrorCallBack
-			{
-				get;
-				set;
-			}
-		}
+		private static readonly HttpClient Http = new HttpClient();
 
 		public static Response GetImageryMetadata(ImageryMetadataRequest imageryRequest)
 		{
-			return ReadResponse((HttpWebResponse)(WebRequest.Create(imageryRequest.GetRequestUrl()) as HttpWebRequest).GetResponse());
+			using HttpResponseMessage response = Http.GetAsync(imageryRequest.GetRequestUrl()).GetAwaiter().GetResult();
+			return ReadResponse(response);
 		}
 
 		public static IAsyncResult GetImageryMetadataAsync(ImageryMetadataRequest imageryRequest, Action<Response> clientCallback, Action<Exception> clientErrorCallback)
 		{
-			HttpWebRequest httpWebRequest = WebRequest.Create(imageryRequest.GetRequestUrl()) as HttpWebRequest;
-			InternalAsyncRequestState state = new InternalAsyncRequestState
-			{
-				Request = httpWebRequest,
-				ResponseCallBack = clientCallback,
-				ErrorCallBack = clientErrorCallback
-			};
-			return httpWebRequest.BeginGetResponse(RespCallback, state);
+			return GetImageryMetadataAsyncCore(imageryRequest, clientCallback, clientErrorCallback);
 		}
 
-		private static void RespCallback(IAsyncResult asynchronousResult)
+		private static async Task<Response> GetImageryMetadataAsyncCore(ImageryMetadataRequest imageryRequest, Action<Response> clientCallback, Action<Exception> clientErrorCallback)
 		{
-			InternalAsyncRequestState internalAsyncRequestState = (InternalAsyncRequestState)asynchronousResult.AsyncState;
 			try
 			{
-				Response response = ReadResponse((HttpWebResponse)internalAsyncRequestState.Request.EndGetResponse(asynchronousResult));
-				if (response != null)
+				using HttpResponseMessage response = await Http.GetAsync(imageryRequest.GetRequestUrl()).ConfigureAwait(continueOnCapturedContext: false);
+				Response response2 = ReadResponse(response);
+				if (response2 != null)
 				{
-					internalAsyncRequestState.ResponseCallBack(response);
+					clientCallback(response2);
 				}
 				else
 				{
-					internalAsyncRequestState.ErrorCallBack(new Exception("Error parsing Bing Maps Response"));
+					clientErrorCallback(new Exception("Error parsing Bing Maps Response"));
 				}
+				return response2;
 			}
-			catch (WebException obj)
+			catch (Exception ex)
 			{
-				internalAsyncRequestState.ErrorCallBack(obj);
+				clientErrorCallback(ex);
+				return null;
 			}
 		}
 
-		private static Response ReadResponse(HttpWebResponse httpResponse)
+		private static Response ReadResponse(HttpResponseMessage httpResponse)
 		{
 			if (httpResponse.StatusCode == HttpStatusCode.OK)
 			{
 				DataContractJsonSerializer dataContractJsonSerializer = new DataContractJsonSerializer(typeof(Response));
-				using (Stream stream = httpResponse.GetResponseStream())
-				{
-					return dataContractJsonSerializer.ReadObject(stream) as Response;
-				}
+				using Stream stream = httpResponse.Content.ReadAsStreamAsync().GetAwaiter().GetResult();
+				return dataContractJsonSerializer.ReadObject(stream) as Response;
 			}
 			return null;
 		}
