@@ -135,7 +135,7 @@ public class FormatConfirmationTests
     }
 
     [TestMethod]
-    public void Pptx_RendersRasterSlidesForReportPages()
+    public void Pptx_DefaultRendersEditableSlidesForReportPages()
     {
         string rdl = ReportFactory.BuildTabularRdl();
         byte[] pptx;
@@ -147,6 +147,36 @@ public class FormatConfirmationTests
             }
             report.DataSources.Add(new ReportDataSource("Data", ReportFactory.CreateRows()));
             pptx = report.Render("PPTX");
+        }
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(pptx)))
+        {
+            Assert.IsNotNull(zip.GetEntry("ppt/presentation.xml"));
+            Assert.IsNotNull(zip.GetEntry("ppt/slides/slide1.xml"));
+            string slideXml;
+            using (var reader = new StreamReader(zip.GetEntry("ppt/slides/slide1.xml").Open(), Encoding.UTF8))
+            {
+                slideXml = reader.ReadToEnd();
+            }
+            StringAssert.Contains(slideXml, "<a:tbl>", "Default PPTX should render native editable tables.");
+            StringAssert.Contains(slideXml, "North America", "Default PPTX should render native editable text.");
+        }
+    }
+
+    [TestMethod]
+    [DataRow("<DeviceInfo><Editable>false</Editable></DeviceInfo>", DisplayName = "Editable=false")]
+    [DataRow("<DeviceInfo><Raster>true</Raster></DeviceInfo>", DisplayName = "Raster=true")]
+    public void Pptx_ExplicitRasterDeviceInfo_RendersRasterSlidesForReportPages(string deviceInfo)
+    {
+        string rdl = ReportFactory.BuildTabularRdl();
+        byte[] pptx;
+        using (var report = new LocalReport())
+        {
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(rdl)))
+            {
+                report.LoadReportDefinition(stream);
+            }
+            report.DataSources.Add(new ReportDataSource("Data", ReportFactory.CreateRows()));
+            pptx = report.Render("PPTX", deviceInfo);
         }
         using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(pptx)))
         {

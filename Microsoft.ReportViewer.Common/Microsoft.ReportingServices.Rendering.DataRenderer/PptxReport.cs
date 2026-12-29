@@ -22,7 +22,7 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 
 		protected override void InternalRender(Microsoft.ReportingServices.OnDemandReportRendering.Report report, NameValueCollection reportServerParameters, NameValueCollection deviceInfo, NameValueCollection clientCapabilities, CreateAndRegisterStream createAndRegisterStream)
 		{
-			if (IsEditableEnabled(deviceInfo))
+			if (!IsRasterFallbackRequested(deviceInfo))
 			{
 				RenderEditable(report, reportServerParameters, deviceInfo, clientCapabilities, createAndRegisterStream);
 				return;
@@ -63,8 +63,24 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			WritePackage(output, pages);
 		}
 
-		private static bool IsEditableEnabled(NameValueCollection deviceInfo)
+		private static bool IsRasterFallbackRequested(NameValueCollection deviceInfo)
 		{
+			// Native editable output is the default. Raster fallback is explicit through
+			// Raster=true (takes precedence) or Editable=false.
+			if (TryGetBoolSetting(deviceInfo, "Raster", out bool raster) && raster)
+			{
+				return true;
+			}
+			if (TryGetBoolSetting(deviceInfo, "Editable", out bool editable) && !editable)
+			{
+				return true;
+			}
+			return false;
+		}
+
+		private static bool TryGetBoolSetting(NameValueCollection deviceInfo, string settingName, out bool value)
+		{
+			value = false;
 			if (deviceInfo == null)
 			{
 				return false;
@@ -72,16 +88,20 @@ namespace Microsoft.ReportingServices.Rendering.DataRenderer
 			for (int i = 0; i < deviceInfo.Count; i++)
 			{
 				string key = deviceInfo.GetKey(i);
-				if (!string.Equals(key, "Editable", StringComparison.OrdinalIgnoreCase))
+				if (!string.Equals(key, settingName, StringComparison.OrdinalIgnoreCase))
 				{
 					continue;
 				}
-				string value = deviceInfo.Get(i);
-				if (bool.TryParse(value, out bool parsed))
+				string text = deviceInfo.Get(i);
+				if (bool.TryParse(text, out bool parsed))
 				{
-					return parsed;
+					value = parsed;
 				}
-				return string.Equals(value, "1", StringComparison.Ordinal) || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase);
+				else
+				{
+					value = string.Equals(text, "1", StringComparison.Ordinal) || string.Equals(text, "yes", StringComparison.OrdinalIgnoreCase);
+				}
+				return true;
 			}
 			return false;
 		}

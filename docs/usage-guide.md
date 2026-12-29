@@ -63,16 +63,23 @@ byte[] xlsx = report.Render("EXCELOPENXML");  // Excel Open XML (.xlsx)
 
 Other supported format strings (`IMAGE`, `WORD`, `WORDOPENXML`, `CSV`, `XML`, `PDF`, `HTML4.0`, `HTML5`, `MHTML`, `EXCELOPENXML`, `EXCELTABLES`, `CSV2`, `PPTX`) follow the same `Render(string)` call — see [README.md](../README.md) and `docs/platform-support.md` for the full list and Linux caveats.
 
-### Editable PowerPoint (`PPTX` with `Editable=true`)
+### PowerPoint (`PPTX`: native editable by default)
 
-`PPTX` renders one raster picture per report page by default. To request native, editable slides:
+`PPTX` renders native, editable slides by default:
 
 ```csharp
-const string editableDeviceInfo = "<DeviceInfo><Editable>true</Editable></DeviceInfo>";
-byte[] pptx = report.Render("PPTX", editableDeviceInfo);
+byte[] pptx = report.Render("PPTX");
 ```
 
-Native mode emits text boxes/text runs (selectable and editable, preserving vertical/rotated writing modes and vertical alignment), simple shapes/lines/borders, native PowerPoint tables for simple tablixes including rectangular merged cells (`gridSpan`/`rowSpan`/`hMerge`/`vMerge`), background-image tiling via `a:blipFill/a:tile`, and picture shapes for embedded images and chart/map fallbacks. Non-rectangular/complex tablix layouts and other complex cells remain editable as text/shape objects rather than being flattened. Chart/map text stays inside its picture fallback. Limitations: PowerPoint performs final line wrapping/clipping, DrawingML has no overline text decoration (overline runs render undecorated), and `Clip` background images remain a single stretched picture. Omitting `Editable` or setting it to `false` preserves the default raster output and existing visual fidelity.
+Native output emits text boxes/text runs (selectable and editable, preserving vertical/rotated writing modes and vertical alignment), simple shapes/lines/borders, native PowerPoint tables for simple tablixes including rectangular merged cells (`gridSpan`/`rowSpan`/`hMerge`/`vMerge`), background-image tiling via `a:blipFill/a:tile`, and picture shapes for embedded images and chart/map fallbacks. Non-rectangular/complex tablix layouts and other complex cells remain editable as text/shape objects rather than being flattened. Chart/map text stays inside its picture fallback. Limitations: PowerPoint performs final line wrapping/clipping, DrawingML has no overline text decoration (overline runs render undecorated), and `Clip` background images remain a single stretched picture.
+
+Existing callers passing `<DeviceInfo><Editable>true</Editable></DeviceInfo>` continue to get editable output. To opt into the previous raster output (one PNG picture per report page for pixel-fidelity), set `Editable=false` or `Raster=true` (`Raster=true` takes precedence if both are present):
+
+```csharp
+const string rasterDeviceInfo = "<DeviceInfo><Editable>false</Editable></DeviceInfo>";
+// or: const string rasterDeviceInfo = "<DeviceInfo><Raster>true</Raster></DeviceInfo>";
+byte[] rasterPptx = report.Render("PPTX", rasterDeviceInfo);
+```
 
 If you need the MIME type and file extension for the format at runtime (e.g. to set response headers), use the overload that returns them as `out` parameters instead of hardcoding them:
 

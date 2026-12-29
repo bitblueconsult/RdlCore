@@ -14,6 +14,22 @@ public class PptxEditableTests
     private static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main";
 
     [TestMethod]
+    public void DefaultPptx_TabularFixture_UsesNativeTableAndEditableText()
+    {
+        byte[] pptx = Render(ReportFactory.BuildTabularRdl(), ReportFactory.CreateRows(), null);
+        using ZipArchive zip = OpenZip(pptx);
+        Assert.IsNotNull(zip.GetEntry("ppt/presentation.xml"));
+        Assert.IsNotNull(zip.GetEntry("ppt/slides/slide1.xml"));
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        Assert.IsTrue(slide.Descendants(A + "tbl").Any(), "Default PPTX should contain a native DrawingML table.");
+        Assert.AreEqual(0, slide.Descendants(P + "pic").Count(), "Simple tabular default slide should not be flattened to a picture.");
+        string[] texts = slide.Descendants(A + "t").Select(t => t.Value).ToArray();
+        CollectionAssert.Contains(texts, "Category");
+        CollectionAssert.Contains(texts, "Value");
+        CollectionAssert.Contains(texts, "North America");
+    }
+
+    [TestMethod]
     public void EditablePptx_TabularFixture_UsesNativeTableAndEditableText()
     {
         byte[] pptx = Render(ReportFactory.BuildTabularRdl(), ReportFactory.CreateRows(), EditableDeviceInfo);
@@ -27,6 +43,23 @@ public class PptxEditableTests
         CollectionAssert.Contains(texts, "Category");
         CollectionAssert.Contains(texts, "Value");
         CollectionAssert.Contains(texts, "North America");
+    }
+
+    [TestMethod]
+    public void DefaultPptx_RichTextAndImage_ContainsNativeTextRunsAndPicture()
+    {
+        byte[] pptx = RenderFixture("rich-text-image.rdlc", null, null);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        var textShapes = slide.Descendants(P + "sp")
+            .Where(sp => sp.Descendants(P + "cNvSpPr").Any(c => (string)c.Attribute("txBox") == "1"))
+            .ToList();
+        Assert.IsTrue(textShapes.Count >= 2, "Expected native default text shapes for the rich text fixture.");
+        string allText = string.Concat(slide.Descendants(A + "t").Select(t => t.Value));
+        StringAssert.Contains(allText, "IMPORTANT: ");
+        StringAssert.Contains(allText, "Second paragraph in italic serif text.");
+        Assert.IsTrue(slide.Descendants(P + "pic").Any(), "Embedded image should be a native picture shape by default.");
+        Assert.IsNotNull(zip.GetEntry("ppt/media/image1.png"));
     }
 
     [TestMethod]
@@ -62,6 +95,58 @@ public class PptxEditableTests
     }
 
     [TestMethod]
+    public void DefaultPptx_ChartFallback_UsesPictureShape()
+    {
+        string rdl = ReportFactory.BuildChartRdl(new ChartSpec { Type = "Column" });
+        byte[] pptx = Render(rdl, ReportFactory.CreateRows(), null);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        Assert.IsTrue(slide.Descendants(P + "pic").Any(), "Default chart complex element should fall back to a picture shape.");
+        Assert.IsTrue(zip.Entries.Any(e => e.FullName.StartsWith("ppt/media/image", StringComparison.Ordinal)), "Default chart fallback image should be embedded in the PPTX package.");
+    }
+
+    [TestMethod]
+    public void DefaultPptx_MapFallback_UsesPictureShape()
+    {
+        byte[] pptx = RenderFixture("map-trade-accra.rdlc", null, null);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        Assert.IsTrue(slide.Descendants(P + "pic").Any(), "Default map complex element should fall back to a picture shape.");
+        Assert.IsTrue(zip.Entries.Any(e => e.FullName.StartsWith("ppt/media/image", StringComparison.Ordinal)), "Default map fallback image should be embedded in the PPTX package.");
+    }
+
+    [TestMethod]
+    public void DefaultPptx_MultiPageReport_ProducesNativeTextOnMultipleSlides()
+    {
+        var rows = new List<SalesRow>
+        {
+            new() { Category = "Row1", Value = 1 },
+            new() { Category = "Row2", Value = 2 },
+            new() { Category = "Row3", Value = 3 },
+            new() { Category = "Row4", Value = 4 },
+            new() { Category = "Row5", Value = 5 },
+            new() { Category = "Row6", Value = 6 },
+        };
+        byte[] pptx = Render(ReportFactory.BuildMultiPageTablixRdl(), rows, null);
+        using ZipArchive zip = OpenZip(pptx);
+        var slideEntries = zip.Entries
+            .Where(e => e.FullName.StartsWith("ppt/slides/slide", StringComparison.Ordinal) && e.FullName.EndsWith(".xml", StringComparison.Ordinal))
+            .OrderBy(e => e.FullName, StringComparer.Ordinal)
+            .ToList();
+        Assert.IsTrue(slideEntries.Count >= 2, $"Expected a default multi-page PPTX, got {slideEntries.Count} slide(s).");
+        int slidesWithNativeText = 0;
+        foreach (ZipArchiveEntry slideEntry in slideEntries)
+        {
+            XDocument slide = LoadXml(zip, slideEntry.FullName);
+            if (slide.Descendants(A + "t").Any() || slide.Descendants(A + "tbl").Any())
+            {
+                slidesWithNativeText++;
+            }
+        }
+        Assert.IsTrue(slidesWithNativeText >= 2, $"Expected native default content on at least two slides, got {slidesWithNativeText}.");
+    }
+
+    [TestMethod]
     public void EditablePptx_MultiPageReport_ProducesNativeTextOnMultipleSlides()
     {
         var rows = new List<SalesRow>
@@ -93,15 +178,40 @@ public class PptxEditableTests
     }
 
     [TestMethod]
-    public void DefaultRasterPptx_StillEmbedsOnePicturePerPage()
+    [DataRow("<DeviceInfo><Editable>false</Editable></DeviceInfo>", DisplayName = "Editable=false")]
+    [DataRow("<DeviceInfo><Raster>true</Raster></DeviceInfo>", DisplayName = "Raster=true")]
+    [DataRow("<DeviceInfo><Editable>true</Editable><Raster>true</Raster></DeviceInfo>", DisplayName = "Raster=true overrides Editable=true")]
+    public void ExplicitRasterPptx_EmbedsOnePicturePerPage(string rasterDeviceInfo)
     {
-        byte[] pptx = Render(ReportFactory.BuildTabularRdl(), ReportFactory.CreateRows(), null);
+        byte[] pptx = Render(ReportFactory.BuildTabularRdl(), ReportFactory.CreateRows(), rasterDeviceInfo);
         using ZipArchive zip = OpenZip(pptx);
         Assert.IsNotNull(zip.GetEntry("ppt/media/image1.png"));
         XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
-        Assert.IsTrue(slide.Descendants(P + "pic").Any(), "Default PPTX mode must remain raster picture slides.");
-        Assert.AreEqual(0, slide.Descendants(A + "t").Count(), "Default PPTX mode should not emit native text shapes.");
-        Assert.AreEqual(0, slide.Descendants(A + "tbl").Count(), "Default PPTX mode should not emit native tables.");
+        Assert.IsTrue(slide.Descendants(P + "pic").Any(), "Explicit raster PPTX mode must use picture slides.");
+        Assert.AreEqual(0, slide.Descendants(A + "t").Count(), "Explicit raster PPTX mode should not emit native text shapes.");
+        Assert.AreEqual(0, slide.Descendants(A + "tbl").Count(), "Explicit raster PPTX mode should not emit native tables.");
+    }
+
+    [TestMethod]
+    public void DefaultPptx_MergedGroupedTablix_UsesNativeTableWithGridSpanAndHMerge()
+    {
+        var rows = new List<GroupedRow>
+        {
+            new() { Region = "North", Category = "Widgets", Series = "2024", Value = 10, Target = 12 },
+            new() { Region = "North", Category = "Gadgets", Series = "2025", Value = 20, Target = 18 },
+        };
+        byte[] pptx = RenderFixture("tabular-groups-merges.rdlc", rows, null);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        XElement table = slide.Descendants(A + "tbl").SingleOrDefault();
+        Assert.IsNotNull(table, "Merged rectangular tablix should be emitted as a native DrawingML table by default.");
+        Assert.AreEqual(0, slide.Descendants(P + "pic").Count(), "Default native merged table should not be flattened to a picture.");
+        var cells = table.Descendants(A + "tc").ToList();
+        Assert.IsTrue(cells.Any(tc => (string)tc.Attribute("gridSpan") == "2"), "Expected a gridSpan=\"2\" merged cell.");
+        Assert.IsTrue(cells.Any(tc => (string)tc.Attribute("hMerge") == "1"), "Expected an hMerge=\"1\" covered cell.");
+        string[] defaultTexts = table.Descendants(A + "t").Select(t => t.Value).ToArray();
+        CollectionAssert.Contains(defaultTexts, "Region / Category");
+        CollectionAssert.Contains(defaultTexts, "Grand total");
     }
 
     [TestMethod]
