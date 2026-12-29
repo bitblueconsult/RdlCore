@@ -63,6 +63,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			internal RPLElementStyle ElementStyle;
 			internal RPLFormat.TextAlignments Alignment = RPLFormat.TextAlignments.Left;
 			internal RPLFormat.VerticalAlignments VerticalAlignment = RPLFormat.VerticalAlignments.Top;
+			internal RPLFormat.WritingModes WritingMode = RPLFormat.WritingModes.Horizontal;
+			internal int RowIndex;
+			internal int ColIndex;
+			internal int RowSpan = 1;
+			internal int ColSpan = 1;
 		}
 
 		private readonly List<PptxSlide> m_slides = new List<PptxSlide>();
@@ -250,6 +255,8 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				sb.Append(" strike=\"sngStrike\"");
 			}
+			// DrawingML CT_TextCharacterProperties has no overline attribute (only underline
+			// and strikethrough), so RPL Overline runs stay editable without decoration.
 			sb.Append(">");
 			AppendSolidFill(sb, color);
 			string fontFamily = string.IsNullOrWhiteSpace(style?.FontFamily) ? "Arial" : style.FontFamily;
@@ -284,6 +291,19 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			}
 		}
 
+		private static string VerticalTextValue(RPLFormat.WritingModes writingMode)
+		{
+			switch (writingMode)
+			{
+				case RPLFormat.WritingModes.Vertical:
+					return "vert";
+				case RPLFormat.WritingModes.Rotate270:
+					return "vert270";
+				default:
+					return null;
+			}
+		}
+
 		private static void AppendRun(StringBuilder sb, string text, ITextRunProps style)
 		{
 			if (string.IsNullOrEmpty(text))
@@ -308,7 +328,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			}
 		}
 
-		private void AddTextShape(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs)
+		private void AddTextShape(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs, RPLFormat.WritingModes writingMode, RPLFormat.VerticalAlignments verticalAlignment, RPLFormat.Directions direction)
 		{
 			if (m_currentSlide == null || textPosition.Width <= 0f || textPosition.Height <= 0f || paragraphs == null || paragraphs.Count == 0)
 			{
@@ -322,7 +342,13 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			sb.Append("<p:spPr><a:xfrm><a:off x=\"").Append(Number(x)).Append("\" y=\"").Append(Number(y))
 				.Append("\"/><a:ext cx=\"").Append(Number(textPosition.Width)).Append("\" cy=\"").Append(Number(textPosition.Height))
 				.Append("\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>");
-			sb.Append("<p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"t\"><a:noAutofit/></a:bodyPr><a:lstStyle/>");
+			sb.Append("<p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"").Append(AnchorValue(verticalAlignment)).Append("\"");
+			string verticalValue = VerticalTextValue(writingMode);
+			if (verticalValue != null)
+			{
+				sb.Append(" vert=\"").Append(verticalValue).Append("\"");
+			}
+			sb.Append("><a:noAutofit/></a:bodyPr><a:lstStyle/>");
 			bool wroteAny = false;
 			foreach ((RPLFormat.TextAlignments alignment, List<(string Text, ITextRunProps Style)> runs) in paragraphs)
 			{
@@ -336,7 +362,12 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					continue;
 				}
 				wroteAny = true;
-				sb.Append("<a:p><a:pPr algn=\"").Append(AlignmentValue(alignment)).Append("\"/>");
+				sb.Append("<a:p><a:pPr algn=\"").Append(AlignmentValue(alignment)).Append("\"");
+				if (direction == RPLFormat.Directions.RTL)
+				{
+					sb.Append(" rtl=\"1\"");
+				}
+				sb.Append("/>");
 				foreach ((string text, ITextRunProps style) in runs)
 				{
 					AppendRun(sb, text, style);
@@ -353,6 +384,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 
 		internal override void DrawWrappedText(RectangleF textPosition, PointF offset, string text, ITextRunProps style, RPLFormat.TextAlignments alignment)
 		{
+			DrawWrappedText(textPosition, offset, text, style, alignment, RPLFormat.WritingModes.Horizontal, RPLFormat.VerticalAlignments.Top, RPLFormat.Directions.LTR);
+		}
+
+		internal override void DrawWrappedText(RectangleF textPosition, PointF offset, string text, ITextRunProps style, RPLFormat.TextAlignments alignment, RPLFormat.WritingModes writingMode, RPLFormat.VerticalAlignments verticalAlignment, RPLFormat.Directions direction)
+		{
 			if (string.IsNullOrEmpty(text))
 			{
 				return;
@@ -361,12 +397,17 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				(alignment, new List<(string Text, ITextRunProps Style)> { (text, style) })
 			};
-			AddTextShape(textPosition, offset, paragraphs);
+			AddTextShape(textPosition, offset, paragraphs, writingMode, verticalAlignment, direction);
 		}
 
 		internal override void DrawWrappedRichText(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs)
 		{
-			AddTextShape(textPosition, offset, paragraphs);
+			DrawWrappedRichText(textPosition, offset, paragraphs, RPLFormat.WritingModes.Horizontal, RPLFormat.VerticalAlignments.Top, RPLFormat.Directions.LTR);
+		}
+
+		internal override void DrawWrappedRichText(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs, RPLFormat.WritingModes writingMode, RPLFormat.VerticalAlignments verticalAlignment, RPLFormat.Directions direction)
+		{
+			AddTextShape(textPosition, offset, paragraphs, writingMode, verticalAlignment, direction);
 		}
 
 		private void AddShape(string xml)
@@ -578,7 +619,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			return entry;
 		}
 
-		private void AddPicture(RectangleF destinationMm, byte[] bytes, string imageName)
+		private void AddPicture(RectangleF destinationMm, byte[] bytes, string imageName, string blipFillContent = null)
 		{
 			if (m_currentSlide == null || destinationMm.Width <= 0f || destinationMm.Height <= 0f)
 			{
@@ -595,7 +636,16 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			int shapeId = m_currentSlide.NextShapeId++;
 			StringBuilder sb = new StringBuilder();
 			sb.Append("<p:pic><p:nvPicPr><p:cNvPr id=\"").Append(shapeId.ToString(CultureInfo.InvariantCulture)).Append("\" name=\"Picture ").Append(shapeId.ToString(CultureInfo.InvariantCulture)).Append("\"/><p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>");
-			sb.Append("<p:blipFill><a:blip r:embed=\"").Append(relId).Append("\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>");
+			sb.Append("<p:blipFill><a:blip r:embed=\"").Append(relId).Append("\"/>");
+			if (string.IsNullOrEmpty(blipFillContent))
+			{
+				sb.Append("<a:stretch><a:fillRect/></a:stretch>");
+			}
+			else
+			{
+				sb.Append(blipFillContent);
+			}
+			sb.Append("</p:blipFill>");
 			sb.Append("<p:spPr><a:xfrm><a:off x=\"").Append(Number(x)).Append("\" y=\"").Append(Number(y))
 				.Append("\"/><a:ext cx=\"").Append(Number(destinationMm.Width)).Append("\" cy=\"").Append(Number(destinationMm.Height))
 				.Append("\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
@@ -634,10 +684,39 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				return;
 			}
-			// Native pictures are used for background images too. Tiling is approximated with a
-			// single stretched picture so the background remains a native picture shape without
-			// generating a combinatorial number of tiny shapes.
-			AddPicture(position, bytes, imageData.ImageName);
+			if (repeat == RPLFormat.BackgroundRepeatTypes.Clip)
+			{
+				AddPicture(position, bytes, imageData.ImageName);
+				return;
+			}
+			(int pixelWidth, int pixelHeight) = DecodeImageSize(bytes);
+			if (pixelWidth <= 0 || pixelHeight <= 0)
+			{
+				AddPicture(position, bytes, imageData.ImageName);
+				return;
+			}
+			// DrawingML a:tile repeats the image instead of stretching it across the shape.
+			// 100000 is 100% of the image's native pixel size at 96 DPI; adjust for non-96
+			// device DPI so tiled backgrounds match the RDL page renderers' tile size.
+			long scaleX = (long)Math.Round(96.0 / m_imageDpiX * 100000.0, MidpointRounding.AwayFromZero);
+			long scaleY = (long)Math.Round(96.0 / m_imageDpiY * 100000.0, MidpointRounding.AwayFromZero);
+			float nativeWidthMm = pixelWidth * 25.4f / m_imageDpiX;
+			float nativeHeightMm = pixelHeight * 25.4f / m_imageDpiY;
+			float shapeWidth = position.Width;
+			float shapeHeight = position.Height;
+			// RepeatX/RepeatY repeat in one direction only; other RDL renderers draw a single
+			// native-sized row/column in the other direction, so bound the tiled shape there.
+			if (repeat == RPLFormat.BackgroundRepeatTypes.RepeatX)
+			{
+				shapeHeight = Math.Min(position.Height, nativeHeightMm);
+			}
+			else if (repeat == RPLFormat.BackgroundRepeatTypes.RepeatY)
+			{
+				shapeWidth = Math.Min(position.Width, nativeWidthMm);
+			}
+			string tile = "<a:tile tx=\"0\" ty=\"0\" sx=\"" + scaleX.ToString(CultureInfo.InvariantCulture)
+				+ "\" sy=\"" + scaleY.ToString(CultureInfo.InvariantCulture) + "\" algn=\"tl\"/>";
+			AddPicture(new RectangleF(position.X, position.Y, shapeWidth, shapeHeight), bytes, imageData.ImageName, tile);
 		}
 
 		internal override void DrawDynamicImage(string imageName, Stream imageStream, long imageDataOffset, RectangleF position)
@@ -756,6 +835,10 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				return borderStyle;
 			}
+			if (value is byte borderByte)
+			{
+				return (RPLFormat.BorderStyles)borderByte;
+			}
 			return fallback;
 		}
 
@@ -791,7 +874,9 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			{
 				return false;
 			}
-			var cells = new TableCellData[rowCount, columnCount];
+			// owners[r, c] points at the anchor TableCellData spanning that grid slot; null
+			// means an ordinary empty grid cell.
+			var owners = new TableCellData[rowCount, columnCount];
 			int rowIndex = 0;
 			foreach (RPLTablixRow row in rows)
 			{
@@ -803,20 +888,65 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				{
 					return false;
 				}
+				if (rowIndex >= rowCount)
+				{
+					return false;
+				}
 				for (int i = 0; i < row.NumCells; i++)
 				{
 					RPLTablixCell cell = row[i];
-					if (cell == null || cell.RowSpan > 1 || cell.ColSpan > 1)
+					if (cell == null)
+					{
+						continue;
+					}
+					int colSpan = cell.ColSpan;
+					int rowSpan = cell.RowSpan;
+					if (colSpan <= 0 || rowSpan <= 0)
 					{
 						return false;
 					}
 					int r = cell.RowIndex >= 0 ? cell.RowIndex : rowIndex;
 					int c = cell.ColIndex;
-					if (r < 0 || r >= rowCount || c < 0 || c >= columnCount)
+					if (r < 0 || r >= rowCount || c < 0 || c >= columnCount || r + rowSpan > rowCount || c + colSpan > columnCount)
 					{
 						return false;
 					}
-					if (cells[r, c] != null)
+					bool anyCovered = false;
+					for (int rr = r; rr < r + rowSpan; rr++)
+					{
+						for (int cc = c; cc < c + colSpan; cc++)
+						{
+							if (owners[rr, cc] != null)
+							{
+								anyCovered = true;
+							}
+						}
+					}
+					if (cell.Element == null)
+					{
+						// Placeholder cells inside an already-spanned merged region carry no
+						// content; skip them so the rectangular merge stays representable.
+						if (anyCovered)
+						{
+							continue;
+						}
+						var empty = new TableCellData
+						{
+							RowIndex = r,
+							ColIndex = c,
+							RowSpan = rowSpan,
+							ColSpan = colSpan,
+						};
+						for (int rr = r; rr < r + rowSpan; rr++)
+						{
+							for (int cc = c; cc < c + colSpan; cc++)
+							{
+								owners[rr, cc] = empty;
+							}
+						}
+						continue;
+					}
+					if (anyCovered)
 					{
 						return false;
 					}
@@ -843,6 +973,10 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					{
 						alignment = textAlignment;
 					}
+					else if (alignObj is byte alignByte)
+					{
+						alignment = (RPLFormat.TextAlignments)alignByte;
+					}
 					if (alignment == RPLFormat.TextAlignments.General)
 					{
 						alignment = SharedRenderer.GetTextAlignForGeneral(props.TypeCode == TypeCode.Object ? def.SharedTypeCode : props.TypeCode, RPLFormat.Directions.LTR);
@@ -853,14 +987,40 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					{
 						vertical = verticalAlignment;
 					}
-					cells[r, c] = new TableCellData
+					else if (verticalObj is byte verticalByte)
+					{
+						vertical = (RPLFormat.VerticalAlignments)verticalByte;
+					}
+					RPLFormat.WritingModes writingMode = RPLFormat.WritingModes.Horizontal;
+					object writingModeObj = style[30];
+					if (writingModeObj is RPLFormat.WritingModes cellWritingMode)
+					{
+						writingMode = cellWritingMode;
+					}
+					else if (writingModeObj is byte writingModeByte)
+					{
+						writingMode = (RPLFormat.WritingModes)writingModeByte;
+					}
+					var data = new TableCellData
 					{
 						Text = text ?? string.Empty,
 						Style = run,
 						ElementStyle = style,
 						Alignment = alignment,
 						VerticalAlignment = vertical,
+						WritingMode = writingMode,
+						RowIndex = r,
+						ColIndex = c,
+						RowSpan = rowSpan,
+						ColSpan = colSpan,
 					};
+					for (int rr = r; rr < r + rowSpan; rr++)
+					{
+						for (int cc = c; cc < c + colSpan; cc++)
+						{
+							owners[rr, cc] = data;
+						}
+					}
 				}
 				rowIndex++;
 			}
@@ -898,8 +1058,46 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 				sb.Append("<a:tr h=\"").Append(Number(tablix.RowHeights[r])).Append("\">");
 				for (int c = 0; c < columnCount; c++)
 				{
-					TableCellData cell = cells[r, c];
-					sb.Append("<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>");
+					TableCellData cell = owners[r, c];
+					bool isAnchor = cell != null && cell.RowIndex == r && cell.ColIndex == c;
+					if (cell != null && !isAnchor)
+					{
+						bool hMerge = c > cell.ColIndex;
+						bool vMerge = r > cell.RowIndex;
+						sb.Append("<a:tc");
+						if (hMerge)
+						{
+							sb.Append(" hMerge=\"1\"");
+						}
+						if (vMerge)
+						{
+							sb.Append(" vMerge=\"1\"");
+						}
+						sb.Append("><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></a:txBody><a:tcPr/></a:tc>");
+						continue;
+					}
+					sb.Append("<a:tc");
+					if (cell != null)
+					{
+						if (cell.ColSpan > 1)
+						{
+							sb.Append(" gridSpan=\"").Append(cell.ColSpan.ToString(CultureInfo.InvariantCulture)).Append("\"");
+						}
+						if (cell.RowSpan > 1)
+						{
+							sb.Append(" rowSpan=\"").Append(cell.RowSpan.ToString(CultureInfo.InvariantCulture)).Append("\"");
+						}
+					}
+					sb.Append("><a:txBody><a:bodyPr");
+					if (cell != null)
+					{
+						string verticalValue = VerticalTextValue(cell.WritingMode);
+						if (verticalValue != null)
+						{
+							sb.Append(" vert=\"").Append(verticalValue).Append("\"");
+						}
+					}
+					sb.Append("/><a:lstStyle/>");
 					if (cell != null && cell.Text.Length > 0)
 					{
 						sb.Append("<a:p><a:pPr algn=\"").Append(AlignmentValue(cell.Alignment)).Append("\"/>");

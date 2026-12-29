@@ -1147,7 +1147,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 			if (!false && !Writer.SupportsCrossPlatformRichTextPipeline)
 			{
 				RPLFormat.TextAlignments alignment = ResolveTextAlignment(reportParagraph.Alignment, rptTextBox);
-				Writer.DrawWrappedText(textPosition, offset, value, reportTextRun, alignment);
+				Writer.DrawWrappedText(textPosition, offset, value, reportTextRun, alignment, rptTextBox.WritingMode, rptTextBox.VerticalAlignment, rptTextBox.Direction);
 				return;
 			}
 			Microsoft.ReportingServices.Rendering.RichText.Paragraph paragraph = new Microsoft.ReportingServices.Rendering.RichText.Paragraph(reportParagraph, 1);
@@ -1256,7 +1256,7 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 					}
 					crossPlatformParagraphs.Add((paragraphAlignment, runs));
 				}
-				Writer.DrawWrappedRichText(textPosition, offset, crossPlatformParagraphs);
+				Writer.DrawWrappedRichText(textPosition, offset, crossPlatformParagraphs, rptTextBox.WritingMode, rptTextBox.VerticalAlignment, rptTextBox.Direction);
 				return;
 			}
 			List<Microsoft.ReportingServices.Rendering.RichText.Paragraph> list = new List<Microsoft.ReportingServices.Rendering.RichText.Paragraph>();

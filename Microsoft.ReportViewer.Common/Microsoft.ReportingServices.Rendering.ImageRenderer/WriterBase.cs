@@ -170,6 +170,17 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		}
 
 		/// <summary>
+		/// Orientation-aware overload of <see cref="DrawWrappedText"/>. Writers that emit
+		/// native text (the editable PPTX writer) override this to preserve WritingMode and
+		/// vertical alignment; the default forwards to the original hook so existing writer
+		/// behavior is unchanged.
+		/// </summary>
+		internal virtual void DrawWrappedText(RectangleF textPosition, PointF offset, string text, ITextRunProps style, RPLFormat.TextAlignments alignment, RPLFormat.WritingModes writingMode, RPLFormat.VerticalAlignments verticalAlignment, RPLFormat.Directions direction)
+		{
+			DrawWrappedText(textPosition, offset, text, style, alignment);
+		}
+
+		/// <summary>
 		/// Cross-platform counterpart to DrawWrappedText for multi-run ("rich text")
 		/// text boxes - see tasks/pdf-text-shaping-abstraction.md. Each paragraph carries
 		/// its own resolved alignment (RPLFormat.TextAlignments.General already resolved
@@ -178,6 +189,11 @@ namespace Microsoft.ReportingServices.Rendering.ImageRenderer
 		/// </summary>
 		internal virtual void DrawWrappedRichText(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs)
 		{
+		}
+
+		internal virtual void DrawWrappedRichText(RectangleF textPosition, PointF offset, List<(RPLFormat.TextAlignments Alignment, List<(string Text, ITextRunProps Style)> Runs)> paragraphs, RPLFormat.WritingModes writingMode, RPLFormat.VerticalAlignments verticalAlignment, RPLFormat.Directions direction)
+		{
+			DrawWrappedRichText(textPosition, offset, paragraphs);
 		}
 
 		internal virtual void EndPageSection()

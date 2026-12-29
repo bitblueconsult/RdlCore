@@ -104,6 +104,166 @@ public class PptxEditableTests
         Assert.AreEqual(0, slide.Descendants(A + "tbl").Count(), "Default PPTX mode should not emit native tables.");
     }
 
+    [TestMethod]
+    public void EditablePptx_MergedGroupedTablix_UsesNativeTableWithGridSpanAndHMerge()
+    {
+        var rows = new List<GroupedRow>
+        {
+            new() { Region = "North", Category = "Widgets", Series = "2024", Value = 10, Target = 12 },
+            new() { Region = "North", Category = "Gadgets", Series = "2025", Value = 20, Target = 18 },
+        };
+        byte[] pptx = RenderFixture("tabular-groups-merges.rdlc", rows, EditableDeviceInfo);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        XElement table = slide.Descendants(A + "tbl").SingleOrDefault();
+        Assert.IsNotNull(table, "Merged rectangular tablix should be emitted as a native DrawingML table.");
+        Assert.AreEqual(0, slide.Descendants(P + "pic").Count(), "Native merged table should not be flattened to a picture.");
+        var cells = table.Descendants(A + "tc").ToList();
+        Assert.IsTrue(cells.Any(tc => (string)tc.Attribute("gridSpan") == "2"), "Expected a gridSpan=\"2\" merged cell.");
+        Assert.IsTrue(cells.Any(tc => (string)tc.Attribute("hMerge") == "1"), "Expected an hMerge=\"1\" covered cell.");
+        string[] texts = table.Descendants(A + "t").Select(t => t.Value).ToArray();
+        CollectionAssert.Contains(texts, "Region / Category");
+        CollectionAssert.Contains(texts, "Grand total");
+    }
+
+    [TestMethod]
+    public void EditablePptx_TableWithVerticalWritingMode_PreservesBodyPrVert()
+    {
+        string rdl = ReportFactory.BuildTabularRdl().Replace(
+            "<Value>Category</Value></TextRun></TextRuns></Paragraph></Paragraphs><Style />",
+            "<Value>Category</Value></TextRun></TextRuns></Paragraph></Paragraphs><Style><WritingMode>Rotate270</WritingMode></Style>");
+        byte[] pptx = Render(rdl, ReportFactory.CreateRows(), EditableDeviceInfo);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        XElement table = slide.Descendants(A + "tbl").SingleOrDefault();
+        Assert.IsNotNull(table, "Tabular textbox should be emitted as a native DrawingML table.");
+        XElement cellBody = table.Descendants(A + "tc").Select(tc => tc.Element(A + "txBody")?.Element(A + "bodyPr")).FirstOrDefault(bp => bp?.Attribute("vert") != null);
+        Assert.IsNotNull(cellBody, "Expected table cell bodyPr with vertical text orientation.");
+        Assert.AreEqual("vert270", (string)cellBody.Attribute("vert"));
+    }
+
+    [TestMethod]
+    public void EditablePptx_VerticalAndRotatedText_PreservesBodyPrOrientation()
+    {
+        byte[] pptx = Render(BuildVerticalRotatedTextRdl(), null, EditableDeviceInfo);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        XElement verticalShape = slide.Descendants(P + "sp").FirstOrDefault(sp => sp.Descendants(A + "t").Any(t => t.Value == "Vertical sample"));
+        Assert.IsNotNull(verticalShape, "Vertical textbox should remain an editable text shape.");
+        XElement verticalBody = verticalShape.Descendants(A + "bodyPr").Single();
+        Assert.AreEqual("vert", (string)verticalBody.Attribute("vert"));
+        Assert.AreEqual("ctr", (string)verticalBody.Attribute("anchor"));
+        XElement rotatedShape = slide.Descendants(P + "sp").FirstOrDefault(sp => sp.Descendants(A + "t").Any(t => t.Value == "Rotated sample"));
+        Assert.IsNotNull(rotatedShape, "Rotated textbox should remain an editable text shape.");
+        XElement rotatedBody = rotatedShape.Descendants(A + "bodyPr").Single();
+        Assert.AreEqual("vert270", (string)rotatedBody.Attribute("vert"));
+        Assert.AreEqual("b", (string)rotatedBody.Attribute("anchor"));
+    }
+
+    [TestMethod]
+    public void EditablePptx_OverlineTextDecoration_StaysEditableWithoutUnsupportedAttribute()
+    {
+        byte[] pptx = Render(BuildOverlineRdl(), null, EditableDeviceInfo);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        XElement shape = slide.Descendants(P + "sp").FirstOrDefault(sp => sp.Descendants(A + "t").Any(t => t.Value == "Overline sample"));
+        Assert.IsNotNull(shape, "Overline textbox should remain editable text.");
+        XElement run = shape.Descendants(A + "r").Single(r => r.Element(A + "t")?.Value == "Overline sample");
+        XElement runProps = run.Element(A + "rPr");
+        Assert.IsNotNull(runProps);
+        Assert.IsNull(runProps.Attribute("u"), "Overline must not be mis-mapped to underline.");
+        Assert.IsNull(runProps.Attribute("strike"), "Overline must not be mis-mapped to strikethrough.");
+        Assert.IsFalse(
+            shape.DescendantsAndSelf().Any(e => e.Name.LocalName.Contains("overline", StringComparison.OrdinalIgnoreCase)
+                || e.Attributes().Any(a => a.Name.LocalName.Contains("overline", StringComparison.OrdinalIgnoreCase))),
+            "DrawingML has no overline attribute/element; none should be emitted.");
+    }
+
+    [TestMethod]
+    public void EditablePptx_BackgroundImageRepeat_UsesDrawingMLTileAndClipStaysStretch()
+    {
+        byte[] pptx = Render(BuildBackgroundTilingRdl(), null, EditableDeviceInfo);
+        using ZipArchive zip = OpenZip(pptx);
+        XDocument slide = LoadXml(zip, "ppt/slides/slide1.xml");
+        var pictures = slide.Descendants(P + "pic").ToList();
+        Assert.AreEqual(3, pictures.Count, "Expected one native picture per background rectangle.");
+        var tiles = pictures.Select(p => p.Element(P + "blipFill")?.Element(A + "tile")).Where(t => t != null).ToList();
+        var stretches = pictures.Select(p => p.Element(P + "blipFill")?.Element(A + "stretch")).Where(s => s != null).ToList();
+        Assert.AreEqual(2, tiles.Count, "Repeat/RepeatX backgrounds should use a:blipFill/a:tile.");
+        Assert.AreEqual(1, stretches.Count, "Clip background should remain a stretched picture.");
+        foreach (XElement tile in tiles)
+        {
+            Assert.AreEqual("100000", (string)tile.Attribute("sx"));
+            Assert.AreEqual("100000", (string)tile.Attribute("sy"));
+        }
+    }
+
+    private sealed class GroupedRow
+    {
+        public string Region { get; set; }
+        public string Category { get; set; }
+        public string Series { get; set; }
+        public double Value { get; set; }
+        public double Target { get; set; }
+    }
+
+
+
+    private static string BuildVerticalRotatedTextRdl()
+    {
+        return @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Report xmlns=""http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition"" xmlns:rd=""http://schemas.microsoft.com/SQLServer/reporting/reportdesigner"">
+  <ReportSections><ReportSection><Body><ReportItems>
+    <Textbox Name=""VerticalText"">
+      <Top>0.1in</Top><Left>0.1in</Left><Height>2in</Height><Width>0.6in</Width>
+      <Style><WritingMode>Vertical</WritingMode><VerticalAlign>Middle</VerticalAlign></Style>
+      <Paragraphs><Paragraph><TextRuns><TextRun><Value>Vertical sample</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs>
+    </Textbox>
+    <Textbox Name=""RotatedText"">
+      <Top>0.1in</Top><Left>1in</Left><Height>2in</Height><Width>0.6in</Width>
+      <Style><WritingMode>Rotate270</WritingMode><VerticalAlign>Bottom</VerticalAlign></Style>
+      <Paragraphs><Paragraph><TextRuns><TextRun><Value>Rotated sample</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>10pt</FontSize></Style></TextRun></TextRuns></Paragraph></Paragraphs>
+    </Textbox>
+  </ReportItems><Height>2.2in</Height></Body><Width>2in</Width>
+  <Page><PageHeight>2.5in</PageHeight><PageWidth>2.5in</PageWidth></Page></ReportSection></ReportSections>
+</Report>";
+    }
+
+    private static string BuildOverlineRdl()
+    {
+        return @"<?xml version=""1.0"" encoding=""utf-8""?>
+<Report xmlns=""http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition"" xmlns:rd=""http://schemas.microsoft.com/SQLServer/reporting/reportdesigner"">
+  <ReportSections><ReportSection><Body><ReportItems>
+    <Textbox Name=""OverlineText"">
+      <Top>0.1in</Top><Left>0.1in</Left><Height>0.4in</Height><Width>3in</Width>
+      <Paragraphs><Paragraph><TextRuns><TextRun><Value>Overline sample</Value><Style><FontFamily>DejaVu Sans</FontFamily><FontSize>12pt</FontSize><TextDecoration>Overline</TextDecoration></Style></TextRun></TextRuns></Paragraph></Paragraphs>
+    </Textbox>
+  </ReportItems><Height>0.6in</Height></Body><Width>3.5in</Width>
+  <Page><PageHeight>1in</PageHeight><PageWidth>3.5in</PageWidth></Page></ReportSection></ReportSections>
+</Report>";
+    }
+
+    private static string BuildBackgroundTilingRdl()
+    {
+        string png = ReportFactory.CreatePngBase64();
+        return $@"<?xml version=""1.0"" encoding=""utf-8""?>
+<Report xmlns=""http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition"" xmlns:rd=""http://schemas.microsoft.com/SQLServer/reporting/reportdesigner"">
+  <EmbeddedImages><EmbeddedImage Name=""TilePng""><MIMEType>image/png</MIMEType><ImageData>{png}</ImageData></EmbeddedImage></EmbeddedImages>
+  <ReportSections><ReportSection><Body><ReportItems>
+    <Rectangle Name=""TileBoth""><Top>0.1in</Top><Left>0.1in</Left><Height>0.8in</Height><Width>0.8in</Width>
+      <Style><BackgroundImage><Source>Embedded</Source><Value>TilePng</Value><MIMEType>image/png</MIMEType><BackgroundRepeat>Repeat</BackgroundRepeat></BackgroundImage></Style>
+    </Rectangle>
+    <Rectangle Name=""TileX""><Top>0.1in</Top><Left>1.1in</Left><Height>0.8in</Height><Width>0.8in</Width>
+      <Style><BackgroundImage><Source>Embedded</Source><Value>TilePng</Value><MIMEType>image/png</MIMEType><BackgroundRepeat>RepeatX</BackgroundRepeat></BackgroundImage></Style>
+    </Rectangle>
+    <Rectangle Name=""ClipOne""><Top>0.1in</Top><Left>2.1in</Left><Height>0.8in</Height><Width>0.8in</Width>
+      <Style><BackgroundImage><Source>Embedded</Source><Value>TilePng</Value><MIMEType>image/png</MIMEType><BackgroundRepeat>Clip</BackgroundRepeat></BackgroundImage></Style>
+    </Rectangle>
+  </ReportItems><Height>1in</Height></Body><Width>3.1in</Width>
+  <Page><PageHeight>1.2in</PageHeight><PageWidth>3.3in</PageWidth></Page></ReportSection></ReportSections>
+</Report>";
+    }
+
     private static byte[] RenderFixture(string fixtureFile, IEnumerable<object> rows, string deviceInfo)
     {
         using var report = new LocalReport();
