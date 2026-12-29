@@ -14,10 +14,14 @@ namespace Microsoft.Reporting.Map.WebForms
 	/// <summary>
 	/// Optional XYZ (slippy-map / OSM-style) tile provider. Offline/static/embedded tiles remain the
 	/// default; set a provider with a URL template such as
-	/// <c>https://tiles.example.com/{z}/{x}/{y}.png</c> to fetch network tiles. Requests may carry
-	/// custom headers and basic/bearer authentication, are bounded by <see cref="TimeoutMilliseconds"/>,
-	/// and use an in-memory and optional on-disk cache. Failures are reported through the tile error
-	/// area rather than thrown.
+	/// <c>https://tile.openstreetmap.org/{z}/{x}/{y}.png</c> (or a self-hosted
+	/// <c>https://tiles.example.com/{z}/{x}/{y}.png</c>) to fetch network tiles. Requests may carry
+	/// a <see cref="UserAgent"/>, custom headers, and basic/bearer authentication, are bounded by
+	/// <see cref="TimeoutMilliseconds"/>, and use an in-memory and optional on-disk cache. Failures
+	/// are reported through the tile error area rather than thrown. When using a public tile service
+	/// such as OpenStreetMap, supply a valid identifying User-Agent and display the provider's
+	/// required attribution in the report/application; check the provider's usage policy and prefer
+	/// self-hosted tiles for production or high-volume rendering.
 	/// </summary>
 	public sealed class MapTileProvider
 	{
@@ -32,6 +36,8 @@ namespace Microsoft.Reporting.Map.WebForms
 		public string UrlTemplate { get; set; } = string.Empty;
 
 		public IDictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+		public string UserAgent { get; set; }
 
 		public string UserName { get; set; }
 
@@ -83,6 +89,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			foreach (KeyValuePair<string, string> header in Headers)
 			{
 				request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+			}
+			if (!string.IsNullOrWhiteSpace(UserAgent))
+			{
+				request.Headers.Remove("User-Agent");
+				request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
 			}
 			if (!string.IsNullOrEmpty(BearerToken))
 			{

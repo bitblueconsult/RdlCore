@@ -93,6 +93,33 @@ byte[] output = report.Render(
     warnings: out _);
 ```
 
+### Map tile basemaps (`MapTileLayer`)
+
+Map reports use offline/static/embedded geometry and tiles by default (hermetic; no network). To use an XYZ/OSM-style tile endpoint for a report with a `MapTileLayer`, configure the optional provider before rendering:
+
+```csharp
+using Microsoft.Reporting.Map.WebForms;
+
+MapTileProvider.Default = new MapTileProvider
+{
+    // Self-hosted example; for public OSM use https://tile.openstreetmap.org/{z}/{x}/{y}.png
+    UrlTemplate = "https://tiles.internal.example/{z}/{x}/{y}.png",
+    UserAgent = "MyReportingApp/1.0 (ops@example.com)",
+    TimeoutMilliseconds = 10000,
+    CacheDirectory = Path.Combine(Path.GetTempPath(), "myapp-map-tiles"),
+};
+try
+{
+    byte[] mapPng = report.Render("IMAGE", "<DeviceInfo><OutputFormat>PNG</OutputFormat></DeviceInfo>");
+}
+finally
+{
+    MapTileProvider.Default = null;
+}
+```
+
+For public OpenStreetMap tiles you must supply a real identifying `UserAgent`, display the required attribution (e.g. `© OpenStreetMap contributors`) in the report/application, and comply with the OpenStreetMap Tile Usage Policy; prefer self-hosted or commercial tiles for production/high-volume use. Provider failures are reported through the tile error area rather than thrown. See [examples.md](examples.md) for the public-OSM and self-hosted configurations and compliance notes.
+
 ## 4. Serve the output from ASP.NET Core
 
 A single parameterized handler covers PDF, HTML, and both Excel formats — there's no need for one method per format:

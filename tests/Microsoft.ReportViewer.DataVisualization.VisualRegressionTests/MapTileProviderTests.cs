@@ -33,6 +33,7 @@ namespace Microsoft.ReportViewer.DataVisualization.VisualRegressionTests
 			var provider = new MapTileProvider
 			{
 				UrlTemplate = $"http://127.0.0.1:{server.Port}/osm/{{z}}/{{x}}/{{y}}.png",
+				UserAgent = "Cai.RdlCore.Tests/2.1.0 (rdlcore-tests@example.invalid)",
 				UserName = "user",
 				Password = "pass",
 				TimeoutMilliseconds = 3000
@@ -50,6 +51,7 @@ namespace Microsoft.ReportViewer.DataVisualization.VisualRegressionTests
 			var request = server.Requests[0];
 			Assert.AreEqual("/osm/3/4/5.png", request.Path);
 			Assert.AreEqual("value", request.Headers["X-Custom"]);
+			Assert.AreEqual("Cai.RdlCore.Tests/2.1.0 (rdlcore-tests@example.invalid)", request.Headers["User-Agent"]);
 			string expectedAuth = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("user:pass"));
 			Assert.AreEqual(expectedAuth, request.Headers["Authorization"]);
 		}

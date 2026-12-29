@@ -57,6 +57,7 @@ public class MapTilePackageTests
             var provider = new MapTileProvider
             {
                 UrlTemplate = $"http://127.0.0.1:{server.Port}/tiles/{{z}}/{{x}}/{{y}}.png",
+                UserAgent = "Cai.RdlCore.Tests/2.1.0 (rdlcore-tests@example.invalid)",
                 UserName = "tileuser",
                 Password = "tilepass",
                 CacheDirectory = cacheDirectory,
@@ -73,6 +74,7 @@ public class MapTilePackageTests
             string expectedAuth = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("tileuser:tilepass"));
             Assert.IsTrue(requests.All(r => r.Headers.TryGetValue("Authorization", out string auth) && auth == expectedAuth), "Tile requests should carry Basic authorization.");
             Assert.IsTrue(requests.All(r => r.Headers.TryGetValue("X-Tile-Test", out string header) && header == "1"), "Tile requests should carry custom headers.");
+            Assert.IsTrue(requests.All(r => r.Headers.TryGetValue("User-Agent", out string userAgent) && userAgent == "Cai.RdlCore.Tests/2.1.0 (rdlcore-tests@example.invalid)"), "Tile requests should carry the configured User-Agent.");
 
             using (SKBitmap bitmap = SKBitmap.Decode(png))
             {
