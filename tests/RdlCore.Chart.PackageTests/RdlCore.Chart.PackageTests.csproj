@@ -7,7 +7,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Cai.RdlCore" Version="2.2.0" />
+    <PackageReference Include="Cai.RdlCore" Version="2.2.1" />
     <PackageReference Include="SkiaSharp" Version="4.154.0" />
     <PackageReference Include="MSTest.TestFramework" Version="4.5.2" />
     <PackageReference Include="MSTest.TestAdapter" Version="4.5.2" />

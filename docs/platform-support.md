@@ -2,7 +2,7 @@
 
 ## Current status
 
-As of **Cai.RdlCore 2.2.0** (2026-12-30), the Skia-only package is self-contained: `System.Drawing.Common` is removed, supported renderers use SkiaSharp/portable paths on Windows and Linux, and legacy model signatures resolve through the portable `Microsoft.Reporting.Compat` facade. See [status.md](status.md) for the release summary, verification totals, and known limitations. macOS remains unverified; Gauge, EMF, binary Excel/Word, and removed IMAGE formats remain intentionally unsupported.
+As of **Cai.RdlCore 2.2.1** (2026-12-30), the Skia-only package is self-contained: `System.Drawing.Common` is removed, supported renderers use SkiaSharp/portable paths on Windows and Linux, and legacy model signatures resolve through the portable `Microsoft.Reporting.Compat` facade. See [status.md](status.md) for the release summary, verification totals, and known limitations. macOS remains unverified; Gauge, EMF, binary Excel/Word, and removed IMAGE formats remain intentionally unsupported.
 
 ## Supported areas
 
@@ -167,3 +167,4 @@ When introducing a new renderer implementation, prefer:
 - a platform-specific implementation behind that contract,
 - a factory or registration point for selection,
 - and tests that verify the behavior rather than the visual output.
+

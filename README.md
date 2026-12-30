@@ -7,6 +7,11 @@ This project is a **fork of RdlCore**, based on the work and modifications made 
 
 The goal of this fork is to provide a fully functional RDLC/RDL reporting engine for **.NET 10**, supporting both **Windows** and **Linux** environments, while removing legacy GDI+ dependencies and fixing multiple issues discovered during the migration to a true cross-platform architecture.
 
+## 2.2.1 (NuGet package metadata)
+
+- Added MIT license metadata (PackageLicenseExpression) and packaged the repository README in Cai.RdlCore.nupkg to clear NuGet.org license/readme warnings.
+- No runtime behavior changes from 2.2.0. Package: `E:\work\nugetLocal\Cai.RdlCore.2.2.1.nupkg`; SHA256 `7d13fd46a90e4604ca8ce3392998b9c8ea5c00e89ee16e4936b2d28c1a7c83e4`.
+
 ## 2.2.0 (System.Drawing.Common removal)
 
 - Removed the `System.Drawing.Common` package, compile, and assembly dependency from `Cai.RdlCore`, `Microsoft.ReportViewer.Common`, and `Microsoft.ReportViewer.DataVisualization`. The packed `Cai.RdlCore.2.2.0.nupkg` has no `System.Drawing.Common` dependency/assembly reference (only the runtime `System.Drawing.Primitives` framework reference remains for `Color`/`PointF`/`RectangleF`/`SizeF`).
@@ -242,3 +247,4 @@ This project is based on the excellent work provided by:
 - ShadowedMists/RdlCore
 
 Additional Linux compatibility fixes, PDF rendering improvements, Word rendering improvements, and cross-platform adaptations were implemented by **NicFT** for use with modern .NET 10 environments.
+

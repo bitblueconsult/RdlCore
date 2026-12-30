@@ -5,11 +5,13 @@
 		<AssemblyName>Microsoft.ReportViewer.NETCore</AssemblyName>
 		<RootNamespace>Microsoft.ReportViewer.NETCore</RootNamespace>
 		<PackageId>Cai.RdlCore</PackageId>
-		<Version>2.2.0</Version>
+		<Version>2.2.1</Version>
 		<Authors>Microsoft, lkosson, ShadowedMists, NicFT</Authors>
 		<Company>Microsoft</Company>
 		<Product>RdlCore</Product>
 		<Description>SQL Server Reporting Services engine decompiled and recompiled for .NET 10. Based on ReportViewer 15.0.1404.0</Description>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageProjectUrl>https://github.com/ShadowedMists/RdlCore</PackageProjectUrl>
 		<SignAssembly>True</SignAssembly>
 		<AssemblyOriginatorKeyFile>..\RdlCore.snk</AssemblyOriginatorKeyFile>
@@ -24,6 +26,10 @@
 		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
 		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
 	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="..\README.md" Pack="true" PackagePath="" Link="README.md" />
+	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.48">

@@ -42,7 +42,8 @@ namespace RdlCore.Chart.PackageTests
 			{
 				packagesRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
 			}
-			string nupkgPath = Path.Combine(packagesRoot, "cai.rdlcore", "2.2.0", "cai.rdlcore.2.2.0.nupkg");
+			string packageVersion = typeof(LocalReport).Assembly.GetName().Version.ToString(3);
+			string nupkgPath = Path.Combine(packagesRoot, "cai.rdlcore", packageVersion, "cai.rdlcore." + packageVersion + ".nupkg");
 			Assert.IsTrue(File.Exists(nupkgPath), $"Expected restored package at {nupkgPath}.");
 
 			using ZipArchive archive = ZipFile.OpenRead(nupkgPath);

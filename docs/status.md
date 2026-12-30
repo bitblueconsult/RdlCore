@@ -2,15 +2,16 @@
 
 ## Release status
 
-- Current release line: **Cai.RdlCore 2.2.0** (2026-12-30)
+- Current release line: **Cai.RdlCore 2.2.1** (2026-12-30)
 - `main` contains the 2.1.0 and 2.2.0 work; `with-working-maps` is the pre-2.2.0 baseline branch.
-- Package file: `artifacts/Cai.RdlCore.2.2.0.nupkg` and `E:\work\nugetLocal\Cai.RdlCore.2.2.0.nupkg`
-- SHA256: `417583d8bd0def33bd13be980bdc6f144798528d2079230dbc32d354454b95e8`
+- Package file: `E:\work\nugetLocal\Cai.RdlCore.2.2.1.nupkg` (built from `artifacts/Cai.RdlCore.2.2.1.nupkg`)
+- SHA256: `7d13fd46a90e4604ca8ce3392998b9c8ea5c00e89ee16e4936b2d28c1a7c83e4`
 - Not pushed to nuget.org.
 
-## What 2.2.0 includes
+## What 2.2.1 includes
 
-- `System.Drawing.Common` dependency removed; legacy Chart/Map model signatures use the portable `Microsoft.Reporting.Compat` facade and all actual rendering uses SkiaSharp/portable paths.
+- Packaging metadata: MIT license expression and packaged repository README included to satisfy NuGet.org license/readme requirements (2.2.1).
+- System.Drawing.Common dependency removed; legacy Chart/Map model signatures use the portable `Microsoft.Reporting.Compat` facade and all actual rendering uses SkiaSharp/portable paths.
 - Map engine restored and Skia-backed on Windows and Linux (M1-M6): offline/embedded assets, clipping, buffered/grid sections, hot regions, static/dataset/WKT geometries, optional XYZ `MapTileProvider`, and geographic Africa/Accra fixtures.
 - `CSV2` and `EXCELTABLES` use tablix report-item identity; CSV2 emits the first table only and EXCELTABLES creates one sheet per tablix named from the tablix name.
 - `PPTX` defaults to native editable DrawingML (text/runs, shapes, lines, borders, tables including rectangular merges, vertical text, background tiling) with chart/map picture fallbacks. Explicit raster fallback is selected with `<DeviceInfo><Editable>false</Editable></DeviceInfo>` or `<DeviceInfo><Raster>true</Raster></DeviceInfo>`.
@@ -41,3 +42,4 @@
 - RDL 2005 reports containing legacy Dundas Chart/Gauge custom report items remain a narrow compatibility boundary; current-schema reports are the supported path.
 - macOS is not part of the current verification matrix.
 - Consumers that also reference `System.Drawing.Common` may hit duplicate `System.Drawing.*` type conflicts (CS0433) because of the retained portable compatibility signatures.
+
