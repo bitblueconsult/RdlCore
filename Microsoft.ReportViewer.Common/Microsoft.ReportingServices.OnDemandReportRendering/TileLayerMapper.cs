@@ -169,13 +169,6 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 						using SkiaSharp.SKData encoded = snapshot.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
 						data = encoded.ToArray();
 					}
-					else if (image != null && OperatingSystem.IsWindows())
-					{
-						System.Drawing.Image gdiImage = ((Microsoft.Reporting.Map.WebForms.Rendering.Gdi.GdiChartImage)image).NativeImage;
-						using MemoryStream png = new MemoryStream();
-						gdiImage.Save(png, ImageFormat.Png);
-						data = png.ToArray();
-					}
 					if (data != null && layer2.Instance.GetTileData(url, out string _) == null)
 					{
 						layer2.Instance.SetTileData(url, data, null);

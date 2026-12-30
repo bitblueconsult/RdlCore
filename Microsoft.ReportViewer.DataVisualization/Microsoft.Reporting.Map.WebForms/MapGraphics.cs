@@ -6,7 +6,6 @@ using System.Drawing.Imaging;
 using System.Globalization;
 using System.Numerics;
 using Microsoft.Reporting.Map.WebForms.Rendering;
-using Microsoft.Reporting.Map.WebForms.Rendering.Gdi;
 using Microsoft.Reporting.Rendering;
 
 namespace Microsoft.Reporting.Map.WebForms

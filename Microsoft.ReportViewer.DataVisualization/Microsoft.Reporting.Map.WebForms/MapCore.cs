@@ -3326,7 +3326,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void Paint(Graphics g)
 		{
-			Paint(g, RenderingType.Gdi, null, buffered: false);
+			throw new PlatformNotSupportedException("Map GDI rendering was removed with the System.Drawing.Common dependency. Use IMapRenderSurface / Skia rendering.");
 		}
 
 		internal void Paint(IMapRenderSurface surface)
@@ -3336,7 +3336,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void Paint(Graphics gdiGraph, RenderingType renderingType, Stream stream, bool buffered)
 		{
-			PaintCore(() => GetGraphics(renderingType, gdiGraph, stream), buffered);
+			throw new PlatformNotSupportedException("Map GDI rendering was removed with the System.Drawing.Common dependency. Use IMapRenderSurface / Skia rendering.");
 		}
 
 		private void PaintCore(Func<MapGraphics> graphicsFactory, bool buffered)
@@ -3390,21 +3390,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal void PrintPaint(Graphics g, Rectangle position)
 		{
-			Notify(MessageType.PrepareSnapShot, this, null);
-			GraphicsState gstate = g.Save();
-			try
-			{
-				isPrinting = true;
-				Width = position.Width;
-				Height = position.Height;
-				g.TranslateTransform(position.X, position.Y);
-				Paint(g, RenderingType.Gdi, null, buffered: false);
-			}
-			finally
-			{
-				g.Restore(gstate);
-				isPrinting = false;
-			}
+			throw new PlatformNotSupportedException("Map GDI printing was removed with the System.Drawing.Common dependency. Use IMapRenderSurface / Skia rendering.");
 		}
 
 		internal BufferBitmap InitBitmap(BufferBitmap bmp, RenderingType? renderingType = null)
@@ -5653,58 +5639,11 @@ namespace Microsoft.Reporting.Map.WebForms
 			try
 			{
 				Paint(surface);
-				if (OperatingSystem.IsWindows() && surface is Microsoft.Reporting.Map.WebForms.Rendering.Gdi.GdiMapRenderSurface gdiSurface)
+				if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
 				{
-					if (!MapControl.Enabled)
-					{
-						ImageAttributes imageAttributes = new ImageAttributes();
-						ColorMatrix colorMatrix = new ColorMatrix();
-						colorMatrix.Matrix00 = 0.3f;
-						colorMatrix.Matrix01 = 0.3f;
-						colorMatrix.Matrix02 = 0.3f;
-						colorMatrix.Matrix10 = 0.3f;
-						colorMatrix.Matrix11 = 0.3f;
-						colorMatrix.Matrix12 = 0.3f;
-						colorMatrix.Matrix20 = 0.3f;
-						colorMatrix.Matrix21 = 0.3f;
-						colorMatrix.Matrix22 = 0.3f;
-						imageAttributes.SetColorMatrix(colorMatrix);
-						Region clip = gdiSurface.NativeGraphics.Clip;
-						gdiSurface.NativeGraphics.Clip = GetClipRegion();
-						gdiSurface.NativeGraphics.DrawImage(gdiSurface.NativeBitmap, new Rectangle(0, 0, GetWidth(), GetHeight()), 0, 0, GetWidth(), GetHeight(), GraphicsUnit.Pixel, imageAttributes);
-						gdiSurface.NativeGraphics.Clip = clip;
-					}
-					if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
-					{
-						gdiSurface.NativeBitmap.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
-					}
-					string text = imageFormat.ToString();
-					ImageFormat imageFormat2 = (ImageFormat)new ImageFormatConverter().ConvertFromString(text);
-					ImageCodecInfo imageCodecInfo = null;
-					EncoderParameters encoderParameters = null;
-					if (compression >= 0 && compression <= 100 && "JPEG,PNG,BMP".IndexOf(text.ToUpperInvariant(), StringComparison.Ordinal) != -1)
-					{
-						imageCodecInfo = GetEncoderInfo("image/" + text.ToLowerInvariant());
-						encoderParameters = new EncoderParameters(1);
-						encoderParameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 100L - (long)compression);
-					}
-					if (imageCodecInfo == null)
-					{
-						gdiSurface.NativeBitmap.Save(stream, imageFormat2);
-					}
-					else
-					{
-						gdiSurface.NativeBitmap.Save(stream, imageCodecInfo, encoderParameters);
-					}
+					surface.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
 				}
-				else
-				{
-					if (RenderingMode == RenderingMode.SinglePanel && PanelToRender.IsMakeTransparentRequired())
-					{
-						surface.MakeTransparent(PanelToRender.GetColorForMakeTransparent());
-					}
-					surface.Encode(stream, imageFormat, compression);
-				}
+				surface.Encode(stream, imageFormat, compression);
 			}
 			finally
 			{
@@ -5717,54 +5656,9 @@ namespace Microsoft.Reporting.Map.WebForms
 			}
 		}
 
-		private static ImageCodecInfo GetEncoderInfo(string mimeType)
-		{
-			ImageCodecInfo[] imageEncoders = ImageCodecInfo.GetImageEncoders();
-			for (int i = 0; i < imageEncoders.Length; i++)
-			{
-				if (imageEncoders[i].MimeType == mimeType)
-				{
-					return imageEncoders[i];
-				}
-			}
-			return null;
-		}
-
 		public void SaveIntoMetafile(Stream imageStream)
 		{
-			if (!OperatingSystem.IsWindows())
-			{
-				throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+.");
-			}
-			Bitmap bitmap = new Bitmap(GetWidth(), GetHeight());
-			Graphics graphics = Graphics.FromImage(bitmap);
-			IntPtr hdc = graphics.GetHdc();
-			Metafile metafile = new Metafile(imageStream, hdc, new Rectangle(0, 0, GetWidth(), GetHeight()), MetafileFrameUnit.Pixel);
-			Graphics graphics2 = Graphics.FromImage(metafile);
-			graphics2.SmoothingMode = GetSmootingMode();
-			graphics2.TextRenderingHint = GetTextRenderingHint();
-			Paint(graphics2, RenderingType.Gdi, imageStream, buffered: false);
-			byte[] data = new byte[12]
-			{
-				68,
-				117,
-				110,
-				100,
-				97,
-				115,
-				32,
-				67,
-				104,
-				97,
-				114,
-				116
-			};
-			graphics2.AddMetafileComment(data);
-			graphics2.Dispose();
-			metafile.Dispose();
-			graphics.ReleaseHdc(hdc);
-			graphics.Dispose();
-			bitmap.Dispose();
+			throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+ and was removed with the System.Drawing.Common dependency.");
 		}
 
 		internal void SavePanelAsImage(Panel panel, string fileName, MapImageFormat format, int compression, bool zoomThumbOnly)

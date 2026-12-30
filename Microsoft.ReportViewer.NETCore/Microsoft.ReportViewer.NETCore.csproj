@@ -5,7 +5,7 @@
 		<AssemblyName>Microsoft.ReportViewer.NETCore</AssemblyName>
 		<RootNamespace>Microsoft.ReportViewer.NETCore</RootNamespace>
 		<PackageId>Cai.RdlCore</PackageId>
-		<Version>2.1.0</Version>
+		<Version>2.2.0</Version>
 		<Authors>Microsoft, lkosson, ShadowedMists, NicFT</Authors>
 		<Company>Microsoft</Company>
 		<Product>RdlCore</Product>
@@ -34,7 +34,6 @@
 		<PackageReference Include="Microsoft.CodeAnalysis.VisualBasic" Version="5.9.0" />
 		<PackageReference Include="System.ServiceModel.Http" Version="10.1.0" />
 		<PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.14" />
-		<PackageReference Include="System.Drawing.Common" Version="10.0.14" />
 		<PackageReference Include="SkiaSharp" Version="4.154.0" />
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.154.0" />
 		<PackageReference Include="SkiaSharp.HarfBuzz" Version="4.154.0" />

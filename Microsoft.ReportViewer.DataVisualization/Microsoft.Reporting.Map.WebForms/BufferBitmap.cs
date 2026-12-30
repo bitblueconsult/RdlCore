@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using Microsoft.Reporting.Map.WebForms.Rendering.Gdi;
 using Microsoft.Reporting.Map.WebForms.Rendering.Skia;
 using Microsoft.Reporting.Rendering;
 
@@ -79,12 +78,7 @@ namespace Microsoft.Reporting.Map.WebForms
 			DisposeObjects();
 			int width = Math.Max(1, size.Width);
 			int height = Math.Max(1, size.Height);
-			IMapRenderSurfaceFactory factory = backend switch
-			{
-				RenderingType.Skia => new SkiaMapRenderSurfaceFactory(),
-				RenderingType.Gdi => new GdiMapRenderSurfaceFactory(),
-				_ => MapRenderingBackendFactory.CreateRenderSurfaceFactory(),
-			};
+			IMapRenderSurfaceFactory factory = new SkiaMapRenderSurfaceFactory();
 			surface = factory.CreateRasterSurface(width, height, 96f, 96f);
 		}
 

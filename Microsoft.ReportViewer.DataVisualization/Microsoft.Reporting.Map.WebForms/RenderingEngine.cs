@@ -12,45 +12,25 @@ namespace Microsoft.Reporting.Map.WebForms
 	{
 		internal bool shadowDrawingMode;
 
-		private RenderingType activeRenderingType;
-
-		private GdiGraphics gdiGraphics = new GdiGraphics();
-
 		private SkiaMapRenderingEngine skiaGraphics = new SkiaMapRenderingEngine();
 
 		private string documentTitle = string.Empty;
 
-		internal IMapRenderingEngine RenderingObject
-		{
-			get
-			{
-				if (activeRenderingType == RenderingType.Gdi)
-				{
-					return gdiGraphics;
-				}
-				if (activeRenderingType == RenderingType.Skia)
-				{
-					return skiaGraphics;
-				}
-				return null;
-			}
-		}
+		internal IMapRenderingEngine RenderingObject => skiaGraphics;
 
 		internal void BindSkiaSurface(SKCanvas canvas, float dpi)
 		{
 			skiaGraphics.BindSurface(canvas, dpi);
-			activeRenderingType = RenderingType.Skia;
 		}
 
 		internal RenderingType ActiveRenderingType
 		{
 			get
 			{
-				return activeRenderingType;
+				return RenderingType.Skia;
 			}
 			set
 			{
-				activeRenderingType = value;
 			}
 		}
 
@@ -337,10 +317,7 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		public void SetTitle(string title)
 		{
-			if (activeRenderingType == RenderingType.Svg)
-			{
-				documentTitle = title;
-			}
+			documentTitle = title;
 		}
 
 		public void SetClip(GraphicsPath path, CombineMode combineMode)

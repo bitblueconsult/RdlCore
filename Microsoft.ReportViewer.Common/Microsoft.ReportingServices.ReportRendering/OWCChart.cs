@@ -75,7 +75,7 @@ namespace Microsoft.ReportingServices.ReportRendering
 			return false;
 		}
 
-		public Metafile GetImage()
+		public object GetImage()
 		{
 			return null;
 		}

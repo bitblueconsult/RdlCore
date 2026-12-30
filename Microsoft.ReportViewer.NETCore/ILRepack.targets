@@ -7,13 +7,9 @@
            by exact assembly name/version at runtime. Internalizing them into the merged output
            still leaves that external reference in place, so the file must remain standalone next
            to the merged DLL (this is why the nuspec declares them as NuGet dependencies instead). -->
-      <!-- System.Drawing.Common and its Windows GDI+ shims must NOT be merged. The GDI+ shim
-           installs an assembly-wide DllImportResolver that throws PlatformNotSupportedException
-           for every P/Invoke on non-Windows, including libSkiaSharp; merging it into this assembly
-           breaks SkiaSharp even though Skia itself is a separate managed assembly. -->
-      <!-- SkiaSharp/HarfBuzzSharp must also remain standalone so their normal package/native
+      <!-- SkiaSharp/HarfBuzzSharp must remain standalone so their normal package/native
            asset identities resolve libSkiaSharp/libHarfBuzzSharp through the runtime graph. -->
-      <InputAssemblies Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('System.ServiceModel')) and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.CodeAnalysis')) and '%(ReferenceCopyLocalPaths.Filename)' != 'System.Drawing.Common' and '%(ReferenceCopyLocalPaths.Filename)' != 'System.Private.Windows.GdiPlus' and '%(ReferenceCopyLocalPaths.Filename)' != 'System.Private.Windows.Core' and '%(ReferenceCopyLocalPaths.Filename)' != 'SkiaSharp' and '%(ReferenceCopyLocalPaths.Filename)' != 'SkiaSharp.HarfBuzz' and '%(ReferenceCopyLocalPaths.Filename)' != 'HarfBuzzSharp' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Identity)').Replace('\','/').Contains('/runtimes/'))" /> 
+      <InputAssemblies Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('System.ServiceModel')) and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Microsoft.CodeAnalysis')) and '%(ReferenceCopyLocalPaths.Filename)' != 'SkiaSharp' and '%(ReferenceCopyLocalPaths.Filename)' != 'SkiaSharp.HarfBuzz' and '%(ReferenceCopyLocalPaths.Filename)' != 'HarfBuzzSharp' and !$([System.String]::Copy('%(ReferenceCopyLocalPaths.Identity)').Replace('\','/').Contains('/runtimes/'))" /> 
     </ItemGroup> 
 
     <ILRepack 

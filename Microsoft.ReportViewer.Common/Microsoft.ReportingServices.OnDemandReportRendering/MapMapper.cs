@@ -1931,31 +1931,7 @@ namespace Microsoft.ReportingServices.OnDemandReportRendering
 
 		private void GetEmfImage(out Stream imageStream, int width, int height)
 		{
-			if (!System.OperatingSystem.IsWindows())
-			{
-				throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+.");
-			}
-			using (Bitmap image = new Bitmap(width, height))
-			{
-				using (Graphics graphics = Graphics.FromImage(image))
-				{
-					IntPtr hdc = graphics.GetHdc();
-					imageStream = m_map.RenderingContext.OdpContext.CreateStreamCallback(m_map.Name, "emf", null, "image/emf", willSeek: true, StreamOper.CreateOnly);
-					using (Metafile image2 = new Metafile(imageStream, hdc, new System.Drawing.Rectangle(0, 0, width, height), MetafileFrameUnit.Pixel, EmfType.EmfPlusOnly))
-					{
-						using (Graphics graphics2 = Graphics.FromImage(image2))
-						{
-							GetImage(graphics2);
-						}
-					}
-					graphics.ReleaseHdc(hdc);
-				}
-			}
-		}
-
-		private void GetImage(Graphics graphics)
-		{
-			m_coreMap.mapCore.Paint(graphics);
+			throw new PlatformNotSupportedException("Map EMF output requires Windows GDI+ and was removed with the System.Drawing.Common dependency.");
 		}
 
 		private static LayerVisibility GetLayerVisibility(MapVisibilityMode visibility)

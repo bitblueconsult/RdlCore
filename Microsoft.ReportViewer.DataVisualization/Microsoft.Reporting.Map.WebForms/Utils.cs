@@ -227,11 +227,11 @@ namespace Microsoft.Reporting.Map.WebForms
 
 		internal static void SetImageCustomProperty(Image image, CustomPropertyTag customPropertyTag, string text)
 		{
-			PropertyItem propertyItem = (PropertyItem)typeof(PropertyItem).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic)[0].Invoke(null);
+			PropertyItem propertyItem = new PropertyItem();
 			propertyItem.Id = (int)customPropertyTag;
 			propertyItem.Type = 1;
 			propertyItem.Value = Encoding.Unicode.GetBytes(text);
-			propertyItem.Len = propertyItem.Value.Length;
+			propertyItem.Len = (short)propertyItem.Value.Length;
 			image.SetPropertyItem(propertyItem);
 		}
 	}

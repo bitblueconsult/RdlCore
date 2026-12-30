@@ -17,7 +17,6 @@
         <dependency id="Microsoft.CodeAnalysis.VisualBasic" version="5.0.0" exclude="Build,Analyzers" />
         <dependency id="System.CodeDom" version="10.0.0" exclude="Build,Analyzers" />
         <dependency id="System.IO.Packaging" version="10.0.0" exclude="Build,Analyzers" />
-        <dependency id="System.Drawing.Common" version="10.0.0" exclude="Build,Analyzers" />
         <dependency id="System.Resources.Extensions" version="10.0.0" exclude="Build,Analyzers" />
         <dependency id="System.ServiceModel.Http" version="10.0.652802" exclude="Build,Analyzers" />
       </group>
