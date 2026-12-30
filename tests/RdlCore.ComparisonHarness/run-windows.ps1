@@ -1,5 +1,5 @@
 param(
-    [string]$Root = (Join-Path $PSScriptRoot "..\..\artifacts\2.1.0-comparison")
+    [string]$Root = (Join-Path $PSScriptRoot "..\..\artifacts\2.2.0-comparison")
 )
 
 $ErrorActionPreference = "Stop"

@@ -28,7 +28,7 @@ public sealed class PlatformManifest
 {
     public int SchemaVersion { get; set; } = 1;
     public string Package { get; set; } = "Cai.RdlCore";
-    public string PackageVersion { get; set; } = "2.1.0";
+    public string PackageVersion { get; set; } = "2.2.0";
     public string Platform { get; set; }
     public string OsDescription { get; set; }
     public string ProcessArchitecture { get; set; }
@@ -63,7 +63,7 @@ public sealed class ComparisonReport
 {
     public int SchemaVersion { get; set; } = 1;
     public string Package { get; set; } = "Cai.RdlCore";
-    public string PackageVersion { get; set; } = "2.1.0";
+    public string PackageVersion { get; set; } = "2.2.0";
     public Dictionary<string, int> ClassificationCounts { get; set; } = new();
     public int TotalRuns { get; set; }
     public int ComparedRuns { get; set; }
@@ -88,7 +88,7 @@ public sealed class RootManifest
 {
     public int SchemaVersion { get; set; } = 1;
     public string Package { get; set; } = "Cai.RdlCore";
-    public string PackageVersion { get; set; } = "2.1.0";
+    public string PackageVersion { get; set; } = "2.2.0";
     public string Harness { get; set; } = "RdlCore.ComparisonHarness";
     public List<FixtureManifest> Fixtures { get; set; } = new();
     public List<string> Formats { get; set; } = new();

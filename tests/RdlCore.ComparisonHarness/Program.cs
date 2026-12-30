@@ -14,7 +14,7 @@ for (int i = 1; i < args.Length; i++)
         fixtureFilter = args[++i];
     }
 }
-root ??= Path.Combine(Environment.CurrentDirectory, "artifacts", "2.1.0-comparison");
+root ??= Path.Combine(Environment.CurrentDirectory, "artifacts", "2.2.0-comparison");
 root = Path.GetFullPath(root);
 string fixturesDir = Path.Combine(AppContext.BaseDirectory, "Fixtures");
 if (!Directory.Exists(fixturesDir))

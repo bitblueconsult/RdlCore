@@ -5,4 +5,4 @@ obj
 *.nupkg
 *.exe
 *.bat
-artifacts/2.1.0-comparison/
+artifacts/*-comparison/

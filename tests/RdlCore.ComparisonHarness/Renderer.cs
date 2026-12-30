@@ -102,7 +102,7 @@ public static class FixtureData
 
 public static class Renderer
 {
-    private const string ParameterTitleValue = "2.1.0 Comparison Title";
+    private const string ParameterTitleValue = "2.2.0 Comparison Title";
 
     public static PlatformManifest RenderAll(string root, string fixturesSourceDir, string fixtureFilter = null)
     {
