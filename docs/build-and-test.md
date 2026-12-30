@@ -26,7 +26,7 @@ dotnet test tests/Microsoft.ReportViewer.Chart.Rdl.Tests/Microsoft.ReportViewer.
 dotnet test tests/Microsoft.ReportViewer.DataVisualization.VisualRegressionTests/Microsoft.ReportViewer.DataVisualization.VisualRegressionTests.csproj -c Debug
 ```
 
-The two `BoxPlotChartWithLabels` visual tests have a known pre-existing 1-2 pixel baseline difference; all other visual tests should pass.
+The `BoxPlotChartWithLabels` visual test has a known pre-existing 1-pixel baseline difference; all other visual tests should pass (`110/111` current, with the single known BoxPlot diff).
 
 ## Packaged Linux Chart/Sparkline tests (Docker)
 
@@ -35,12 +35,12 @@ These tests consume the actual NuGet package from `artifacts/` rather than a pro
 From the repository root:
 
 ```powershell
-# 1. Build the local package (currently Cai.RdlCore 2.1.0)
+# 1. Build the local package (currently Cai.RdlCore 2.2.0)
 dotnet pack Microsoft.ReportViewer.NETCore/Microsoft.ReportViewer.NETCore.csproj -c Release -o artifacts
 
 # 2. If rebuilding the same version locally, clear the stale global-package copy
-if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.1.0") {
-    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.1.0"
+if (Test-Path "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.2.0") {
+    Remove-Item -Recurse -Force "$env:USERPROFILE\.nuget\packages\cai.rdlcore\2.2.0"
 }
 
 # 3. Build the no-libgdiplus test image and run package tests (includes memory loop)
@@ -48,7 +48,7 @@ docker build -f tests/RdlCore.Chart.PackageTests/Dockerfile -t rdlcore-chart-tes
 docker run --rm --memory=768m --memory-swap=768m rdlcore-chart-tests
 ```
 
-The test image is `mcr.microsoft.com/dotnet/sdk:10.0` (which includes the ASP.NET Core runtime) plus `libfontconfig1` and `fonts-dejavu-core`. It intentionally does **not** install `libgdiplus`. Tests assert decoded PNG pixels/colors, decompressed PDF image pixels, chart background/marker image colors, long/wrapped labels, Sparkline output, Gauge's explicit unsupported behavior, and process RSS stability over repeated renders.
+The test image is `mcr.microsoft.com/dotnet/sdk:10.0` (which includes the ASP.NET Core runtime) plus `libfontconfig1` and `fonts-dejavu-core`. It intentionally does **not** install `libgdiplus`. Tests assert decoded PNG pixels/colors, decompressed PDF image pixels, chart background/marker image colors, long/wrapped labels, Sparkline output, Gauge's explicit unsupported behavior, process RSS stability over repeated renders, and that no `System.Drawing.Common` package/assembly dependency remains in the package output (`DependencyTests`). Current 2.2.0 totals: Windows 64/64 (fresh restore/pack, including Memory), Linux Docker no-libgdiplus 64/64; Chart.Rdl 212/212 including `PortableDrawingDependencyTests`. The direct Windows validation command excludes `TestCategory=Memory` (63 tests); omit the filter to run all 64.
 
 For direct Windows validation of the same package:
 
@@ -61,13 +61,13 @@ dotnet test tests/RdlCore.Chart.PackageTests/RdlCore.Chart.PackageTests.csproj -
 `tests/RdlCore.ComparisonHarness` renders deterministic fixtures through the packed `Cai.RdlCore` package on Windows and in the no-libgdiplus Docker image (`mcr.microsoft.com/dotnet/sdk:10.0` + `libfontconfig1` + `fonts-dejavu-core`), then classifies every difference.
 
 ```powershell
-# after packing artifacts/Cai.RdlCore.2.1.0.nupkg
+# after packing artifacts/Cai.RdlCore.2.2.0.nupkg
 powershell -File tests/RdlCore.ComparisonHarness/run-comparison.ps1
 ```
 
-The harness covers 138 fixture/format runs per platform. Default `PPTX` is native editable output; `PPTX-RASTER` exercises the explicit `<DeviceInfo><Editable>false</Editable></DeviceInfo>` fallback. Native and raster text/shape/table XML is normalized and compared through the same archive comparison path; chart/map fallback media and raster slide images compare as media pixel differences using the existing platform classifications. `map-trade-africa-tiles` exercises an RDL `MapTileLayer` through an XYZ `MapTileProvider` against the harness's loopback `GeographicTileServer` (deterministic raster tiles generated from embedded Africa geometry; no external network).
+The harness covers 138 fixture/format runs per platform (0 unexpected differences for 2.2.0). Default `PPTX` is native editable output; `PPTX-RASTER` exercises the explicit `<DeviceInfo><Editable>false</Editable></DeviceInfo>` fallback. Native and raster text/shape/table XML is normalized and compared through the same archive comparison path; chart/map fallback media and raster slide images compare as media pixel differences using the existing platform classifications. `map-trade-africa-tiles` exercises an RDL `MapTileLayer` through an XYZ `MapTileProvider` against the harness's loopback `GeographicTileServer` (deterministic raster tiles generated from embedded Africa geometry; no external network).
 
-Outputs, per-platform manifests and the comparison report are written under `artifacts/2.1.0-comparison/` (`Reports/`, `windows/`, `linux/`, `comparison/`, `manifest.json`, `unsupported.md`). The comparison exits non-zero on any unexpected classification.
+Outputs, per-platform manifests and the comparison report are written under `artifacts/2.2.0-comparison/` (`Reports/`, `windows/`, `linux/`, `comparison/`, `manifest.json`, `unsupported.md`). The comparison exits non-zero on any unexpected classification.
 
 ## Verifying cross-platform paths under WSL
 

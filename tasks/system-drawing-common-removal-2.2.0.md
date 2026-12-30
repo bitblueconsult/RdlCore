@@ -1,35 +1,31 @@
-# Cai.RdlCore 2.2.0: remove `System.Drawing.Common` compile dependency
+# Cai.RdlCore 2.2.0: remove `System.Drawing.Common` compile/package dependency
 
-**Status: planned for 2.2.0 (not started in 2.1.0).** 2.1.0 keeps `System.Drawing.Common` as a
-compile-time dependency because legacy Chart model public/internal signatures expose GDI-typed
-members (`Font`, `GraphicsPath`, `Pen`, `Image`, etc.). The supported render paths do not load
-GDI+ native libraries on Linux (confirmed by Windows/Linux no-libgdiplus package tests), but the
-assembly reference remains.
+**Status: complete (2026-12-30).**
 
-## Scope and plan
+`Cai.RdlCore` 2.2.0 removes the `System.Drawing.Common` package, compile, and assembly dependency. The packed `Cai.RdlCore.2.2.0.nupkg` declares no `System.Drawing.Common` dependency and the merged `Microsoft.ReportViewer.NETCore.dll` references only the runtime framework `System.Drawing.Primitives` (for `Color`/`PointF`/`RectangleF`/`SizeF`), not `System.Drawing.Common`/`System.Private.Windows.GdiPlus`/`System.Private.Windows.Core`.
 
-1. Inventory remaining `System.Drawing` public/internal API surface on Chart model classes
-   (`Microsoft.Reporting.Chart.WebForms.*`) and the `Paint`/drawing helpers that still accept or
-   return concrete GDI+ types for backwards compatibility. Include `ChartImage.GetImage(): Bitmap`
-   as an explicitly documented permanent exception (external return-type contract; keep it
-   platform-guarded and throwing `PlatformNotSupportedException` off Windows).
-2. Introduce portable descriptor/resource types (family/size/style font descriptors, path data,
-   color/pen/brush descriptors, image bytes/handle) following the existing
-   `Microsoft.Reporting.Rendering` interfaces and `MapFontDescriptor`/Skia adapter patterns.
-3. Migrate model signatures behind compatibility shims where feasible; avoid a big-bang rewrite:
-   keep old overloads only where they can be compiled without `System.Drawing.Common`, otherwise
-   replace with descriptor overloads and update the internal `ChartMapper`/renderer call sites.
-4. Remove `PackageReference Include="System.Drawing.Common"` from `Microsoft.ReportViewer.Common`,
-   `Microsoft.ReportViewer.DataVisualization`, and `Microsoft.ReportViewer.NETCore`, plus the
-   ILRepack exclusion entries that become unnecessary. Verify GDI+-only legacy paths remain
-   explicitly guarded/removed (`Gauge`, EMF/metafile, `ChartImage.GetImage`).
-5. Verify: solution build 0 errors, Windows fresh-restore package tests, Linux Docker
-   no-libgdiplus package tests, Chart.Rdl/MapRdl tests, and comparison harness totals; repack and
-   record SHA256. Update `docs/platform-support.md`, `TODO.md`, and `docs/decisions.md` when done.
+## What was implemented
 
-## Out of scope / permanent boundaries (do not regress)
+1. **Package/build cleanup:** removed `PackageReference Include="System.Drawing.Common"` from `Microsoft.ReportViewer.DataVisualization` and `Microsoft.ReportViewer.NETCore`, removed the `RdlCore.NETCore.nuspec` dependency, and removed the now-unnecessary GDI+ shim exclusions from `ILRepack.targets`. Bumped `Cai.RdlCore` to `2.2.0`.
+2. **Portable compatibility facade:** added `Microsoft.ReportViewer.DataVisualization/Microsoft.Reporting.Compat/` with managed/SkiaSharp-backed implementations of retained legacy Chart/Map `System.Drawing.*` type names and enums (`Font`/`FontFamily`, `Pen`/`Brush` family, `GraphicsPath`/`Region`, `Matrix`, `StringFormat`, `Image`/`Bitmap` metadata + codec/attribute helpers, portable printing descriptors). Production rendering remains on the existing `Microsoft.Reporting.Rendering` ports and SkiaSharp; the facade does not load GDI+.
+3. **GDI-only boundaries:** retired the GDI+ Map adapters/surface and Map SVG renderer (`MapRenderingBackendFactory` now selects Skia on all platforms); Map GDI `Paint`/`PrintPaint`, Map/IMAGE EMF/metafile paths, and `ChartImage.GetImage(): Bitmap` throw `PlatformNotSupportedException`. `MetafileGraphics` and `OWCChart.GetImage` no longer depend on `System.Drawing.Imaging.Metafile`; `MapMapper.GetEmfImage` throws.
+4. **Tests:** added `tests/RdlCore.Chart.PackageTests/DependencyTests.cs` (merged assembly/app output/deps/nupkg have no `System.Drawing.Common`) and `tests/Microsoft.ReportViewer.Chart.Rdl.Tests/PortableDrawingDependencyTests.cs` (repository source/project files and built assemblies have no forbidden dependency).
+5. **Docs:** updated `README.md`, `docs/platform-support.md`, `docs/decisions.md`, `docs/rendering-abstractions.md`, `docs/build-and-test.md`, `TODO.md`, and comparison harness `unsupported.md`/scripts. Explicit breaking API note: consumers that also reference `System.Drawing.Common` may see duplicate `System.Drawing.*` type conflicts (CS0433) for retained Chart/Map model signatures.
 
-- `ChartImage.GetImage(float): Bitmap` cannot be satisfied off Windows; keep explicit guard.
-- Map EMF output and IMAGE EMF/EMF+/TIFF remain Windows-only.
-- Bing/VirtualEarth metadata remains end-of-lifed; XYZ `MapTileProvider` is the network tile path.
-- DrawingML overline limitation and chart/map picture fallbacks in PPTX are documented limitations.
+## Verification (2026-12-30)
+
+- `dotnet build RdlCore.sln -c Debug --no-restore`: 0 errors.
+- Windows package tests fresh restore/pack: **64/64** (62 baseline + 2 new dependency tests).
+- Linux Docker no-libgdiplus package tests: **64/64**.
+- Chart.Rdl tests: **212/212** (210 baseline + 2 new source/assembly dependency tests).
+- VisualRegression: **110/111** (only the documented pre-existing `BoxPlotChartWithLabels` 1-pixel baseline difference; all Map/Skia tests pass).
+- Comparison harness: **138/138** runs per platform, **0 unexpected** differences (`artifacts/2.2.0-comparison/`).
+- Package: `artifacts/Cai.RdlCore.2.2.0.nupkg` copied to `E:\work\nugetLocal\Cai.RdlCore.2.2.0.nupkg` after clearing cache; SHA256 `417583d8bd0def33bd13be980bdc6f144798528d2079230dbc32d354454b95e8`, size 7,339,161 bytes.
+
+## Permanent boundaries
+
+- `ChartImage.GetImage(): Bitmap` cannot produce a GDI+ bitmap and always throws `PlatformNotSupportedException`; the `Bitmap` return type resolves to the portable compatibility type.
+- Chart/Map EMF/EMF+/metafile export throws `PlatformNotSupportedException` on all platforms.
+- Map EMF/Map GDI interactive rendering remains retired (Skia Map backend is the only path).
+- Bing/VirtualEarth online metadata remains end-of-lifed (optional XYZ `MapTileProvider` remains the network tile path).
+- DrawingML overline limitation and chart/map picture fallbacks in PPTX remain documented limitations.

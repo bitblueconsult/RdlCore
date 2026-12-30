@@ -20,6 +20,20 @@ The new resource adapter normalizes embedded-resource payloads before the render
 
 ---
 
+## Decision: remove `System.Drawing.Common` in 2.2.0 with a portable compatibility facade and Skia-only Map backend (2026-12-30)
+
+The 2.1.0 line still carried a compile/package reference to `System.Drawing.Common` solely because the vendored Chart/Map model public/internal signatures expose GDI+ type names (`Font`, `GraphicsPath`, `Pen`, `Brush`, `Image`, `Bitmap`, `StringFormat`, `Matrix`, etc.), even though production Chart/Map/PDF/IMAGE/Word/Excel rendering already runs through `Microsoft.Reporting.Rendering` ports and SkiaSharp. A full signature rewrite of hundreds of vendored model properties and call sites was rejected for 2.2.0 because it would be a large breaking rewrite for little runtime benefit and would risk the pixel-verified Skia behavior.
+
+Chosen approach:
+- Remove `PackageReference Include="System.Drawing.Common"` from `Microsoft.ReportViewer.DataVisualization` and `Microsoft.ReportViewer.NETCore`, remove its nuspec dependency, and remove its ILRepack exclusions.
+- Add `Microsoft.Reporting.Compat` (`Microsoft.ReportViewer.DataVisualization/Microsoft.Reporting.Compat/`) providing portable managed/SkiaSharp-backed implementations of the retained `System.Drawing.*` type names/enums: descriptor fonts/brushes/pens, managed path/region/matrix geometry, text format descriptors, image/bitmap metadata and codec/attribute helpers, and portable printing descriptors. `Color`/`PointF`/`RectangleF`/`SizeF` continue to come from the runtime `System.Drawing.Primitives` framework assembly. None of these types load GDI+ assets on any platform.
+- Keep production rendering on the existing Skia/Rendering paths. Retire the GDI+ Map backend/adapters and Map SVG renderer; `MapRenderingBackendFactory` now selects Skia on all platforms, and Map GDI `Paint`/`PrintPaint` plus EMF/metafile entry points throw `PlatformNotSupportedException`. `MetafileGraphics`, `OWCChart.GetImage` return type, and `MapMapper.GetEmfImage` are guarded/removed accordingly.
+- Document the breaking API boundary: consumers that also reference `System.Drawing.Common` may see duplicate `System.Drawing.*` type conflicts (CS0433) when using retained Chart/Map model signatures; consumers should not mix GDI+ types with those signatures. `ChartImage.GetImage(): Bitmap` now resolves `Bitmap` to the compatibility type and always throws `PlatformNotSupportedException`.
+
+Verification: solution build 0 errors; Windows package tests 64/64 fresh restore; Linux Docker no-libgdiplus package tests 64/64; Chart.Rdl tests 212/212 including new dependency tests; VisualRegression 110/111 (only the documented pre-existing BoxPlot 1-pixel diff); comparison harness 138/138 per platform with 0 unexpected differences. The packed nupkg has no `System.Drawing.Common` dependency/assembly reference.
+
+---
+
 ## Decision: OxyPlot chart-library replacement — retracted (2026-07-13)
 
 An earlier decision to replace the vendored `Microsoft.Reporting.Chart.WebForms` engine with OxyPlot 2.1.x was reviewed against the actual code and retracted. Reasons:
