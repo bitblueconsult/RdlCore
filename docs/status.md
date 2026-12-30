@@ -4,7 +4,7 @@
 
 - Current release line: **Cai.RdlCore 2.2.1** (2026-12-30)
 - `main` contains the 2.1.0 and 2.2.0 work; `with-working-maps` is the pre-2.2.0 baseline branch.
-- Package file: `E:\work\nugetLocal\Cai.RdlCore.2.2.1.nupkg` (built from `artifacts/Cai.RdlCore.2.2.1.nupkg`)
+- Package file: `E:\work\nugetLocal\Cai.RdlCore.2.2.1.nupkg`
 - SHA256: `7d13fd46a90e4604ca8ce3392998b9c8ea5c00e89ee16e4936b2d28c1a7c83e4`
 - Not pushed to nuget.org.
 
@@ -42,4 +42,5 @@
 - RDL 2005 reports containing legacy Dundas Chart/Gauge custom report items remain a narrow compatibility boundary; current-schema reports are the supported path.
 - macOS is not part of the current verification matrix.
 - Consumers that also reference `System.Drawing.Common` may hit duplicate `System.Drawing.*` type conflicts (CS0433) because of the retained portable compatibility signatures.
+
 
