@@ -5,6 +5,7 @@ This folder contains documentation for RdlCore. Most of it is internal — for m
 ## Documents
 
 - [usage-guide.md](usage-guide.md) — **start here if you're integrating this library into your own app.** How to load a report and render it to HTML, Excel, or PDF, with sample code.
+- [status.md](status.md) - current 2.2.0 release status, verification matrix, known limitations, and documented platform boundaries.
 - [coding-standards.md](coding-standards.md) — coding guidelines, design conventions, testing philosophy, and lessons learned from the Chart/Gauge migration — **start here if you're contributing code.**
 - [rendering-abstractions.md](rendering-abstractions.md) — explains the renderer interfaces, platform-specific implementations, design patterns, and integration points
 - [architecture-map.md](architecture-map.md) — outlines the current end-to-end render flow from report processing to output generation

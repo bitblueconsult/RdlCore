@@ -2,7 +2,7 @@
 
 ## Current status
 
-The new rendering abstractions are intended to support a gradual migration away from Windows-only assumptions. At the moment the work is best thought of as a compatibility layer rather than a complete cross-platform rewrite.
+As of **Cai.RdlCore 2.2.0** (2026-12-30), the Skia-only package is self-contained: `System.Drawing.Common` is removed, supported renderers use SkiaSharp/portable paths on Windows and Linux, and legacy model signatures resolve through the portable `Microsoft.Reporting.Compat` facade. See [status.md](status.md) for the release summary, verification totals, and known limitations. macOS remains unverified; Gauge, EMF, binary Excel/Word, and removed IMAGE formats remain intentionally unsupported.
 
 ## Supported areas
 
